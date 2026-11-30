@@ -155,7 +155,7 @@ export default function TillSideMenu({
               <Link to="/admin" className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 hover:bg-white/10">
                 <span className="text-lg" aria-hidden>🛡️</span>
                 <span>
-                  <span className="block text-sm font-bold">Admin Vault</span>
+                  <span className="block text-sm font-bold">Back office</span>
                   <span className="block text-[11px] text-white/45">Menu, prices, staff, reports — Admin PIN required</span>
                 </span>
               </Link>

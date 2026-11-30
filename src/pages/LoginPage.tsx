@@ -8,7 +8,6 @@ import {
   getCurrentUser,
   homePortalForRole,
   isAdminConsoleRole,
-  ADMIN_CONSOLE_ROLES,
   MANAGEMENT_ROLES,
   SHOP_FLOOR_ROLES,
 } from '../services/authStore'
@@ -247,7 +246,7 @@ export default function LoginPage() {
                       : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
                   }`}
                 >
-                  {terminalEnrolled ? '✓ Store Hardware Enrolled' : '🔒 Unenrolled Hardware'}
+                  {terminalEnrolled ? '✓ Shop device' : '🔒 Not a shop device yet'}
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
@@ -369,7 +368,7 @@ export default function LoginPage() {
                 {verifying
                   ? 'Checking…'
                   : hardwareLockActive && !terminalEnrolled
-                  ? 'Verify Admin & Enroll Store Hardware →'
+                  ? 'Check manager PIN & set up this device →'
                   : 'Unlock Store Terminal →'}
               </button>
             </form>
@@ -379,8 +378,8 @@ export default function LoginPage() {
 
         {/* BOTTOM TERMINAL FOOTER */}
         <footer className="relative z-10 w-full border-t border-white/10 pt-2 px-2 flex items-center justify-between text-[11px] text-slate-500 shrink-0">
-          <span>In-Store Authorized Hardware Only &bull; Single Authority Mode</span>
-          <span className="font-mono text-slate-400">Ver 2.5.0 &bull; Hardware Guard Active</span>
+          <span>Shop devices only</span>
+          <span className="font-mono text-slate-400">Just Spuds till</span>
         </footer>
       </div>
     )
@@ -405,10 +404,10 @@ export default function LoginPage() {
               <div className="flex items-center gap-2">
                 <span className="font-display text-sm font-black tracking-wider text-white">JUST SPUDS</span>
                 <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-300 border border-rose-500/30">
-                  ADMIN VAULT ONLY
+                  MANAGERS ONLY
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">Strictly Store Owner / Admin Access &bull; Auto-Locks After 15m Idle</p>
+              <p className="text-[11px] text-slate-400">Owner and managers &bull; locks after 15 minutes idle</p>
             </div>
           </div>
           <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs text-amber-300">
@@ -425,9 +424,9 @@ export default function LoginPage() {
               <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-amber-400 text-2xl shadow-lg ring-2 ring-amber-400/50">
                 🔒
               </div>
-              <h1 className="text-xl font-black text-white uppercase tracking-wider">Store Admin Vault</h1>
+              <h1 className="text-xl font-black text-white uppercase tracking-wider">Back office</h1>
               <p className="text-xs text-slate-400 mt-0.5">
-                Restricted exclusively to Store Owner / Admin ({ADMIN_CONSOLE_ROLES.length} authorized roles)
+                Enter your manager PIN
               </p>
             </div>
 
@@ -510,7 +509,7 @@ export default function LoginPage() {
                 disabled={pin.length < 4}
                 className="w-full rounded-2xl bg-amber-400 py-3 font-body text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:bg-amber-300 transition mt-2 disabled:opacity-40"
               >
-                {verifying ? 'Checking…' : <>Unlock Admin Vault &rarr;</>}
+                {verifying ? 'Checking…' : <>Open back office &rarr;</>}
               </button>
             </form>
           </div>
@@ -518,8 +517,8 @@ export default function LoginPage() {
         </main>
 
         <footer className="relative z-10 w-full border-t border-white/10 pt-2 px-2 flex items-center justify-between text-xs text-slate-500 shrink-0">
-          <span>Cryptographic Session Guard &bull; Admin-Only Policy</span>
-          <span className="font-mono text-slate-400">Admin Security Vault</span>
+          <span>Managers only</span>
+          <span className="font-mono text-slate-400">Back office</span>
         </footer>
       </div>
     )

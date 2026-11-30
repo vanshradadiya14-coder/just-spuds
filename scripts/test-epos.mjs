@@ -1538,9 +1538,16 @@ await test('Admin Vault only admits Admin/Owner roles, stays locked on till logi
   assert.equal(ownerLogin.ok, true)
   assert.equal(authStore.isAdminVaultUnlocked(), true)
 
-  // If the Owner signs into the Counter Till (/pos), Admin Vault is automatically locked
+  // EPOS-style: the owner signing into the till can open Back office there without a second PIN…
   authStore.loginWithPin('2468', authStore.SHOP_FLOOR_ROLES)
-  assert.equal(authStore.isAdminVaultUnlocked(), false, 'till sign-in must not leave Admin Vault unlocked')
+  assert.equal(authStore.isAdminVaultUnlocked(), true, 'owner signed in on the till opens Back office without a second PIN')
+  // …a cashier never can…
+  authStore.loginWithPin('492817', authStore.SHOP_FLOOR_ROLES)
+  assert.equal(authStore.isAdminVaultUnlocked(), false, 'a cashier signing in closes Back office')
+  // …and signing off closes it.
+  authStore.loginWithPin('2468', authStore.SHOP_FLOOR_ROLES)
+  authStore.logout()
+  assert.equal(authStore.isAdminVaultUnlocked(), false, 'sign-off closes Back office')
 
   // Enabling 2FA Admin Master Passkey requires both PIN and Passkey
   const pkRes = terminalLock.setAdminPasskey('SpudVault2026', 'Sunny')
@@ -1549,6 +1556,9 @@ await test('Admin Vault only admits Admin/Owner roles, stays locked on till logi
   assert.equal(authStore.loginAdminConsole('2468', 'WrongKey').ok, false, 'wrong Master Passkey refused')
   localStorage.removeItem('just_spuds_pin_lock_v1')
   assert.equal(authStore.loginAdminConsole('2468', 'SpudVault2026').ok, true, 'correct PIN + Master Passkey unlocks Admin Vault')
+  // With a passkey set, signing in on the till does not open Back office — the passkey is still needed there.
+  authStore.loginWithPin('2468', authStore.SHOP_FLOOR_ROLES)
+  assert.equal(authStore.isAdminVaultUnlocked(), false, 'passkey shops still enter the passkey at Back office')
   terminalLock.clearAdminPasskey('Sunny')
 })
 

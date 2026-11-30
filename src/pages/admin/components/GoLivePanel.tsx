@@ -9,6 +9,9 @@ import {
 } from '../../../services/cloudSync'
 import { resetAllStoreData } from '../../../services/resetService'
 import { subscribeRoster, type StaffMember } from '../../../services/staffRoster'
+
+/** Example accounts that ship with the till (the owner and system admin are not examples). */
+const SAMPLE_STAFF_IDS = ['usr-mgr-1', 'usr-sup-1', 'usr-cashier-1', 'usr-staff-1']
 import { getDrivers, subscribeDrivers } from '../../../services/driverStore'
 import {
   getBusinessDetails,
@@ -130,6 +133,9 @@ export default function GoLivePanel({ user, onGoTo, onSimulateRush }: GoLivePane
   }
 
   const onStarter = members.filter((m) => m.status === 'ACTIVE' && m.defaultPin)
+  // The demo people the app ships with (not the owner): they make the till's
+  // sign-in screen look like a test system and are extra ways in.
+  const sampleStaff = members.filter((m) => m.status === 'ACTIVE' && SAMPLE_STAFF_IDS.includes(m.id))
   const pinsDone = onStarter.length === 0 && driversOnStarter === 0
   const detailsDone = Boolean(business.phone && business.address)
   const syncDone = sync?.state === 'synced'
@@ -246,6 +252,16 @@ export default function GoLivePanel({ user, onGoTo, onSimulateRush }: GoLivePane
             {pinsDone
               ? 'The PINs that ship with the app no longer work anywhere.'
               : `${onStarter.length + driversOnStarter} account(s) still use a PIN that is published with the app's source code. Anyone who reads it could sign in.`}
+          </Item>
+
+          <Item
+            level={sampleStaff.length === 0 ? 'done' : 'todo'}
+            title={sampleStaff.length === 0 ? 'Only your real staff are listed' : 'Disable the sample staff'}
+            action={sampleStaff.length > 0 && <button type="button" className={btnPrimary} onClick={() => onGoTo('staff')}>Staff accounts →</button>}
+          >
+            {sampleStaff.length === 0
+              ? 'The demo accounts the till came with are switched off.'
+              : `${sampleStaff.map((m) => m.name.replace(/\s*\(.*\)$/, '')).join(', ')} came with the till as examples and show on the sign-in screen. Set them to Disabled in Staff accounts (or rename them to your real staff and give them their own PINs).`}
           </Item>
 
           <Item level={detailsDone ? 'done' : 'todo'} title="Business details on receipts and the website">

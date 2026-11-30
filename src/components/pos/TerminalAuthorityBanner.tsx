@@ -44,7 +44,7 @@ export default function TerminalAuthorityBanner({
         <div className="flex items-center gap-2">
           <span>🛡️</span>
           <span className="font-bold">
-            No Master Till registered yet. Register this machine ({getLocalDeviceName()}) as the official counter till to prevent conflicts.
+            No main till set yet. Make this computer ({getLocalDeviceName()}) the main till — it holds the cash drawer and the shift.
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -54,15 +54,15 @@ export default function TerminalAuthorityBanner({
               onClick={onOpenSoftwareModal}
               className="rounded-lg border border-amber-400/40 bg-amber-400/20 px-2.5 py-1 font-body text-[11px] font-bold text-amber-200 hover:bg-amber-400 hover:text-slate-950 transition"
             >
-              Station Setup &amp; Software
+              Till setup
             </button>
           )}
           <button
             type="button"
             onClick={() => {
               requireManagerAuth(
-                'Enroll Master Store Till',
-                `Enroll and bind this workstation (${getLocalDeviceName()}) as the official Master Counter Till`,
+                'Set as main till',
+                `Make ${getLocalDeviceName()} the main till (cash drawer and shift)`,
                 (mgr) => {
                   claimMasterTerminal(mgr || actor)
                   onClaimed?.()
@@ -71,7 +71,7 @@ export default function TerminalAuthorityBanner({
             }}
             className="rounded-lg bg-amber-400 px-3 py-1 font-body text-[11px] font-black uppercase tracking-wider text-ink hover:bg-amber-300 shadow transition"
           >
-            Claim As Master Till ✓
+            Set as main till ✓
           </button>
         </div>
       </div>
@@ -84,9 +84,9 @@ export default function TerminalAuthorityBanner({
       <div className="flex items-center gap-2">
         <span className="text-base">🔒</span>
         <div>
-          <span className="font-black uppercase tracking-wider text-rose-300 mr-2">Secondary Device</span>
+          <span className="font-black uppercase tracking-wider text-rose-300 mr-2">Second till</span>
           <span>
-            Register authority is currently held by <strong>{masterInfo.name}</strong>. Till register sales are locked here to prevent cash drawer and float conflicts.
+            The cash drawer and shift run on <strong>{masterInfo.name}</strong>, so sales are taken there.
           </span>
         </div>
       </div>

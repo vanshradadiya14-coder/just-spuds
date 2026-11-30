@@ -193,7 +193,7 @@ export default function StaffPOSPage() {
   const [cashMovement, setCashMovement] = useState<CashMovementKind | null>(null)
   const [isStockOpen, setIsStockOpen] = useState(false)
   const [isCloseTillOpen, setIsCloseTillOpen] = useState(false)
-  const [eodReport, setEodReport] = useState<{ report: EndOfDayReport; autoPrint: boolean } | null>(null)
+  const [eodReport, setEodReport] = useState<{ report: EndOfDayReport; autoPrint: boolean; signOffAfter?: boolean } | null>(null)
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false)
   const [isTipOpen, setIsTipOpen] = useState(false)
@@ -494,8 +494,8 @@ export default function StaffPOSPage() {
     const reason =
       customReason ||
       (cartLines.length > 0
-        ? `Signed off by ${actor} — active sale (${itemCount} item${itemCount === 1 ? '' : 's'}, ${gbp(totalDuePence)}) is safely paused on the till.`
-        : `Signed off by ${actor} — Shift #${shift?.shiftNumber ?? 1} remains open. Enter Operator PIN to sign on.`)
+        ? `${actor} signed off — the sale (${itemCount} item${itemCount === 1 ? '' : 's'}, ${gbp(totalDuePence)}) is kept on the till.`
+        : `${actor} signed off — the till is still open. Enter your PIN to sign in.`)
     logout()
     setPinError(reason)
   }
@@ -1168,7 +1168,22 @@ export default function StaffPOSPage() {
 
   const reportModals = (
     <>
-      {eodReport && <EndOfDayReportModal report={eodReport.report} autoPrint={eodReport.autoPrint} onClose={() => setEodReport(null)} />}
+      {eodReport && (
+        <EndOfDayReportModal
+          report={eodReport.report}
+          autoPrint={eodReport.autoPrint}
+          onClose={() => {
+            const after = eodReport.signOffAfter
+            setEodReport(null)
+            // EPOS-style: after the Z-read the till signs off for the night. The
+            // next shift is opened (with its float) at the first sign-in tomorrow.
+            if (after) {
+              logout()
+              setPinError('Till closed for the day. Sign in to open it again with the float.')
+            }
+          }}
+        />
+      )}
       {isHistoryOpen && <EndOfDayHistoryModal onClose={() => setIsHistoryOpen(false)} />}
     </>
   )
@@ -1883,8 +1898,8 @@ export default function StaffPOSPage() {
             }`}
             title={
               tillSettings.lockAfterSale
-                ? 'Subway Shared-Till Mode Active: Asks for PIN after every sale (Tap to change)'
-                : 'Single-Cashier Mode: Stays signed in after sale (Tap to enable Per-Sale PIN lock)'
+                ? 'Asks for a PIN after every sale (tap to change)'
+                : 'Stays signed in after a sale (tap to ask for a PIN after every sale)'
             }
           >
             <span>{tillSettings.lockAfterSale ? '🔐' : '🔓'}</span>
@@ -1904,7 +1919,7 @@ export default function StaffPOSPage() {
               type="button"
               onClick={() => handleSignOffOperator()}
               className="inline-flex items-center gap-1 rounded-lg bg-rose-600/90 hover:bg-rose-500 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-white transition active:scale-95"
-              title="Switch Operator / Sign Off to Standby Screen (F12 — Shift & Cart stay open)"
+              title="Sign off (F12) — the till and the sale stay open"
               aria-label="Lock till"
             >
               <span>🔄</span>
@@ -2254,8 +2269,9 @@ export default function StaffPOSPage() {
               </div>
             </div>
 
-            {/* Quick category strip — one tap between categories */}
-            <div className="flex shrink-0 gap-1.5 overflow-x-auto scrollbar-none px-2.5 py-2 [&>button]:shrink-0">
+            {/* Category bar — one tap between categories. Wraps on a till screen so
+                every category is always in view (EPOS); scrolls sideways on a phone. */}
+            <div className="flex shrink-0 gap-1.5 overflow-x-auto scrollbar-none px-2.5 py-2 [&>button]:shrink-0 md:flex-wrap md:overflow-visible">
               {[{ id: 'FAVOURITES', label: '★ Favourites' }, ...categories].map((c) => (
                 <button
                   key={c.id}
@@ -2412,7 +2428,7 @@ export default function StaffPOSPage() {
           onShowHistory={() => setIsHistoryOpen(true)}
           onClosed={(closed) => {
             setIsCloseTillOpen(false)
-            setEodReport({ report: closed.report || reportForShift(closed), autoPrint: true })
+            setEodReport({ report: closed.report || reportForShift(closed), autoPrint: true, signOffAfter: true })
           }}
         />
       )}

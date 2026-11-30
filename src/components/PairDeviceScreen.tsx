@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { markStaffDevice, syncNow } from '../services/cloudSync'
 import { pairThisDevice } from '../services/staffAuth'
-import { enrollThisDevice, getLocalDeviceId, getLocalDeviceName, isTerminalEnrolled, setLocalDeviceName, type StationRole } from '../services/terminalLockStore'
+import { enrollThisDevice, getLocalDeviceId, getLocalDeviceName, isTerminalEnrolled, setLocalDeviceName, setThisDeviceUse, type StationRole } from '../services/terminalLockStore'
 import { playPOSTouchTone } from '../services/printerBridge'
 
 type DeviceUse = StationRole | 'personal'
@@ -46,6 +46,9 @@ export default function PairDeviceScreen({ portal, onDone }: { portal: 'pos' | '
       }
       playPOSTouchTone('action')
       setLocalDeviceName(deviceName)
+      // Remembered even if enrolment below can't reach the server: a kitchen
+      // screen opens on the orders without a PIN, a till on its sign-in.
+      setThisDeviceUse(use)
       // A paired device is a shop device: it fetches the private documents
       // (the till list among them) before it adds itself to that list.
       markStaffDevice()

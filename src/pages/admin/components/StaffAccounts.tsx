@@ -534,7 +534,7 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
           <div>
             <h3 className="display text-lg text-white font-bold flex items-center gap-2">
               <span>🛡️</span>
-              <span>In-Store Hardware Lock &amp; Admin Vault Security</span>
+              <span>Shop devices &amp; back office security</span>
             </h3>
             <p className="text-xs text-white/60 mt-0.5">
               Ensure the Till &amp; Kitchen system works strictly inside the store on authorized hardware, and lock the Admin Console exclusively to the Store Admin.
@@ -546,7 +546,7 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-white flex items-center gap-2">
-                  <span>🏪 In-Store Till Hardware Lock</span>
+                  <span>🏪 Till only on shop devices</span>
                   <span
                     className={cx(
                       'rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider',
@@ -582,7 +582,7 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
                   }}
                   className="rounded-xl border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-bold text-white hover:bg-white/15"
                 >
-                  {hwLockEnforced ? 'Disable Hardware Lock' : 'Enforce Hardware Lock'}
+                  {hwLockEnforced ? 'Allow any device' : 'Shop devices only'}
                 </button>
               </div>
             </div>

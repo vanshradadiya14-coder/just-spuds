@@ -413,6 +413,21 @@ export function isPinTaken(pin: string, exceptId?: string): boolean {
   return false
 }
 
+/**
+ * Does this sign-in also open the back office (Admin) on this device?
+ *
+ * EPOS-style: a manager or owner who signs in on the till with their PIN can
+ * open Back office there without typing it again — the till and the back
+ * office are the same site now. It stays open only while they are signed in
+ * (sign-off, the till's idle lock and 15 idle minutes close it). A shop that
+ * set an extra Admin master passkey still has to enter it at the back office.
+ */
+function opensBackOffice(user: AuthUser, allowedRoles?: Role[]): boolean {
+  if (!isAdminConsoleRole(user.role) || user.mustChangePin) return false
+  const isAdminGate = Boolean(allowedRoles && allowedRoles.length > 0 && allowedRoles.every((r) => MANAGEMENT_ROLES.includes(r)))
+  return isAdminGate || !hasAdminPasskey()
+}
+
 export function loginWithPin(pin: string, allowedRoles?: Role[]): { ok: boolean; user?: AuthUser; message: string } {
   const res = checkPin(pin)
   if (!res.ok) return { ok: false, message: res.message }
@@ -422,17 +437,8 @@ export function loginWithPin(pin: string, allowedRoles?: Role[]): { ok: boolean;
     return { ok: false, message: 'That PIN does not have access to this area.' }
   }
   setCurrentUser(user)
-  // Only unlock the Admin Vault when signing into a management/admin-only gate;
-  // signing into the counter till (/pos) keeps the Admin Console locked!
-  const isAdminGate =
-    allowedRoles &&
-    allowedRoles.length > 0 &&
-    allowedRoles.every((r) => MANAGEMENT_ROLES.includes(r))
-  if (isAdminGate && isAdminConsoleRole(user.role)) {
-    unlockAdminVault(user)
-  } else {
-    lockAdminVault()
-  }
+  if (opensBackOffice(user, allowedRoles)) unlockAdminVault(user)
+  else lockAdminVault()
   return {
     ok: true,
     user,
@@ -645,8 +651,7 @@ export async function signInWithPin(pin: string, allowedRoles?: Role[]): Promise
   const previous = getCurrentUser()
   if (previous?.serverToken && previous.serverToken !== user.serverToken) void serverSignOut(previous.serverToken)
   setCurrentUser(user)
-  const isAdminGate = allowedRoles && allowedRoles.length > 0 && allowedRoles.every((r) => MANAGEMENT_ROLES.includes(r))
-  if (isAdminGate && isAdminConsoleRole(user.role) && !user.mustChangePin) unlockAdminVault(user)
+  if (opensBackOffice(user, allowedRoles)) unlockAdminVault(user)
   else lockAdminVault()
   return {
     ok: true,

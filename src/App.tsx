@@ -1,5 +1,6 @@
 import { Suspense, lazy } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { isKitchenScreenDevice } from './services/terminalLockStore'
 import Layout from './components/Layout'
 import HomePage from './pages/HomePage'
 import { CartProvider } from './hooks/useCart'
@@ -97,7 +98,8 @@ export default function App() {
                   path="/"
                   element={
                     <ProtectedRoute allowedRoles={SHOP_FLOOR_ROLES} requireStoreTerminal portalName="Food Till & POS" loginTab="staff">
-                      <StaffPOSPage />
+                      {/* A device paired as the kitchen screen opens on the kitchen screen. */}
+                      {isKitchenScreenDevice() ? <Navigate to="/staff" replace /> : <StaffPOSPage />}
                     </ProtectedRoute>
                   }
                 />
@@ -138,6 +140,16 @@ export default function App() {
                   element={
                     <ProtectedRoute allowedRoles={SHOP_FLOOR_ROLES} requireStoreTerminal portalName="Customer Facing Display" loginTab="staff">
                       <CustomerFacingDisplayPage />
+                    </ProtectedRoute>
+                  }
+                />
+                {/* Back office on the till's own address: same paired device, same
+                    sign-in — no second pairing or login on admin.justspuds.uk. */}
+                <Route
+                  path="admin/*"
+                  element={
+                    <ProtectedRoute allowedRoles={ADMIN_CONSOLE_ROLES} requireAdminVault portalName="Back office" loginTab="admin">
+                      <AdminPage />
                     </ProtectedRoute>
                   }
                 />

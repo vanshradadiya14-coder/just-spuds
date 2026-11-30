@@ -131,6 +131,26 @@ tool. With server sign-in on (below), PINs are 4–8 digits and 6–8 for
 supervisors and managers; repeated, sequential and well-known PINs (including
 the old starter PINs) are refused.
 
+### Everyday sign-in (EPOS-style)
+
+- **Each shop device is set up once** with a manager's pairing code. Pairing
+  also asks what it is: main till, second till, kitchen screen or a personal
+  phone / laptop. There is no second "enrol this terminal" form.
+- **Till:** one screen — tap your name or just type your PIN. The PIN decides
+  what you may do (there is no "Manager / Counter staff" choice any more).
+- **Back office** is on the till's own address too (`pos.justspuds.uk/admin`).
+  A manager or owner signed in on the till opens it without typing their PIN
+  again; it closes when they sign off, when the till locks itself and after
+  15 idle minutes. Cashiers get "Managers only". A shop with an Admin master
+  passkey still enters the passkey there. `admin.justspuds.uk` stays for the
+  owner's own laptop or phone.
+- **Kitchen screen:** a device paired as the kitchen screen opens straight on
+  the orders with no PIN (like an EPOS / Foodhub kitchen display).
+- **Close till:** after the Z-read the till signs off ("Till closed for the
+  day"); the next shift is opened with its float at the first sign-in.
+- Admin › Go-live lists the sample staff the till came with until they are
+  disabled.
+
 ### Staff sign-in on the server
 
 `supabase/migrations/20261028_staff_security.sql` moves PINs off the browser:

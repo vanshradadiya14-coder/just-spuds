@@ -129,7 +129,10 @@ export default function ProtectedRoute({
       )
     }
 
-    if (hardwareLockEnforced && !terminalEnrolled) {
+    // A device paired with the server (a manager's one-time code) is already a
+    // registered shop device — it is not asked to "enrol" a second time with the
+    // owner's PIN. The local enrolment form is only for shops without server sign-in.
+    if (hardwareLockEnforced && !terminalEnrolled && !(serverAuth && devicePaired)) {
       const needPasskey = hasAdminPasskey() || passkeyRequested
       // The owner who just verified on the sign-in screen is not asked for the PIN a second time.
       const alreadyVerified = Boolean(user && isAdminConsoleRole(user.role) && vaultUnlocked)
@@ -371,14 +374,12 @@ export default function ProtectedRoute({
           <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-rose-500/20 text-3xl border border-rose-500/40 text-rose-400">
             🛡️
           </div>
-          <h1 className="text-2xl font-bold text-white mb-2">Admin-Only Restricted Area</h1>
+          <h1 className="text-2xl font-bold text-white mb-2">Managers only</h1>
           <p className="text-sm text-slate-300 mb-4">
-            Only the Store Admin / Owner is permitted to access the <span className="font-bold text-amber-300">{portalName}</span>.
+            The <span className="font-bold text-amber-300">{portalName}</span> needs a manager or owner PIN.
           </p>
           <div className="mb-6 rounded-2xl border border-white/10 bg-white/5 p-4 text-left text-xs space-y-1">
-            <p className="text-slate-400">Current Signed-In User: <span className="font-semibold text-white">{user.name}</span></p>
-            <p className="text-slate-400">Current Role: <span className="font-semibold text-rose-400">{user.role}</span></p>
-            <p className="text-slate-400">Access Policy: <span className="font-mono text-slate-300">Strictly Admin Only (No other staff)</span></p>
+            <p className="text-slate-400">Signed in: <span className="font-semibold text-white">{user.name}</span></p>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3">
@@ -387,14 +388,14 @@ export default function ProtectedRoute({
               onClick={() => logout()}
               className="flex-1 rounded-2xl bg-amber-400 px-4 py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-amber-300 transition flex items-center justify-center"
             >
-              🔑 Sign In as Store Admin
+              🔑 Sign in as a manager
             </Link>
             <Link
               to="/"
               onClick={() => logout()}
               className="flex-1 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 font-body text-xs font-bold text-white hover:bg-white/20 transition flex items-center justify-center"
             >
-              Sign Out &amp; Exit
+              Sign out
             </Link>
           </div>
         </div>

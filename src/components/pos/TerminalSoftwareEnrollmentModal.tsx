@@ -81,7 +81,7 @@ export default function TerminalSoftwareEnrollmentModal({
     playPOSTouchTone('action')
     const actor = currentUser?.name || 'Store Manager'
     enrollAndClaimMasterTerminal(actor, stationName)
-    onFlash?.(`✅ Hardware Station "${stationName}" successfully enrolled as Master Till!`)
+    onFlash?.(`✅ "${stationName}" is now the main till.`)
   }
 
   const handleTransferMaster = () => {
@@ -133,7 +133,7 @@ export default function TerminalSoftwareEnrollmentModal({
                 Store Terminal Authority &amp; Software
               </h2>
               <span className="rounded bg-amber-400/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300 border border-amber-400/30">
-                Authorized Hardware
+                Shop device
               </span>
             </div>
             <p className="text-xs text-slate-400">
@@ -172,7 +172,7 @@ export default function TerminalSoftwareEnrollmentModal({
                 type="submit"
                 className="w-full rounded-xl bg-amber-400 py-2.5 font-body text-xs font-black uppercase tracking-wider text-slate-950 hover:bg-amber-300 transition"
               >
-                Authorize Hardware Station &rarr;
+                Set up this till &rarr;
               </button>
             </form>
           </div>
@@ -201,7 +201,7 @@ export default function TerminalSoftwareEnrollmentModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <div className="rounded-xl bg-white/5 p-2.5">
-                  <p className="text-slate-400 text-[11px]">Hardware Device ID</p>
+                  <p className="text-slate-400 text-[11px]">Device ID</p>
                   <p className="font-mono font-bold text-slate-200 truncate">{deviceId}</p>
                 </div>
                 <div className="rounded-xl bg-white/5 p-2.5">

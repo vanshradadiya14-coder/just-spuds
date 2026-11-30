@@ -5,7 +5,6 @@ import {
   logout,
   isManagerOrAdmin,
   SHOP_FLOOR_ROLES,
-  MANAGEMENT_ROLES,
   type Role,
 } from '../../services/authStore'
 import { getRoster, subscribeRoster, type StaffMember } from '../../services/staffRoster'
@@ -42,7 +41,6 @@ export interface PosOperatorStandbyProps {
   onOpenSoftwareModal: () => void
 }
 
-type SignOnMode = 'staff' | 'manager'
 
 function formatRoleLabel(role: Role): string {
   switch (role) {
@@ -80,9 +78,8 @@ export default function PosOperatorStandby({
 }: PosOperatorStandbyProps) {
   const isShiftOpen = Boolean(shift && shift.status === 'open')
 
-  // Default to Manager mode when the till shift is closed (since opening float is a Manager workflow),
-  // and Counter/Staff mode when the shift is already open for rapid cashier switching.
-  const [mode, setMode] = useState<SignOnMode>(() => (isShiftOpen ? 'staff' : 'manager'))
+  // One sign-on for everyone (EPOS-style): the PIN says who you are and what
+  // you may do. There used to be a "Manager / Counter staff" choice first.
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null)
   const [pinInput, setPinInput] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -90,10 +87,6 @@ export default function PosOperatorStandby({
   const [now, setNow] = useState(() => new Date())
   const [roster, setRoster] = useState<StaffMember[]>(() => getRoster())
   const [timeclockTick, setTimeclockTick] = useState(0)
-
-  useEffect(() => {
-    setMode(isShiftOpen ? 'staff' : 'manager')
-  }, [isShiftOpen])
 
   useEffect(() => {
     const unsubRoster = subscribeRoster(() => setRoster(getRoster()))
@@ -112,12 +105,7 @@ export default function PosOperatorStandby({
     )
   }, [roster])
 
-  const filteredRoster = useMemo(() => {
-    if (mode === 'manager') {
-      return activeShopRoster.filter((m) => isManagerOrAdmin(m.role))
-    }
-    return activeShopRoster
-  }, [activeShopRoster, mode])
+  const filteredRoster = activeShopRoster
 
   const selectedMember = useMemo(
     () => activeShopRoster.find((m) => m.id === selectedMemberId) || null,
@@ -160,15 +148,10 @@ export default function PosOperatorStandby({
     setBusy(true)
     setError(null)
     try {
-      const allowed = mode === 'manager' ? MANAGEMENT_ROLES : SHOP_FLOOR_ROLES
-      const res = await signInWithPin(pinInput, allowed)
+      const res = await signInWithPin(pinInput, SHOP_FLOOR_ROLES)
       if (!res.ok || !res.user) {
         playPOSTouchTone('numpad')
-        setError(
-          mode === 'manager' && res.message.includes('access to this area')
-            ? '🚫 Manager or Supervisor PIN required in Manager Sign-On mode.'
-            : res.message,
-        )
+        setError(res.message)
         setPinInput('')
         return
       }
@@ -227,7 +210,7 @@ export default function PosOperatorStandby({
     <div className="relative min-h-screen supports-[height:100dvh]:min-h-dvh w-full bg-slate-950 text-slate-100 flex flex-col justify-between select-none overflow-x-hidden font-body">
       <FixedAmbientBackdrop variant="portal" />
 
-      {/* Top Industrial POS Telemetry Bar */}
+      {/* Top bar */}
       <header className="relative z-10 border-b border-white/10 bg-slate-900/95 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-400 text-xl text-slate-950 font-black shadow-glow">
@@ -236,14 +219,14 @@ export default function PosOperatorStandby({
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono text-sm font-black uppercase tracking-wider text-white">
-                JUST SPUDS POS &bull; {tillName.toUpperCase()}
+                JUST SPUDS &bull; {tillName.toUpperCase()}
               </span>
               <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-300">
-                🛡️ Kiosk Locked ({stationLabel})
+                {stationLabel}
               </span>
             </div>
             <p className="text-[11px] text-slate-400 truncate">
-              Dedicated Store Terminal &bull; Market Square Aylesbury &bull; Enter Operator PIN to Unlock
+              Enter your PIN to sign in
             </p>
           </div>
         </div>
@@ -253,7 +236,7 @@ export default function PosOperatorStandby({
             <div className="rounded-xl bg-gradient-to-r from-rose-600 to-red-600 px-3 py-1.5 text-xs font-black text-white shadow-glow animate-bounce flex items-center gap-1.5 ring-2 ring-rose-400">
               <span>🚨</span>
               <span>
-                {activeAlertsCount} ONLINE ORDER{activeAlertsCount > 1 ? 'S' : ''} RINGING — SIGN ON TO ACCEPT
+                {activeAlertsCount} new online order{activeAlertsCount > 1 ? 's' : ''} — sign in to accept
               </span>
             </div>
           )}
@@ -262,13 +245,13 @@ export default function PosOperatorStandby({
             <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-300">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>
-                SHIFT #{shift.shiftNumber} OPEN &bull; Float {gbp(shift.startingFloat)}
+                Till open &bull; shift #{shift.shiftNumber} &bull; float {gbp(shift.startingFloat)}
               </span>
             </div>
           ) : (
             <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-300">
               <span className="h-2 w-2 rounded-full bg-amber-400" />
-              <span>TILL SHIFT CLOSED &bull; Manager Open Required</span>
+              <span>Till not open — a manager opens it with the float</span>
             </div>
           )}
 
@@ -287,85 +270,18 @@ export default function PosOperatorStandby({
         </div>
       </header>
 
-      {/* Main Split-Screen Subway / Enterprise QSR Sign-On Console */}
+      {/* Sign-on: tap your name or just type your PIN */}
       <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 p-3 sm:p-6 max-w-7xl w-full mx-auto items-center">
         {/* LEFT PANEL: Role Selector + Operator Roster Tiles + Live Register Status */}
         <section className="lg:col-span-7 flex flex-col gap-4 rounded-3xl border border-white/10 bg-slate-900/90 backdrop-blur-xl p-4 sm:p-6 shadow-2xl">
-          {/* 1. Subway / EposNow Dual Mode Switcher: Manager vs Counter/Kitchen Staff */}
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-black uppercase tracking-[0.18em] text-amber-300">
-                Step 1 &bull; Select Sign-On Authority
-              </span>
-              <span className="text-[11px] text-slate-400">
-                {isShiftOpen ? 'Shift is active — any staff can sign on' : 'Shift closed — select Manager to open float'}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  playPOSTouchTone('tap')
-                  setMode('manager')
-                  setSelectedMemberId(null)
-                  setError(null)
-                }}
-                className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left transition active:scale-[0.99] ${
-                  mode === 'manager'
-                    ? 'border-amber-400 bg-gradient-to-br from-amber-400/25 to-amber-500/10 text-white shadow-glow ring-1 ring-amber-400/50'
-                    : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-400 text-2xl text-slate-950 font-black shadow">
-                  👑
-                </span>
-                <div className="min-w-0">
-                  <div className="text-sm font-black uppercase tracking-wide text-white">
-                    Manager / Owner
-                  </div>
-                  <div className="text-[11px] text-amber-200/80 truncate">
-                    Open Float &bull; Close Z-Report &bull; Till
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  playPOSTouchTone('tap')
-                  setMode('staff')
-                  setSelectedMemberId(null)
-                  setError(null)
-                }}
-                className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left transition active:scale-[0.99] ${
-                  mode === 'staff'
-                    ? 'border-sky-400 bg-gradient-to-br from-sky-400/25 to-sky-500/10 text-white shadow-lg ring-1 ring-sky-400/50'
-                    : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10'
-                }`}
-              >
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-400 text-2xl text-slate-950 font-black shadow">
-                  👤
-                </span>
-                <div className="min-w-0">
-                  <div className="text-sm font-black uppercase tracking-wide text-white">
-                    Counter / Kitchen Staff
-                  </div>
-                  <div className="text-[11px] text-sky-200/80 truncate">
-                    Fast Cashier Sign-On &bull; KDS Flow
-                  </div>
-                </div>
-              </button>
-            </div>
-          </div>
-
           {/* 2. Active Operator Touch Tiles (with live Clock-In Status) */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400">
-                Step 2 &bull; Choose Operator (Or Just Type Your PIN)
+                Tap your name — or just type your PIN
               </span>
               <span className="text-[11px] text-slate-400">
-                {clockByStaffId.size} clocked in on shift
+                {clockByStaffId.size} clocked in
               </span>
             </div>
 
@@ -386,14 +302,14 @@ export default function PosOperatorStandby({
                 <div className="flex items-center justify-between gap-1">
                   <span className="text-base">⚡</span>
                   <span className="rounded bg-emerald-400/20 px-1.5 py-0.5 text-[9px] font-black uppercase text-emerald-300">
-                    Fast PIN
+                    PIN
                   </span>
                 </div>
                 <div className="mt-2">
                   <div className="text-xs font-black text-white leading-tight">
-                    All {mode === 'manager' ? 'Managers' : 'Operators'}
+                    Anyone
                   </div>
-                  <div className="text-[10px] text-slate-400">Auto-identifies by PIN</div>
+                  <div className="text-[10px] text-slate-400">Just type your PIN</div>
                 </div>
               </button>
 
@@ -452,7 +368,7 @@ export default function PosOperatorStandby({
           <div className="grid grid-cols-3 gap-2.5 rounded-2xl border border-white/10 bg-black/40 p-3">
             <div className="rounded-xl border border-white/10 bg-white/5 p-2.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Active Sale on Till
+                Sale in progress
               </div>
               {cartItemCount > 0 ? (
                 <div className="mt-0.5 flex items-baseline justify-between gap-1">
@@ -465,26 +381,26 @@ export default function PosOperatorStandby({
                 </div>
               ) : (
                 <div className="mt-0.5 text-xs font-bold text-emerald-300">
-                  ✓ Ready for Next Sale
+                  ✓ Ready
                 </div>
               )}
             </div>
 
             <div className="rounded-xl border border-white/10 bg-white/5 p-2.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Kitchen Queue
+                Kitchen
               </div>
               <div className="mt-0.5 text-xs font-black text-white">
-                👨‍🍳 {activeKitchenCount} Active Order{activeKitchenCount === 1 ? '' : 's'}
+                👨‍🍳 {activeKitchenCount} order{activeKitchenCount === 1 ? '' : 's'} cooking
               </div>
             </div>
 
             <div className="rounded-xl border border-white/10 bg-white/5 p-2.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Open / Held Checks
+                Open &amp; held
               </div>
               <div className="mt-0.5 text-xs font-black text-white">
-                📋 {openChecksCount + heldTicketsCount} Ticket{openChecksCount + heldTicketsCount === 1 ? '' : 's'}
+                📋 {openChecksCount + heldTicketsCount} ticket{openChecksCount + heldTicketsCount === 1 ? '' : 's'}
               </div>
             </div>
           </div>
@@ -497,7 +413,7 @@ export default function PosOperatorStandby({
               className="flex-1 min-w-[160px] rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2.5 text-xs font-black text-emerald-300 hover:bg-emerald-500/20 transition flex items-center justify-center gap-1.5"
             >
               <span>⏱️</span>
-              <span>Clock In / Out (Time Clock)</span>
+              <span>Clock in / out</span>
             </button>
 
             <Link
@@ -505,7 +421,7 @@ export default function PosOperatorStandby({
               className="rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-white hover:bg-white/15 transition flex items-center gap-1.5"
             >
               <span>👨‍🍳</span>
-              <span>Kitchen KDS</span>
+              <span>Kitchen screen</span>
             </Link>
 
             <button
@@ -515,7 +431,7 @@ export default function PosOperatorStandby({
               title="Open Customer-Facing Display on secondary screen"
             >
               <span>📺</span>
-              <span className="hidden sm:inline">Customer Screen</span>
+              <span className="hidden sm:inline">Customer screen</span>
             </button>
 
             <button
@@ -534,15 +450,15 @@ export default function PosOperatorStandby({
               className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-slate-950 transition flex items-center gap-1.5"
             >
               <span>🛡️</span>
-              <span className="hidden sm:inline">Kiosk Setup</span>
+              <span className="hidden sm:inline">Till setup</span>
             </button>
 
             <Link
               to="/admin"
               className="rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-xs font-bold text-slate-300 hover:bg-white/15 hover:text-white transition flex items-center gap-1.5"
             >
-              <span>🔐</span>
-              <span>Admin Vault</span>
+              <span>⚙️</span>
+              <span>Back office</span>
             </Link>
           </div>
         </section>
@@ -552,26 +468,20 @@ export default function PosOperatorStandby({
           <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
             <div className="flex items-center gap-2.5 min-w-0">
               <div
-                className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-2xl font-black shadow ${
-                  mode === 'manager' ? 'bg-amber-400 text-slate-950' : 'bg-sky-400 text-slate-950'
-                }`}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-400 text-2xl font-black text-slate-950 shadow"
               >
-                {mode === 'manager' ? '👑' : '👤'}
+                {selectedMember && isManagerOrAdmin(selectedMember.role) ? '👑' : '👤'}
               </div>
               <div className="min-w-0">
                 <h1 className="text-base sm:text-lg font-black uppercase tracking-wide text-white truncate">
                   {selectedMember
                     ? `${selectedMember.name}`
-                    : mode === 'manager'
-                    ? 'Manager / Supervisor Sign-On'
-                    : 'Counter / Kitchen Sign-On'}
+                    : 'Sign in'}
                 </h1>
                 <p className="text-[11px] text-slate-400 truncate">
                   {selectedMember
-                    ? `Enter ${selectedMember.name}'s PIN (${formatRoleLabel(selectedMember.role)})`
-                    : mode === 'manager'
-                    ? 'Enter Manager or Owner PIN to open float or run till'
-                    : 'Enter your 4–8 digit Operator PIN'}
+                    ? `Enter your PIN (${formatRoleLabel(selectedMember.role)})`
+                    : 'Enter your PIN'}
                 </p>
               </div>
             </div>
@@ -667,18 +577,14 @@ export default function PosOperatorStandby({
             <button
               type="submit"
               disabled={busy || pinInput.trim().length < 4}
-              className={`w-full rounded-2xl py-4 font-body text-xs sm:text-sm font-black uppercase tracking-wider text-slate-950 shadow-glow transition active:scale-[0.99] disabled:opacity-40 ${
-                mode === 'manager'
-                  ? 'bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400'
-                  : 'bg-gradient-to-r from-sky-400 to-amber-400 hover:from-sky-300 hover:to-amber-300'
-              }`}
+              className="w-full rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 py-4 font-body text-xs sm:text-sm font-black uppercase tracking-wider text-slate-950 shadow-glow transition hover:from-amber-300 hover:to-amber-400 active:scale-[0.99] disabled:opacity-40"
             >
               {busy
-                ? 'Verifying Operator PIN…'
+                ? 'Checking PIN…'
                 : !isShiftOpen
-                ? '🔓 Sign On & Open Till Float →'
+                ? 'Sign in →'
                 : cartItemCount > 0
-                ? `🔓 Sign On & Resume Sale (${gbp(cartTotalPence)}) →`
+                ? `Sign in & carry on the sale (${gbp(cartTotalPence)}) →`
                 : '🔓 Sign On to Till Register →'}
             </button>
           </form>
@@ -688,10 +594,10 @@ export default function PosOperatorStandby({
       {/* Bottom Security & Compliance Footer */}
       <footer className="relative z-10 border-t border-white/10 bg-slate-900/80 px-4 py-2 text-center text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
         <span>
-          🔒 <strong>Enterprise QSR Security:</strong> Every sale, void, discount, and cash drawer action is stamped with your Operator PIN.
+          🔒 Every sale, refund, discount and drawer opening is recorded under your name.
         </span>
         <span className="font-mono text-[10px] text-slate-500">
-          Keyboard Numpad Ready &bull; Press 0–9 &amp; Enter
+          Keyboard: type your PIN and press Enter
         </span>
       </footer>
     </div>

@@ -145,6 +145,39 @@ export function getLocalEnrollmentToken(): string | null {
   return localStorage.getItem(STORAGE_ENROLLMENT_TOKEN)
 }
 
+/* ---------------------------------------------- what this device is for -- */
+
+const STORAGE_DEVICE_USE = 'just_spuds_device_use_v1'
+export type DeviceUse = StationRole | 'personal'
+
+/**
+ * What this device is for, chosen when it was paired (main till, second till,
+ * kitchen screen or a personal phone / laptop). A kitchen screen opens straight
+ * on the orders with no PIN, like an EPOS / Foodhub kitchen display.
+ */
+export function getThisDeviceUse(): DeviceUse | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const saved = localStorage.getItem(STORAGE_DEVICE_USE) as DeviceUse | null
+    if (saved === 'master_till' || saved === 'secondary_till' || saved === 'kds_display' || saved === 'personal') return saved
+  } catch {
+    // ignore
+  }
+  const id = getLocalDeviceId()
+  return readRegistry().enrolledTerminals.find((t) => t.deviceId === id)?.stationRole || null
+}
+
+export function setThisDeviceUse(use: DeviceUse): void {
+  try {
+    localStorage.setItem(STORAGE_DEVICE_USE, use)
+  } catch {
+    // private mode
+  }
+  notifyListeners()
+}
+
+export const isKitchenScreenDevice = () => getThisDeviceUse() === 'kds_display'
+
 /** Check if this specific physical device has been enrolled as an official store workstation */
 export function isTerminalEnrolled(): boolean {
   const token = getLocalEnrollmentToken()
@@ -210,6 +243,7 @@ export function enrollAndClaimMasterTerminal(
 
   localStorage.setItem(STORAGE_ENROLLMENT_TOKEN, token)
   localStorage.setItem(STORAGE_DEVICE_NAME, name)
+  localStorage.setItem(STORAGE_DEVICE_USE, stationRole)
 
   const reg = readRegistry()
   const record: EnrolledTerminalRecord = {

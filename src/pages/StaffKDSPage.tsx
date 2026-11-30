@@ -56,6 +56,7 @@ import { cx, gbp } from '../utils/format'
 import { KITCHEN_STATIONS, stationForLine, type KitchenStation } from '../utils/lineText'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
 import { useFullscreen } from '../hooks/useFullscreen'
+import { getLocalDeviceName, isKitchenScreenDevice } from '../services/terminalLockStore'
 type StaffTab = 'active' | 'new' | 'baking' | 'dispatched' | 'completed' | 'stock'
 
 const REJECTION_REASON_PRESETS = [
@@ -174,7 +175,7 @@ export default function StaffKDSPage() {
 
   const handleSilenceAlert = (orderId: string) => dismissOrderAlert(orderId)
 
-  const toggleAlarmSound = () => updateTillSettings({ soundAlerts: !tillSettings.soundAlerts }, user?.name || 'Kitchen Staff')
+  const toggleAlarmSound = () => updateTillSettings({ soundAlerts: !tillSettings.soundAlerts }, user?.name || 'Kitchen')
 
 
   const handlePinSubmit = async (e?: React.FormEvent) => {
@@ -225,7 +226,7 @@ export default function StaffKDSPage() {
       durationMinutes: selectedDurationMins,
       reasonCode: selectedReasonCode,
       reasonText: customReasonText.trim() || 'Kitchen temporarily paused.',
-      pausedBy: user?.name || 'Staff Member',
+      pausedBy: user?.name || 'Kitchen',
     })
     setIsPauseModalOpen(false)
   }
@@ -257,8 +258,10 @@ export default function StaffKDSPage() {
     setRejectingOrder(null)
   }
 
-  // If user is not authenticated or not staff/manager/admin, show quick PIN keypad
-  const isAuthorized = hasRole(user, SHOP_FLOOR_ROLES)
+  // A device paired as the kitchen screen opens straight on the orders (like an
+  // EPOS / Foodhub kitchen display); anywhere else a staff PIN is needed.
+  const kitchenDevice = isKitchenScreenDevice()
+  const isAuthorized = hasRole(user, SHOP_FLOOR_ROLES) || kitchenDevice
 
   if (!isAuthorized) {
     return (
@@ -273,14 +276,14 @@ export default function StaffKDSPage() {
             className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-2 font-body text-xs font-bold text-white hover:bg-white/15 transition backdrop-blur-md"
           >
             <span>🥔</span>
-            <span>Counter Till</span>
+            <span>Till</span>
           </Link>
           <Link
             to="/admin"
             className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-2 font-body text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-ink transition backdrop-blur-md"
           >
-            <span>🔐</span>
-            <span>Admin Vault</span>
+            <span>⚙️</span>
+            <span>Back office</span>
           </Link>
           <FullscreenButton showLabel className="rounded-full px-4 py-2 backdrop-blur-md" />
         </div>
@@ -424,12 +427,12 @@ export default function StaffKDSPage() {
                 ) : (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-400">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    👨‍🍳 {user?.role === 'KITCHEN_STAFF' ? 'Line Cook' : user?.role === 'CASHIER' ? 'Cashier' : 'Staff'}
+                    👨‍🍳 {!user ? 'Kitchen screen' : user.role === 'KITCHEN_STAFF' ? 'Kitchen' : user.role === 'CASHIER' ? 'Cashier' : 'Staff'}
                   </span>
                 )}
               </div>
               <p className="font-body text-xs text-white/60">
-                Staff: <strong>{user?.name}</strong> &bull; Market Square Station
+                {user ? <>Signed in: <strong>{user.name}</strong></> : <>Kitchen screen &bull; {getLocalDeviceName()}</>}
               </p>
             </div>
           </div>
@@ -552,14 +555,17 @@ export default function StaffKDSPage() {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={logout}
-              className="rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-1.5 font-body text-xs font-bold text-red-300 hover:bg-red-900/50"
-              aria-label="Lock station"
-            >
-              <span className="hidden sm:inline">Lock Station </span>🔒
-            </button>
+            {/* A kitchen-screen device has nobody to sign off; a signed-in person does. */}
+            {user && (
+              <button
+                type="button"
+                onClick={logout}
+                className="rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-1.5 font-body text-xs font-bold text-red-300 hover:bg-red-900/50"
+                aria-label="Sign off"
+              >
+                <span className="hidden sm:inline">Sign off </span>🔒
+              </button>
+            )}
           </div>
         </div>
 
@@ -874,7 +880,7 @@ export default function StaffKDSPage() {
       )}
 
       {isSoundSettingsOpen && (
-        <AlertSoundSettingsModal onClose={() => setIsSoundSettingsOpen(false)} actor={user?.name || 'Kitchen Staff'} />
+        <AlertSoundSettingsModal onClose={() => setIsSoundSettingsOpen(false)} actor={user?.name || 'Kitchen'} />
       )}
 
       {/* THERMAL POS RECEIPT PREVIEW / PRINT MODAL */}
@@ -1116,7 +1122,7 @@ export default function StaffKDSPage() {
           order={fixingOrder}
           isOpen={true}
           onClose={() => setFixingOrder(null)}
-          currentActorName={user?.name || 'Kitchen Staff'}
+          currentActorName={user?.name || 'Kitchen'}
           onOrderUpdated={(updated) => {
             setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)))
           }}
@@ -1127,7 +1133,7 @@ export default function StaffKDSPage() {
       <CreateManualOrderModal
         isOpen={isCreateManualOrderOpen}
         onClose={() => setIsCreateManualOrderOpen(false)}
-        currentActorName={user?.name || 'Kitchen Staff'}
+        currentActorName={user?.name || 'Kitchen'}
         onOrderCreated={(newOrder) => {
           setOrders((prev) => [newOrder, ...prev])
         }}
