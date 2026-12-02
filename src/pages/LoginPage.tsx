@@ -529,47 +529,41 @@ export default function LoginPage() {
      - 1-Click Google sign in, customer favorites and order history.
      ========================================================================= */
   return (
-    <div className="relative min-h-[90vh] flex flex-col items-center justify-center px-4 py-12 select-none overflow-hidden">
-      <FixedAmbientBackdrop variant="login" />
-
-      <div className="relative z-10 w-full max-w-md rounded-3xl border border-amber-400/35 bg-white/95 backdrop-blur-xl p-6 sm:p-8 shadow-warm-lg space-y-6">
+    <div className="relative min-h-[100svh] flex flex-col items-center justify-center bg-[#FAF6F0] px-4 py-12 select-none">
+      <div className="editorial-card w-full max-w-md rounded-[30px] p-8 sm:p-10 space-y-6">
         <div className="text-center">
-          <div className="mx-auto mb-3 grid h-16 w-16 place-items-center rounded-2xl bg-amber-400 text-3xl shadow-lg ring-2 ring-amber-400/60">
-            🥔
-          </div>
-          <h1 className="font-display text-2xl sm:text-3xl font-black text-ink">Customer Account</h1>
-          <p className="font-body text-xs text-slate-500 mt-1">
-            Just Spuds Aylesbury &bull; Fast Checkout &amp; Order Tracker
+          <img
+            src="/assets/brand/logo.png"
+            alt="Just Spuds"
+            className="mx-auto mb-4 h-14 w-14 rounded-full object-cover ring-1 ring-amber-500/40 shadow-sm"
+          />
+          <p className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-800">
+            Just Spuds · Aylesbury
+          </p>
+          <h1 className="mt-2 display text-[34px] text-[#14110F]">Customer Account</h1>
+          <p className="font-body text-[13px] text-[#63564C] mt-1.5">
+            Fast checkout, saved details, and live order tracking.
           </p>
         </div>
 
         {currentUser && (
-          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs text-emerald-800 flex items-center justify-between">
-            <div>
-              <p className="font-bold">Signed in as {currentUser.name}</p>
-              <p className="text-[11px] text-slate-600">{currentUser.email}</p>
+          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-900 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-semibold truncate">Signed in as {currentUser.name}</p>
+              <p className="text-[11px] text-[#63564C] truncate">{currentUser.email}</p>
             </div>
             <Link
               to="/menu"
-              className="rounded-lg bg-emerald-700 text-white px-3 py-1 text-[11px] font-bold hover:bg-emerald-600"
+              className="shrink-0 rounded-full bg-[#14110F] text-white px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] hover:bg-[#27221E]"
             >
-              Order Menu &rarr;
+              Menu →
             </Link>
           </div>
         )}
 
-        <div className="space-y-4 pt-1">
-          <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/15 via-amber-400/5 to-transparent p-4 space-y-2">
-            <p className="font-body text-xs font-black uppercase tracking-wider text-amber-900">
-              ✨ Fast 1-Click Customer Access
-            </p>
-            <p className="font-body text-xs text-slate-600 leading-relaxed">
-              Sign in with Google to pre-fill your delivery details and access live potato order tracking.
-            </p>
-          </div>
-
+        <div className="space-y-4">
           {error && (
-            <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700 font-body">
+            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-body">
               {error}
             </div>
           )}
@@ -578,32 +572,20 @@ export default function LoginPage() {
             type="button"
             disabled={loadingGoogle}
             onClick={handleGoogleSignIn}
-            className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 px-4 font-body text-sm font-bold text-slate-800 shadow-md hover:bg-slate-50 hover:border-slate-400 active:scale-[0.99] transition flex items-center justify-center gap-3 disabled:opacity-60"
+            className="w-full rounded-full border border-[#14110F]/15 bg-white py-3.5 px-5 font-body text-[13px] font-semibold text-[#14110F] shadow-xs hover:border-[#14110F] hover:bg-[#FAF6F0] active:scale-[0.99] transition flex items-center justify-center gap-3 disabled:opacity-60"
           >
             {loadingGoogle ? (
               <div className="flex items-center gap-2">
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
-                <span>Signing in with Google...</span>
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-amber-600 border-t-transparent" />
+                <span>Signing in with Google…</span>
               </div>
             ) : (
               <>
                 <svg className="h-5 w-5" viewBox="0 0 24 24">
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24Z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.04 0 12s.45 3.82 1.25 5.42l4.03-3.15Z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98Z"
-                  />
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.34 24 12 24Z" />
+                  <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 10.04 0 12s.45 3.82 1.25 5.42l4.03-3.15Z" />
+                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.34 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98Z" />
                 </svg>
                 <span>Continue with Google</span>
               </>
@@ -611,9 +593,9 @@ export default function LoginPage() {
           </button>
         </div>
 
-        <div className="border-t border-slate-100 pt-4 text-center">
-          <Link to="/" className="text-xs text-amber-700 hover:text-amber-900 font-bold">
-            &larr; Return to Just Spuds Menu &amp; Ordering
+        <div className="border-t border-[#14110F]/[0.08] pt-5 text-center">
+          <Link to="/" className="ul-draw font-body text-[11px] font-semibold uppercase tracking-[0.16em] text-[#786B60] hover:text-[#14110F]">
+            ← Return to storefront
           </Link>
         </div>
       </div>

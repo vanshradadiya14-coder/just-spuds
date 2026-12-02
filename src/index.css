@@ -50,24 +50,20 @@ input, select, textarea { min-width: 0; }
 }
 .on-dark :focus-visible { outline-color: #F5C249; }
 
-/* Warm Artisan Bakery Porcelain & Clotted Cream Backdrop with smooth butter honey warmth */
+/* Warm Linen Porcelain & Soft Oat Backdrop — clean, breathable, lets food photography lead */
 .bg-stock {
-  background-color: #FAF8F5;
+  background-color: #FAF6F0;
   background-image:
-    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(254, 240, 138, 0.28), transparent 65%),
-    radial-gradient(ellipse 60% 50% at 85% 30%, rgba(245, 194, 73, 0.12), transparent 55%),
-    radial-gradient(ellipse 70% 60% at 10% 75%, rgba(251, 191, 36, 0.10), transparent 60%),
-    radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.65), transparent 85%);
+    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(245, 194, 73, 0.09), transparent 60%),
+    radial-gradient(ellipse 55% 45% at 90% 25%, rgba(232, 156, 25, 0.05), transparent 55%);
 }
 
-/* Rich Roasted Hearth Stone with radiant golden amber & warm oven ember illumination */
+/* Deep Roasted Espresso Hearth — quiet, architectural dark contrast for hero & feature bands */
 .bg-ink-stock {
-  background-color: #0F0D0B;
+  background-color: #13100E;
   background-image:
-    radial-gradient(ellipse 85% 55% at 50% -10%, rgba(245, 158, 11, 0.20), transparent 70%),
-    radial-gradient(ellipse 65% 55% at 90% 80%, rgba(217, 119, 6, 0.14), transparent 65%),
-    radial-gradient(ellipse 60% 60% at 10% 70%, rgba(234, 88, 12, 0.08), transparent 60%),
-    radial-gradient(ellipse 90% 90% at 50% 50%, rgba(18, 15, 13, 0.90), transparent 85%);
+    radial-gradient(ellipse 70% 50% at 68% 35%, rgba(232, 156, 25, 0.11), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 15% 85%, rgba(194, 119, 25, 0.06), transparent 60%);
 }
 
 /* Dedicated High-Tech Commercial Portal Background (POS, KDS, Admin, Driver, CFD) */
@@ -156,18 +152,18 @@ input, select, textarea { min-width: 0; }
 }
 
 /* --------------------------------------------------------------- grain -- */
-/* Ultra-subtle tactile paper grain over the page */
+/* Ultra-subtle tactile paper grain over the storefront */
 .grain::after {
   content: '';
   position: fixed;
   inset: 0;
   z-index: 60;
   pointer-events: none;
-  opacity: 0.025;
-  background-image: radial-gradient(rgba(40, 25, 10, 0.4) 1px, transparent 0);
-  background-size: 16px 16px;
+  opacity: 0.016;
+  background-image: radial-gradient(rgba(20, 17, 15, 0.45) 0.75px, transparent 0);
+  background-size: 18px 18px;
 }
-@media (prefers-reduced-motion: reduce) { .grain::after { opacity: 0.01; } }
+@media (prefers-reduced-motion: reduce) { .grain::after { opacity: 0.008; } }
 
 /* ------------------------------------------------------------- reveals -- */
 .rule-in { transform-origin: left; }
@@ -281,24 +277,46 @@ input, select, textarea { min-width: 0; }
   will-change: transform;
 }
 
-/* Outlined by default, filled on hover. Guarded, because without text-stroke
+/* Outlined by default, filled warm saffron gold on hover. Guarded, because without text-stroke
    support `color: transparent` would render the names invisible. */
 .band-name {
-  color: rgba(255, 255, 255, .5);
+  color: rgba(255, 255, 255, .42);
   transition: color .45s cubic-bezier(.16, 1, .3, 1),
               -webkit-text-stroke-color .45s cubic-bezier(.16, 1, .3, 1);
 }
-.band-name:hover, .band-name:focus-visible { color: #fff; }
+.band-name:hover, .band-name:focus-visible { color: #F5C249; }
 
 @supports (-webkit-text-stroke: 1px currentColor) {
   .band-name {
     color: transparent;
-    -webkit-text-stroke: 1px rgba(255, 255, 255, .45);
+    -webkit-text-stroke: 1px rgba(255, 255, 255, .28);
   }
   .band-name:hover, .band-name:focus-visible {
-    color: #fff;
-    -webkit-text-stroke-color: #fff;
+    color: #F5C249;
+    -webkit-text-stroke-color: #F5C249;
   }
+}
+
+/* Slow circular craft stamp rotation */
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+.animate-spin-slow { animation: spin-slow 24s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .animate-spin-slow { animation: none; } }
+
+/* Subtle editorial card lift */
+.editorial-card {
+  background: #FFFFFF;
+  border: 1px solid rgba(20, 17, 15, 0.08);
+  box-shadow: 0 2px 12px -4px rgba(20, 17, 15, 0.05);
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.35s ease;
+}
+.editorial-card:hover {
+  border-color: rgba(217, 138, 22, 0.32);
+  box-shadow: 0 20px 44px -16px rgba(40, 25, 10, 0.14);
 }
 
 /* --------------------------------------------------------- hero object -- */
@@ -377,4 +395,116 @@ input, select, textarea { min-width: 0; }
     background: white !important;
     color: black !important;
   }
+}
+
+/* ================================================================
+   IN-STORE MENU BOARD  (/board)
+   ----------------------------------------------------------------
+   Everything is laid out on a fixed 1920x1080 canvas and scaled to
+   whatever the TV actually is, so a 720p panel, a 1080p panel and a
+   4K panel all show an identical composition. Nothing reflows, so
+   there are no surprises on a screen nobody is watching.
+   ================================================================ */
+
+.board-root {
+  position: fixed;
+  inset: 0;
+  background: #0B0907;
+  overflow: hidden;
+  cursor: none;
+}
+
+.board-stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1920px;
+  height: 1080px;
+  /* --board-scale is written by the page once per resize. */
+  transform: translate(-50%, -50%) scale(var(--board-scale, 1));
+  transform-origin: center center;
+}
+
+/* Signage panels burn in. A slow sub-pixel wander over ten minutes is
+   imperceptible to a customer but keeps static highlights moving across
+   the phosphor/OLED. */
+@keyframes board-drift {
+  0%   { transform: translate3d(0, 0, 0); }
+  25%  { transform: translate3d(4px, 2px, 0); }
+  50%  { transform: translate3d(1px, 5px, 0); }
+  75%  { transform: translate3d(-4px, 2px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+.board-drift { width: 100%; height: 100%; animation: board-drift 600s ease-in-out infinite; }
+
+/* ----------------------------------------------------- panel change -- */
+.board-panel { transition: opacity .42s ease, transform .42s ease; }
+.board-panel[data-state='out'] { opacity: 0; transform: scale(.985); }
+.board-panel[data-state='in']  { opacity: 1; transform: none; }
+
+/* ------------------------------------------------------- item entry -- */
+@keyframes board-rise {
+  from { opacity: 0; transform: translate3d(0, 26px, 0); }
+  to   { opacity: 1; transform: none; }
+}
+.board-rise {
+  opacity: 0;
+  animation: board-rise .75s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+
+/* ------------------------------------------------------- ken burns -- */
+/* Slow push-in with a drift, so a still photograph reads as live footage.
+   Alternating direction stops neighbouring cards moving in lockstep. */
+@keyframes board-kb-a {
+  0%   { transform: scale(1.04) translate3d(0, 0, 0); }
+  100% { transform: scale(1.17) translate3d(-1.4%, -1.8%, 0); }
+}
+@keyframes board-kb-b {
+  0%   { transform: scale(1.16) translate3d(1.2%, 1.4%, 0); }
+  100% { transform: scale(1.03) translate3d(0, 0, 0); }
+}
+.board-kb   { animation: board-kb-a 26s ease-in-out infinite alternate; will-change: transform; }
+.board-kb-b { animation: board-kb-b 31s ease-in-out infinite alternate; }
+
+/* ---------------------------------------------------- price sweep -- */
+/* A specular highlight crossing the price pill every few seconds. It is the
+   detail that separates a digital board from a printed one. */
+@keyframes board-sweep {
+  0%        { transform: translateX(-130%) skewX(-18deg); }
+  55%, 100% { transform: translateX(260%) skewX(-18deg); }
+}
+.board-sweep::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .42), transparent);
+  animation: board-sweep 7s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------ hero glow -- */
+@keyframes board-pulse {
+  0%, 100% { opacity: .55; }
+  50%      { opacity: .95; }
+}
+.board-pulse { animation: board-pulse 6s ease-in-out infinite; }
+
+/* --------------------------------------------------------- ticker -- */
+@keyframes board-ticker {
+  from { transform: translateX(0); }
+  to   { transform: translateX(-50%); }
+}
+.board-ticker { animation: board-ticker 52s linear infinite; }
+
+/* --------------------------------------------------------- sold out -- */
+.board-soldout { filter: grayscale(1) brightness(.46); }
+
+/* A board is never watched by someone who asked for motion to stop, but the
+   setting still travels with the browser profile, so honour it. */
+@media (prefers-reduced-motion: reduce) {
+  .board-kb, .board-kb-b, .board-sweep::after,
+  .board-pulse, .board-ticker, .board-drift { animation: none; }
+  .board-rise { opacity: 1; animation: none; }
 }

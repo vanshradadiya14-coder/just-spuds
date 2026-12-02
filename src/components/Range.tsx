@@ -2,19 +2,10 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import Reveal from './Reveal'
 import RevealImage from './RevealImage'
-import Backdrop from './Backdrop'
 import { type CategoryId } from '../data/menu'
 import { getCategories, getOnlineProducts, subscribeMenu } from '../services/menuStore'
 import { gbp } from '../utils/format'
 
-/**
- * The shop is not a jacket-potato stall -- it makes four kinds of food plus
- * drinks and snacks. This is the section that says so.
- *
- * Counts and from-prices are derived from the menu, and each tile borrows its
- * picture from the first item in the category, so nothing here has to be kept
- * in sync by hand.
- */
 const FOOD: CategoryId[] = ['SPUDS', 'WRAPS', 'RICE_BOXES', 'BAGUETTES', 'PANINIS', 'SALADS']
 
 export default function Range() {
@@ -41,72 +32,70 @@ export default function Range() {
   )
 
   return (
-    <section className="relative overflow-hidden bg-stock py-20 sm:py-32">
-      <Backdrop tone="light" spotlight intensity={0.65} />
-      {/* Radiant Ambient Honey & Hearth Pools */}
-      <div className="pointer-events-none absolute -top-40 right-1/4 h-[550px] w-[550px] rounded-full bg-gradient-to-br from-amber-400/20 via-amber-200/15 to-transparent blur-[130px]" />
-      <div className="pointer-events-none absolute bottom-20 left-10 h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-amber-500/15 to-transparent blur-[120px]" />
-      <div className="relative mx-auto max-w-[1400px] px-5 sm:px-8">
+    <section className="relative overflow-hidden border-y border-[#14110F]/[0.07] bg-[#F3ECE2] py-20 sm:py-28">
+      <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
         <Reveal>
-          <div className="flex flex-col gap-6 border-b border-amber-900/10 pb-8 sm:flex-row sm:items-end sm:justify-between">
+          <div className="flex flex-col gap-5 border-b border-[#14110F]/10 pb-8 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <span className="label text-amber-800 font-black">Handcrafted Fresh Daily</span>
-              <h2 className="mt-3 display display-tight text-5xl text-ink sm:text-[72px]">
-                Freshly made
-                <span className="block italic text-amber-700">hot &amp; loaded your way</span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-[11px] text-amber-800">02</span>
+                <span className="h-px w-6 bg-amber-800/35" aria-hidden />
+                <span className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-[#786B60]">
+                  The Counter Menu
+                </span>
+              </div>
+              <h2 className="mt-4 display display-tight text-[40px] sm:text-[60px] text-[#14110F]">
+                Six ways to eat <span className="italic text-amber-800">well</span>
               </h2>
             </div>
             <Link
               to="/menu"
-              className="ul-draw shrink-0 font-body text-[12px] font-bold uppercase tracking-[0.16em] text-ink hover:text-amber-700 transition"
+              className="ul-draw shrink-0 self-start sm:self-auto font-body text-[11px] font-semibold uppercase tracking-[0.2em] text-[#14110F] hover:text-amber-800 transition-colors"
             >
-              See the full menu →
+              See full menu →
             </Link>
           </div>
         </Reveal>
 
-        {/* Two across on phones (six full-screen cards was a long scroll), three
-            across on desktop so the six food categories make two full rows. */}
-        <ul className="mt-10 sm:mt-14 grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-3 lg:gap-8">
+        <ul className="mt-10 sm:mt-12 grid grid-cols-2 gap-3.5 sm:gap-6 lg:grid-cols-3 lg:gap-7">
           {tiles.map((t, i) => (
             <li key={t.cat.id}>
               <Link
                 to={`/menu#${t.cat.id}`}
-                className="group flex flex-col h-full overflow-hidden rounded-2xl sm:rounded-3xl border border-amber-900/10 bg-white/95 p-2.5 sm:p-4 shadow-sm transition-all duration-500 hover:-translate-y-1.5 hover:shadow-warm-lg hover:border-amber-500/35"
+                className="editorial-card group flex h-full flex-col overflow-hidden rounded-[22px] sm:rounded-[26px] p-2.5 sm:p-3.5 hover:-translate-y-1"
               >
-                <div className="relative aspect-square sm:aspect-[4/3] overflow-hidden rounded-xl sm:rounded-2xl bg-amber-50/50">
+                <div className="relative aspect-square sm:aspect-[4/3] overflow-hidden rounded-[16px] sm:rounded-[20px] bg-[#FAF6F0]">
                   <RevealImage
                     src={t.lead.image}
                     alt={t.cat.label}
                     fallbackLabel={t.cat.label}
                     className="h-full w-full"
-                    imgClassName="transition-transform duration-[900ms] ease-cine group-hover:scale-[1.08]"
+                    imgClassName="transition-transform duration-[900ms] ease-cine group-hover:scale-[1.07]"
                     cover
-                    delay={i * 0.07}
+                    delay={i * 0.05}
                   />
-                  <span className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 rounded-full bg-[#1C1713]/90 px-2.5 sm:px-3.5 py-0.5 sm:py-1 font-body text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-300 backdrop-blur-md shadow-md">
-                    from {gbp(t.from)}
+                  <span className="absolute bottom-2.5 right-2.5 rounded-full bg-[#14110F]/90 px-3 py-1 font-body text-[10px] font-semibold tracking-[0.06em] text-amber-300 backdrop-blur-md tabular-nums">
+                    From {gbp(t.from)}
                   </span>
                 </div>
 
-                <div className="mt-3 sm:mt-4 flex flex-1 flex-col justify-between">
+                <div className="flex flex-1 flex-col justify-between px-1.5 pt-3.5 pb-1 sm:px-2 sm:pt-4">
                   <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="display text-lg leading-tight sm:text-[22px] text-ink group-hover:text-amber-700 transition-colors">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="display text-[18px] sm:text-[23px] leading-tight text-[#14110F] group-hover:text-amber-800 transition-colors">
                         {t.cat.label}
                       </h3>
-                      <span className="hidden sm:inline font-body text-[10px] font-bold uppercase tracking-wider text-slate-500 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200/60 shrink-0">
-                        {t.items.length} options
+                      <span className="hidden sm:inline font-mono text-[10px] text-[#6B5E53] shrink-0">
+                        {t.items.length} dishes
                       </span>
                     </div>
-                    <p className="mt-1 sm:mt-2 font-body text-[12px] sm:text-[13px] leading-snug sm:leading-relaxed text-slate-700 line-clamp-2 sm:line-clamp-none">
+                    <p className="mt-1.5 font-body text-[12px] sm:text-[13px] leading-relaxed text-[#63564C] line-clamp-2">
                       {t.cat.blurb}
                     </p>
                   </div>
 
-                  <div className="mt-2.5 sm:mt-4 flex items-center gap-1.5 font-body text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-700 group-hover:text-amber-600 transition-colors">
-                    <span className="sm:hidden">{t.items.length} options</span>
-                    <span className="hidden sm:inline">Explore category</span>
+                  <div className="mt-3.5 flex items-center justify-between border-t border-[#14110F]/[0.07] pt-3 font-body text-[10px] font-semibold uppercase tracking-[0.18em] text-[#786B60] group-hover:text-[#14110F] transition-colors">
+                    <span>{t.items.length} options</span>
                     <span className="transition-transform duration-300 group-hover:translate-x-1">→</span>
                   </div>
                 </div>
@@ -117,18 +106,18 @@ export default function Range() {
 
         {extras.length > 0 && (
           <Reveal>
-            <p className="mt-14 border-t border-ink/12 pt-8 font-body text-[12px] leading-relaxed text-steel">
-              Plus{' '}
-              {extras.map((c, i) => (
-                <span key={c.id}>
-                  {i > 0 && (i === extras.length - 1 ? ' and ' : ', ')}
-                  <Link to={`/menu#${c.id}`} className="ul-draw text-ink">
-                    {c.label.toLowerCase()}
-                  </Link>
-                </span>
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-[#14110F]/10 pt-7 font-body text-[12px] text-[#63564C]">
+              <span className="uppercase tracking-[0.18em] text-[10px] font-semibold text-[#6B5E53]">Also serving</span>
+              {extras.map((c) => (
+                <Link
+                  key={c.id}
+                  to={`/menu#${c.id}`}
+                  className="rounded-full border border-[#14110F]/15 bg-white px-3.5 py-1 text-[11px] font-medium text-[#14110F] transition hover:border-amber-600/50 hover:text-amber-800"
+                >
+                  {c.label}
+                </Link>
               ))}
-              .
-            </p>
+            </div>
           </Reveal>
         )}
       </div>

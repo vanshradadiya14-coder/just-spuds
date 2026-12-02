@@ -4,9 +4,7 @@ import SmartImage from '../components/SmartImage'
 import ProductStage from '../components/ProductStage'
 import Reveal from '../components/Reveal'
 import FulfillmentSwitcher from '../components/FulfillmentSwitcher'
-import {
-  MEAL_DEAL, extrasFor, optionPrice,
-} from '../data/menu'
+import { MEAL_DEAL, extrasFor, optionPrice } from '../data/menu'
 import { getOnlineProductById, getOnlineProducts, getSauces, isProductSoldOut, subscribeMenu } from '../services/menuStore'
 import { useCart } from '../hooks/useCart'
 import { cx, gbp } from '../utils/format'
@@ -27,8 +25,6 @@ export default function ProductPage() {
       : undefined,
   })
 
-  // Sauces from menuStore rather than the static SAUCES array, so admin-added
-  // sauces appear here as they already did in the item modal.
   const [availableSauces, setAvailableSauces] = useState(() => getSauces())
 
   useEffect(() => {
@@ -39,8 +35,6 @@ export default function ProductPage() {
     })
   }, [id])
 
-  // Subscribed rather than read inline during render, so a staff 86 reaches an
-  // already-open product page instead of waiting for an unrelated re-render.
   const [stockMap, setStockMap] = useState<Record<string, boolean>>({})
   useEffect(() => subscribeStock(setStockMap), [])
   const isOutOfStock = product ? isProductSoldOut(product, stockMap) : false
@@ -66,10 +60,13 @@ export default function ProductPage() {
 
   if (!product) {
     return (
-      <div className="bg-stock px-5 pb-32 pt-[160px] text-center">
-        <p className="display text-4xl text-ink">We can&rsquo;t find that one</p>
-        <Link to="/menu" className="ul-draw mt-6 inline-block font-body text-[11px] font-bold uppercase tracking-[0.16em] text-ink">
-          Back to the menu
+      <div className="bg-[#FAF6F0] px-5 pb-32 pt-[160px] text-center">
+        <p className="display text-4xl text-[#14110F]">We can&rsquo;t find that dish</p>
+        <Link
+          to="/menu"
+          className="ul-draw mt-6 inline-block font-body text-[11px] font-semibold uppercase tracking-[0.18em] text-[#14110F]"
+        >
+          Back to the menu →
         </Link>
       </div>
     )
@@ -87,76 +84,86 @@ export default function ProductPage() {
 
   return (
     <>
-      <div className="relative overflow-hidden bg-stock pb-24 pt-[104px] sm:pt-[124px]">
-        {/* Radiant Ambient Honey & Hearth Pools */}
-        <div className="pointer-events-none absolute -top-40 right-1/4 h-[550px] w-[550px] rounded-full bg-gradient-to-br from-amber-400/20 via-amber-200/15 to-transparent blur-[130px]" />
-        <div className="pointer-events-none absolute bottom-40 left-10 h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-amber-500/15 to-transparent blur-[120px]" />
-        <div className="relative z-10 mx-auto max-w-[1400px] px-5 sm:px-8">
-          <nav className="flex items-center gap-2 font-body text-[11px] text-steel" aria-label="Breadcrumb">
-            <Link to="/menu" className="ul-draw hover:text-ink">Menu</Link>
+      <div className="bg-[#FAF6F0] pb-24 pt-[116px] sm:pt-[136px]">
+        <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
+          <nav className="flex items-center gap-2.5 font-body text-[11px] uppercase tracking-[0.16em] text-[#6B5E53]" aria-label="Breadcrumb">
+            <Link to="/menu" className="ul-draw hover:text-[#14110F]">Menu</Link>
             <span aria-hidden>/</span>
-            <span className="text-ink">{product.name}</span>
+            <span className="text-[#14110F] font-semibold">{product.name}</span>
           </nav>
 
-          <div className="mt-8 grid gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
+          <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-16">
+            {/* Sticky Editorial Dish Stage */}
             <div className="lg:sticky lg:top-28 lg:self-start">
-              {/* Parallax off: this stage sits mid-page, so scroll-linked
-                  recession would be keyed to the wrong origin. */}
-              <ProductStage
-                src={product.image}
-                alt={product.name}
-                tone="light"
-                parallax={false}
-                className="mx-auto w-[86%] max-w-[560px] lg:w-full lg:max-w-none"
-              />
+              <div className="rounded-[32px] border border-[#14110F]/[0.08] bg-[#F3ECE2] p-6 sm:p-10">
+                <ProductStage
+                  src={product.image}
+                  alt={product.name}
+                  tone="light"
+                  parallax={false}
+                  className="mx-auto w-[88%] max-w-[500px]"
+                />
+              </div>
             </div>
 
+            {/* Dish Details & Customiser */}
             <div>
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 mb-2">
-                    {product.vegetarian && (
-                      <span className="rounded-full bg-emerald-600 px-3 py-1 font-body text-[10px] font-bold uppercase text-white shadow-sm">
-                        🌿 Vegetarian
-                      </span>
-                    )}
-                    {product.protein && (
-                      <span className="rounded-full bg-ink px-3 py-1 font-body text-[10px] font-bold uppercase text-amber-300">
-                        {product.protein} Protein
-                      </span>
-                    )}
-                    {product.calories && (
-                      <span className="rounded-full border border-ink/15 bg-white px-3 py-1 font-body text-[10px] font-bold text-steel">
-                        ~{product.calories} kcal
-                      </span>
-                    )}
-                  </div>
-                  <h1 className="display display-tight text-5xl text-ink sm:text-6xl">{product.name}</h1>
-                </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {product.vegetarian && (
+                  <span className="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-body text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-800">
+                    Vegetarian
+                  </span>
+                )}
+                {product.glutenFree && (
+                  <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-1 font-body text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-900">
+                    Gluten-Free
+                  </span>
+                )}
+                {product.calories && (
+                  <span className="rounded-full border border-[#14110F]/15 bg-white px-3 py-1 font-body text-[10px] font-medium text-[#63564C]">
+                    {product.calories} kcal{product.protein ? ` · ${product.protein} protein` : ''}
+                  </span>
+                )}
               </div>
 
-              <p className="mt-4 max-w-lg font-body text-[15px] leading-relaxed text-slate-600">{product.description}</p>
-              <p className="mt-5 font-body text-4xl font-bold tabular-nums text-ink">{gbp(product.price)}</p>
+              <h1 className="mt-4 display display-tight text-[42px] sm:text-[58px] text-[#14110F]">
+                {product.name}
+              </h1>
+
+              <p className="mt-4 max-w-lg font-body text-[15px] leading-relaxed text-[#63564C]">
+                {product.description}
+              </p>
+
+              <p className="mt-5 font-display text-4xl tabular-nums text-[#14110F]">
+                {gbp(product.price)}
+              </p>
 
               {available.length > 0 && (
-                <fieldset className="mt-8 rounded-2xl border border-ink/10 bg-white/60 p-5">
-                  <legend className="label text-ink font-bold">Add extra toppings &amp; melts</legend>
+                <fieldset className="mt-8 rounded-2xl border border-[#14110F]/[0.08] bg-white p-5">
+                  <legend className="font-body text-[10px] font-bold uppercase tracking-[0.2em] text-[#786B60] px-1">
+                    Extra Toppings &amp; Melts
+                  </legend>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {available.map((t) => {
                       const already = product.baseToppings.includes(t.id)
                       const on = extras.includes(t.id)
                       return (
                         <button
-                          key={t.id} type="button" disabled={already} aria-pressed={on}
+                          key={t.id}
+                          type="button"
+                          disabled={already}
+                          aria-pressed={on}
                           onClick={() => toggle(extras, setExtras, t.id)}
                           className={cx(
-                            'rounded-xl border px-4 py-2.5 font-body text-[11px] font-bold uppercase tracking-[0.08em] transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-40',
-                            on ? 'border-amber-500 bg-amber-500 text-ink shadow-sm' : 'border-ink/15 bg-white text-slate-700 hover:border-ink/45',
+                            'rounded-xl border px-4 py-2.5 font-body text-[11px] font-semibold transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-40',
+                            on
+                              ? 'border-[#14110F] bg-[#14110F] text-white'
+                              : 'border-[#14110F]/15 bg-[#FAF6F0]/60 text-[#14110F] hover:border-[#14110F]/40',
                           )}
                         >
                           {t.label}
-                          <span className={cx('ml-2 tabular-nums', on ? 'text-ink/80 font-black' : 'text-amber-700')}>
-                            {already ? '✓ in base' : `+${gbp(t.price)}`}
+                          <span className={cx('ml-2 tabular-nums', on ? 'text-amber-300' : 'text-amber-800')}>
+                            {already ? 'Included' : `+${gbp(t.price)}`}
                           </span>
                         </button>
                       )
@@ -166,21 +173,27 @@ export default function ProductPage() {
               )}
 
               {product.sauces && (
-                <fieldset className="mt-6 rounded-2xl border border-ink/10 bg-white/60 p-5">
-                  <legend className="label text-ink font-bold">Choose your signature sauce — no charge</legend>
+                <fieldset className="mt-5 rounded-2xl border border-[#14110F]/[0.08] bg-white p-5">
+                  <legend className="font-body text-[10px] font-bold uppercase tracking-[0.2em] text-[#786B60] px-1">
+                    Complimentary House Sauces
+                  </legend>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {availableSauces.map((s) => {
                       const on = sauces.includes(s.id)
                       return (
                         <button
-                          key={s.id} type="button" aria-pressed={on}
+                          key={s.id}
+                          type="button"
+                          aria-pressed={on}
                           onClick={() => toggle(sauces, setSauces, s.id)}
                           className={cx(
-                            'rounded-full border px-4 py-2 font-body text-[11px] font-bold uppercase tracking-[0.08em] transition-all duration-300',
-                            on ? 'border-amber-500 bg-amber-400 text-ink font-black shadow-sm' : 'border-ink/15 bg-white text-slate-700 hover:border-ink/45',
+                            'rounded-full border px-4 py-2 font-body text-[11px] font-semibold transition-all duration-300',
+                            on
+                              ? 'border-[#14110F] bg-[#14110F] text-amber-300'
+                              : 'border-[#14110F]/15 bg-[#FAF6F0]/60 text-[#14110F] hover:border-[#14110F]/40',
                           )}
                         >
-                          {s.label}
+                          {on ? `✓ ${s.label}` : s.label}
                         </button>
                       )
                     })}
@@ -189,42 +202,39 @@ export default function ProductPage() {
               )}
 
               {product.mealEligible && (
-                <div className="mt-6 rounded-2xl border border-amber-400/80 bg-gradient-to-br from-amber-50/90 to-amber-100/40 p-5 shadow-sm space-y-4">
+                <div className="mt-5 rounded-2xl border border-amber-500/35 bg-[#FFFDF8] p-5 space-y-4">
                   <label className="flex cursor-pointer items-start gap-3.5">
                     <input
                       type="checkbox"
                       checked={meal}
                       onChange={(e) => setMeal(e.target.checked)}
-                      className="mt-1 h-5 w-5 rounded accent-amber-600"
+                      className="mt-0.5 h-5 w-5 rounded accent-[#14110F]"
                     />
                     <div className="flex-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-body text-[13px] font-bold uppercase tracking-[0.08em] text-ink">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-body text-[12px] font-bold uppercase tracking-[0.12em] text-[#14110F]">
                           {MEAL_DEAL.label} (+{gbp(MEAL_DEAL.price)})
                         </span>
-                        <span className="rounded-full bg-amber-500 px-2.5 py-0.5 font-body text-[10px] font-black text-ink shadow-sm">
+                        <span className="rounded-full bg-amber-400 px-2.5 py-0.5 font-body text-[9px] font-bold uppercase tracking-wider text-[#14110F]">
                           {MEAL_DEAL.saving}
                         </span>
                       </div>
-                      <p className="mt-1 font-body text-[12px] text-slate-600">
-                        {MEAL_DEAL.detail}. <span className="text-amber-900 font-semibold">({MEAL_DEAL.exclusions})</span>
+                      <p className="mt-1 font-body text-[12px] text-[#63564C]">
+                        {MEAL_DEAL.detail}.
                       </p>
                     </div>
                   </label>
 
                   {meal && (
-                    <div className="mt-4 pt-4 border-t border-amber-200/80 space-y-4">
-                      {/* Drink Selector */}
+                    <div className="pt-4 border-t border-[#14110F]/10 space-y-4">
                       <div>
                         <div className="flex items-center justify-between">
-                          <span className="font-body text-[11px] font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
-                            <span>🥤</span> 1. Select Can of Drink:
+                          <span className="font-body text-[10px] font-bold uppercase tracking-[0.16em] text-[#14110F]">
+                            1. Select Cold Drink
                           </span>
-                          <span className="font-body text-[10px] font-semibold text-amber-800">
-                            Excl. Red Bull &amp; Orange Juice
-                          </span>
+                          <span className="font-body text-[10px] text-[#6B5E53]">Excl. Red Bull &amp; OJ</span>
                         </div>
-                        <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
                           {MEAL_DEAL.drinkOptions.map((drink) => {
                             const isSelected = mealDrink === drink.id
                             return (
@@ -233,10 +243,10 @@ export default function ProductPage() {
                                 type="button"
                                 onClick={() => setMealDrink(drink.id)}
                                 className={cx(
-                                  'rounded-xl border p-2.5 text-left font-body text-[11px] font-bold transition-all',
+                                  'rounded-xl border px-3 py-2 text-left font-body text-[11px] font-semibold transition',
                                   isSelected
-                                    ? 'border-amber-500 bg-amber-400 text-ink shadow-sm'
-                                    : 'border-amber-300/60 bg-white text-slate-700 hover:border-amber-400'
+                                    ? 'border-[#14110F] bg-[#14110F] text-amber-300'
+                                    : 'border-[#14110F]/15 bg-white text-[#14110F] hover:border-[#14110F]/35',
                                 )}
                               >
                                 {isSelected ? '✓ ' : ''}{drink.name}
@@ -246,12 +256,11 @@ export default function ProductPage() {
                         </div>
                       </div>
 
-                      {/* Snack Selector */}
                       <div>
-                        <span className="block font-body text-[11px] font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
-                          <span>🥨</span> 2. Select Crisps or Chocolate:
+                        <span className="block font-body text-[10px] font-bold uppercase tracking-[0.16em] text-[#14110F]">
+                          2. Select Crisps or Chocolate
                         </span>
-                        <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[190px] overflow-y-auto pr-1 no-scrollbar">
+                        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[190px] overflow-y-auto pr-1 no-scrollbar">
                           {MEAL_DEAL.snackOptions.map((snack) => {
                             const isSelected = mealSnack === snack.id
                             return (
@@ -260,16 +269,14 @@ export default function ProductPage() {
                                 type="button"
                                 onClick={() => setMealSnack(snack.id)}
                                 className={cx(
-                                  'flex items-center justify-between rounded-xl border p-2.5 text-left font-body text-[11px] font-bold transition-all',
+                                  'flex items-center justify-between rounded-xl border px-3 py-2 text-left font-body text-[11px] font-semibold transition',
                                   isSelected
-                                    ? 'border-amber-500 bg-amber-400 text-ink shadow-sm'
-                                    : 'border-amber-300/60 bg-white text-slate-700 hover:border-amber-400'
+                                    ? 'border-[#14110F] bg-[#14110F] text-amber-300'
+                                    : 'border-[#14110F]/15 bg-white text-[#14110F] hover:border-[#14110F]/35',
                                 )}
                               >
-                                <span className="truncate pr-1">
-                                  {isSelected ? '✓ ' : ''}{snack.name}
-                                </span>
-                                <span className={cx('text-[9px] uppercase px-1.5 py-0.5 rounded shrink-0 font-semibold', isSelected ? 'bg-ink text-white' : 'bg-amber-100 text-amber-900')}>
+                                <span className="truncate pr-1">{isSelected ? '✓ ' : ''}{snack.name}</span>
+                                <span className={cx('text-[9px] uppercase shrink-0', isSelected ? 'text-white/60' : 'text-[#6B5E53]')}>
                                   {snack.type}
                                 </span>
                               </button>
@@ -282,14 +289,13 @@ export default function ProductPage() {
                 </div>
               )}
 
-              {/* Fulfillment Method Selection */}
-              <div className="mt-6 rounded-2xl border border-amber-400/40 bg-amber-50/70 p-4">
+              <div className="mt-5">
                 <FulfillmentSwitcher variant="expanded" showTiming={true} />
               </div>
 
-              <div className="mt-6">
-                <label htmlFor="product-notes" className="block font-body text-[11px] font-bold uppercase tracking-wider text-steel">
-                  Special Instructions / Allergen Requests
+              <div className="mt-5">
+                <label htmlFor="product-notes" className="block font-body text-[10px] font-bold uppercase tracking-[0.2em] text-[#786B60]">
+                  Kitchen Notes / Allergens
                 </label>
                 <input
                   id="product-notes"
@@ -297,33 +303,36 @@ export default function ProductPage() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. Extra crispy skin, sauce on the side..."
-                  className="mt-2 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 font-body text-[13px] text-ink placeholder:text-steel focus:border-amber-500 focus:outline-none"
+                  className="mt-2 w-full rounded-xl border border-[#14110F]/15 bg-white px-4 py-2.5 font-body text-[13px] text-[#14110F] placeholder:text-[#6B5E53] focus:border-amber-600 focus:outline-none"
                 />
               </div>
 
-              <div className="mt-6 flex items-center gap-4 border-t border-ink/12 pt-6">
-                <div className="flex items-center rounded-full border border-ink/15 bg-white">
+              <div className="mt-7 flex items-center gap-3.5 border-t border-[#14110F]/10 pt-6">
+                <div className="flex items-center rounded-full border border-[#14110F]/15 bg-white">
                   <button
                     type="button"
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
                     aria-label="Decrease quantity"
-                    className="grid h-12 w-12 place-items-center text-slate-500 hover:text-ink font-bold"
+                    className="grid h-12 w-11 place-items-center text-[#63564C] hover:text-[#14110F] font-semibold"
                   >
                     −
                   </button>
-                  <span className="min-w-8 text-center font-body text-base font-bold tabular-nums" aria-live="polite">{qty}</span>
+                  <span className="min-w-7 text-center font-body text-base font-bold tabular-nums" aria-live="polite">
+                    {qty}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setQty((q) => Math.min(99, q + 1))}
                     aria-label="Increase quantity"
-                    className="grid h-12 w-12 place-items-center text-slate-500 hover:text-ink font-bold"
+                    className="grid h-12 w-11 place-items-center text-[#63564C] hover:text-[#14110F] font-semibold"
                   >
                     +
                   </button>
                 </div>
+
                 {isOutOfStock ? (
-                  <div className="flex-1 rounded-full bg-red-100 py-4 text-center font-body text-xs font-bold uppercase tracking-[0.14em] text-red-700">
-                    Sold Out Today ✕
+                  <div className="flex-1 rounded-full bg-rose-50 py-4 text-center font-body text-[11px] font-bold uppercase tracking-[0.16em] text-rose-700">
+                    Sold Out Today
                   </div>
                 ) : (
                   <button
@@ -340,15 +349,14 @@ export default function ProductPage() {
                       })
                       open()
                     }}
-                    className="group relative flex-1 overflow-hidden rounded-full bg-amber-400 py-4 font-body text-[12px] font-bold uppercase tracking-[0.14em] text-ink shadow-glow transition-all duration-300 hover:bg-amber-300 active:scale-95"
+                    className="flex-1 flex items-center justify-between rounded-full bg-[#14110F] px-7 py-4 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[#27221E] active:scale-[0.98]"
                   >
-                    <span className="relative z-10 font-black">
-                      {(storeStatus.isKitchenPaused || kitchenPause.isPaused)
-                        ? (fulfilment === 'delivery' ? `🛵 Add for Scheduled Delivery · ${gbp(unit * qty)}` : `🛍️ Add for Scheduled Pick Up · ${gbp(unit * qty)}`)
-                        : isScheduled
-                        ? (fulfilment === 'delivery' ? `📅 Add for Scheduled Delivery · ${gbp(unit * qty)}` : `📅 Add for Scheduled Pick Up · ${gbp(unit * qty)}`)
-                        : (fulfilment === 'delivery' ? `🛵 Add for Delivery · ${gbp(unit * qty)}` : `🛍️ Add for Pick Up · ${gbp(unit * qty)}`)}
+                    <span>
+                      {(storeStatus.isKitchenPaused || kitchenPause.isPaused || isScheduled)
+                        ? (fulfilment === 'delivery' ? 'Add Scheduled Delivery' : 'Add Scheduled Pick Up')
+                        : (fulfilment === 'delivery' ? 'Add for Delivery' : 'Add for Pick Up')}
                     </span>
+                    <span className="font-display text-lg text-amber-300 tabular-nums">{gbp(unit * qty)}</span>
                   </button>
                 )}
               </div>
@@ -356,9 +364,9 @@ export default function ProductPage() {
               <button
                 type="button"
                 onClick={() => navigate('/menu')}
-                className="group mt-6 inline-flex items-center gap-2 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-steel hover:text-ink"
+                className="ul-draw mt-6 inline-flex items-center gap-2 font-body text-[11px] font-semibold uppercase tracking-[0.18em] text-[#786B60] hover:text-[#14110F]"
               >
-                <span>← Keep browsing the menu</span>
+                ← Back to full menu
               </button>
             </div>
           </div>
@@ -366,24 +374,37 @@ export default function ProductPage() {
       </div>
 
       {related.length > 0 && (
-        <section className="bg-stock pb-24 sm:pb-32">
+        <section className="border-t border-[#14110F]/[0.08] bg-[#F3ECE2] py-20 sm:py-24">
           <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
             <Reveal>
-              <h2 className="display border-b border-ink/12 pb-5 text-3xl text-ink">More {' '}
-                <span className="italic text-steel">like this</span>
+              <h2 className="display border-b border-[#14110F]/10 pb-5 text-3xl text-[#14110F]">
+                More <span className="italic text-amber-800">like this</span>
               </h2>
             </Reveal>
-            <ul className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {related.map((p) => (
                 <li key={p.id}>
-                  <Link to={`/menu/${p.id}`} className="group block">
-                    <div className="aspect-[4/5] overflow-hidden bg-line/30">
-                      <SmartImage src={p.image} alt={p.name} fallbackLabel={p.name} className="h-full w-full" imgClassName="transition-transform duration-700 ease-cine group-hover:scale-[1.05]" cover />
+                  <Link
+                    to={`/menu/${p.id}`}
+                    className="editorial-card group block rounded-[22px] p-3 hover:-translate-y-1"
+                  >
+                    <div className="aspect-[4/3] overflow-hidden rounded-[16px] bg-[#FAF6F0]">
+                      <SmartImage
+                        src={p.image}
+                        alt={p.name}
+                        fallbackLabel={p.name}
+                        className="h-full w-full"
+                        imgClassName="transition-transform duration-700 ease-cine group-hover:scale-[1.06]"
+                        cover
+                      />
                     </div>
-                    <div className="mt-3.5 flex items-baseline">
-                      <h3 className="display text-[17px] text-ink">{p.name}</h3>
-                      <span className="leader" />
-                      <span className="font-body text-[13px] font-semibold tabular-nums text-ink">{gbp(p.price)}</span>
+                    <div className="mt-3.5 flex items-baseline justify-between gap-2 px-1">
+                      <h3 className="display text-[17px] text-[#14110F] group-hover:text-amber-800 transition-colors">
+                        {p.name}
+                      </h3>
+                      <span className="font-display text-[15px] tabular-nums text-[#14110F] shrink-0">
+                        {gbp(p.price)}
+                      </span>
                     </div>
                   </Link>
                 </li>

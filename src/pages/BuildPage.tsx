@@ -17,14 +17,14 @@ export default function BuildPage() {
     <>
       <PageHeader
         ghost="CRAFT"
-        eyebrow={fulfilment === 'delivery' ? '🛵 Home Delivery Active' : '🛍️ Store Pick Up Active'}
+        eyebrow={fulfilment === 'delivery' ? 'Local Delivery Active' : 'Store Pick Up Active'}
         title="Craft Your Spud"
         titleItalic="topped your way"
-        blurb="Design your steaming King Edward jacket potato or bowl with your favourite fillings, melted British cheeses, and house dressings."
+        blurb="Start with a steaming British King Edward jacket potato or bowl, then layer melted cheeses, hearty fillings, fresh salads, and house dressings."
       />
-      <div className="bg-paper pb-5 pt-3 border-b border-ink/8">
+      <div className="border-b border-white/[0.08] bg-[#13100E] py-4">
         <div className="mx-auto max-w-3xl px-4">
-          <FulfillmentSwitcher />
+          <FulfillmentSwitcher tone="dark" />
         </div>
       </div>
       <Builder embedded />

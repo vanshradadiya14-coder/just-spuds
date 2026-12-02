@@ -4,10 +4,12 @@ import Reveal from './Reveal'
 import { SITE, MAPS_SEARCH_URL, APPLE_MAPS_URL } from '../data/site'
 import { useCart } from '../hooks/useCart'
 import { useOpeningHours } from '../hooks/useOpeningHours'
+import { getBusinessDetails } from '../services/menuStore'
 
 export default function FindUs({ embedded = false }: { embedded?: boolean } = {}) {
-  const { open, count } = useCart()
+  const { open, count, storeStatus } = useCart()
   const hours = useOpeningHours()
+  const business = getBusinessDetails()
   const [copied, setCopied] = useState(false)
 
   const copyAddress = () => {
@@ -18,179 +20,164 @@ export default function FindUs({ embedded = false }: { embedded?: boolean } = {}
   }
 
   return (
-    <section id="find" className={`relative overflow-hidden bg-stock ${embedded ? "pb-20 pt-10" : "pb-24 pt-8 sm:pb-32"}`}>
-      {/* Radiant Ambient Honey & Hearth Pools */}
-      <div className="pointer-events-none absolute -top-40 right-1/4 h-[550px] w-[550px] rounded-full bg-gradient-to-br from-amber-400/20 via-amber-200/15 to-transparent blur-[130px]" />
-      <div className="pointer-events-none absolute bottom-20 left-10 h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-amber-500/15 to-transparent blur-[120px]" />
-      <div className="relative z-10 mx-auto max-w-[1400px] px-5 sm:px-8">
-        
-        {/* Live Kitchen Baking Freshness Band */}
-        <div className="mb-10 rounded-3xl border border-amber-500/30 bg-ink-stock p-6 sm:p-8 text-paper shadow-warm-lg">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-amber-500/20 text-2xl">
-                🔥
-              </span>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-                  <span className="font-body text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                    Live Kitchen Status: {SITE.kitchen.statusText}
-                  </span>
-                </div>
-                <p className="display text-xl sm:text-2xl text-paper font-bold mt-0.5">
-                  Batch {SITE.kitchen.currentBatch}
-                </p>
-                <p className="font-body text-[12px] text-paper/70">
-                  {SITE.kitchen.freshnessGuarantee}
-                </p>
+    <section
+      id="find"
+      className={`relative overflow-hidden bg-[#FAF6F0] ${embedded ? 'pb-20 pt-12' : 'pb-24 pt-10 sm:pb-32'}`}
+    >
+      <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
+        {/* Live Oven Status Strip */}
+        <div className="mb-10 rounded-[28px] bg-[#14110F] p-6 sm:p-8 text-white">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-5">
+            <div className="space-y-1.5">
+              <div className={`inline-flex items-center gap-2 font-body text-[10px] font-semibold uppercase tracking-[0.22em] ${storeStatus.isOpen ? 'text-emerald-300' : 'text-amber-300'}`}>
+                <span className={`h-1.5 w-1.5 rounded-full ${storeStatus.isOpen ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`} />
+                <span>{storeStatus.isOpen ? SITE.kitchen.statusText : `Kitchen Opens at ${storeStatus.opensTodayAt}`}</span>
               </div>
+              <p className="display text-2xl sm:text-3xl text-white">
+                {storeStatus.isOpen ? SITE.kitchen.currentBatch : 'Pre-Order For Our Next Fresh Batch'}
+              </p>
+              <p className="font-body text-[13px] text-white/70">
+                {storeStatus.isOpen ? SITE.kitchen.freshnessGuarantee : storeStatus.message}
+              </p>
             </div>
 
             <Link
               to="/menu"
-              className="rounded-full bg-amber-400 px-6 py-3 font-body text-[11px] font-black uppercase tracking-wider text-ink shadow-warm transition hover:bg-amber-300 hover:scale-105"
+              className="shrink-0 rounded-full bg-amber-400 px-7 py-3.5 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-[#14110F] transition hover:bg-amber-300 active:scale-95"
             >
-              Order from this Batch →
+              {storeStatus.isOpen ? 'Order From This Batch →' : 'Pre-Order Online →'}
             </Link>
           </div>
         </div>
 
-        <div className={`grid gap-10 lg:grid-cols-12 lg:gap-12 ${embedded ? "" : "border-t border-ink/12 pt-14"}`}>
-          {!embedded && (
-            <Reveal className="lg:col-span-12">
-              <span className="label text-amber-700 font-bold">Visit Us</span>
-              <h2 className="mt-2 display text-4xl text-ink sm:text-5xl">
-                Right in the heart of <span className="italic text-amber-600">Market Square</span>
-              </h2>
-            </Reveal>
-          )}
-
-          {/* Location & Navigation Card */}
-          <Reveal delay={1} className="lg:col-span-4">
-            <div className="rounded-3xl border border-ink/10 bg-white p-7 shadow-sm flex flex-col justify-between h-full">
+        <div className={`grid gap-6 lg:grid-cols-12 ${embedded ? '' : 'border-t border-[#14110F]/10 pt-14'}`}>
+          {/* Card 1: Location & Directions */}
+          <Reveal delay={0.5} className="lg:col-span-4">
+            <div className="editorial-card flex h-full flex-col justify-between rounded-[26px] p-7">
               <div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 font-body text-[10px] font-bold uppercase text-emerald-800">
+                <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 font-body text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-800">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                   <span>{hours.week}</span>
                 </div>
 
-                <address className="mt-4 not-italic font-body text-[16px] leading-relaxed text-ink font-bold">
+                <address className="mt-5 not-italic font-display text-[22px] leading-snug text-[#14110F]">
                   {SITE.name}<br />
                   {SITE.address.line1}<br />
                   {SITE.address.line2}<br />
                   {SITE.address.town} {SITE.address.postcode}
                 </address>
 
-                <p className="mt-3 font-body text-[12px] text-slate-600">
-                  Located right by Brook House on the cobblestone square, opposite the historic clock tower.
+                <p className="mt-3 font-body text-[13px] leading-relaxed text-[#63564C]">
+                  Right by Brook House on the cobblestone square, opposite the historic Aylesbury clock tower.
                 </p>
+
+                <a
+                  href={business.phoneHref}
+                  className="mt-4 inline-block font-body text-[13px] font-semibold text-[#14110F] underline underline-offset-4 hover:text-amber-800"
+                >
+                  {business.phone}
+                </a>
               </div>
 
-              <div className="mt-6 space-y-2.5">
-                <div className="flex flex-wrap gap-2">
+              <div className="mt-7 space-y-2.5">
+                <div className="grid grid-cols-2 gap-2">
                   <a
                     href={MAPS_SEARCH_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full bg-ink px-4 py-2.5 font-body text-[11px] font-bold uppercase tracking-wider text-white transition hover:bg-slate-700 shadow-sm"
+                    className="rounded-full bg-[#14110F] px-4 py-3 text-center font-body text-[10px] font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[#27221E]"
                   >
-                    <span>📍</span>
-                    <span>Google Maps</span>
+                    Google Maps
                   </a>
                   <a
                     href={APPLE_MAPS_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full border border-ink/20 bg-white px-4 py-2.5 font-body text-[11px] font-bold uppercase tracking-wider text-ink transition hover:bg-paper"
+                    className="rounded-full border border-[#14110F]/15 bg-white px-4 py-3 text-center font-body text-[10px] font-bold uppercase tracking-[0.16em] text-[#14110F] transition hover:bg-[#FAF6F0]"
                   >
-                    <span>🗺️</span>
-                    <span>Apple Maps</span>
+                    Apple Maps
                   </a>
                 </div>
 
                 <button
                   type="button"
                   onClick={copyAddress}
-                  className="w-full rounded-full border border-ink/10 bg-paper/60 py-2 font-body text-[10px] font-bold uppercase tracking-wider text-slate-600 hover:text-ink transition"
+                  className="w-full rounded-full border border-[#14110F]/10 bg-[#FAF6F0] py-2.5 font-body text-[10px] font-semibold uppercase tracking-[0.16em] text-[#63564C] hover:text-[#14110F] transition"
                 >
-                  {copied ? '✓ Full Address Copied!' : '📋 Copy Address for Sat-Nav'}
+                  {copied ? '✓ Address Copied' : 'Copy Address for Sat-Nav'}
                 </button>
               </div>
             </div>
           </Reveal>
 
-          {/* Market Square Transit & Walking Guide */}
-          <Reveal delay={2} className="lg:col-span-4">
-            <div className="rounded-3xl border border-ink/10 bg-white p-7 shadow-sm flex flex-col justify-between h-full">
+          {/* Card 2: Walking & Parking */}
+          <Reveal delay={1} className="lg:col-span-4">
+            <div className="editorial-card flex h-full flex-col justify-between rounded-[26px] p-7">
               <div>
-                <p className="font-body text-[11px] font-bold uppercase tracking-wider text-steel">
+                <p className="font-body text-[10px] font-semibold uppercase tracking-[0.22em] text-[#6B5E53]">
                   Getting Here
                 </p>
-                <h3 className="mt-1 display text-2xl text-ink">Walking &amp; Parking</h3>
+                <h2 className="mt-2 display text-[26px] text-[#14110F]">Walking &amp; Parking</h2>
 
-                <ul className="mt-4 divide-y divide-ink/8 font-body text-[13px]">
+                <ul className="mt-5 divide-y divide-[#14110F]/[0.08] font-body text-[13px]">
                   {SITE.transit.map((t) => (
-                    <li key={t.from} className="flex items-center justify-between py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span>{t.icon}</span>
-                        <span className="text-slate-700 font-medium text-xs">{t.from}</span>
-                      </div>
-                      <span className="font-bold text-amber-700 text-xs shrink-0">{t.time}</span>
+                    <li key={t.from} className="flex items-center justify-between py-3 gap-2">
+                      <span className="text-[#3D352F] font-medium">{t.from}</span>
+                      <span className="font-semibold text-amber-800 text-xs shrink-0">{t.time}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <div className="mt-5 rounded-2xl bg-paper p-3 text-[11px] font-body text-slate-600">
-                💡 <strong>Tip:</strong> Outdoor bench seating available right outside on Market Square.
+              <div className="mt-6 rounded-2xl bg-[#FAF6F0] border border-[#14110F]/[0.07] p-3.5 text-[12px] font-body text-[#63564C]">
+                Outdoor seating available right outside on historic Market Square.
               </div>
             </div>
           </Reveal>
 
-          {/* Order Ahead & Delivery Box */}
-          <Reveal delay={3} className="lg:col-span-4">
-            <div className="rounded-3xl border border-amber-400/40 bg-gradient-to-br from-white via-amber-50/40 to-amber-100/30 p-7 shadow-warm flex flex-col justify-between h-full">
+          {/* Card 3: Click & Collect + Delivery */}
+          <Reveal delay={1.5} className="lg:col-span-4">
+            <div className="editorial-card flex h-full flex-col justify-between rounded-[26px] p-7">
               <div>
-                <span className="rounded-full bg-amber-500 px-3 py-0.5 font-body text-[9px] font-black uppercase text-ink">
+                <span className="font-body text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-800">
                   Zero Waiting Time
                 </span>
-                <p className="mt-2 display text-2xl uppercase leading-none text-ink">Click &amp; Collect</p>
-                <p className="mt-2.5 font-body text-[13px] leading-relaxed text-slate-700">
-                  Customise your potato online, pick your pickup time, and have it handed to you steaming hot.
+                <h2 className="mt-2 display text-[26px] text-[#14110F]">Click &amp; Collect</h2>
+                <p className="mt-3 font-body text-[13px] leading-relaxed text-[#63564C]">
+                  Customise your jacket potato online, choose your collection slot, and pick it up steaming hot from our Market Square counter.
                 </p>
               </div>
 
-              <div className="mt-6 space-y-3">
+              <div className="mt-7 space-y-4">
                 {count > 0 ? (
                   <button
                     type="button"
                     onClick={open}
-                    className="w-full rounded-full bg-amber-400 py-3.5 font-body text-[11px] font-bold uppercase tracking-[0.14em] text-ink transition-all hover:bg-amber-300 shadow-glow"
+                    className="w-full rounded-full bg-amber-400 py-3.5 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-[#14110F] transition hover:bg-amber-300"
                   >
-                    Review Order ({count}) &bull; Collect
+                    Review Bag ({count}) →
                   </button>
                 ) : (
                   <Link
                     to="/menu"
-                    className="block w-full rounded-full bg-ink py-3.5 text-center font-body text-[11px] font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-slate-700 shadow-sm"
+                    className="block w-full rounded-full bg-[#14110F] py-3.5 text-center font-body text-[11px] font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[#27221E]"
                   >
                     Start Fresh Order →
                   </Link>
                 )}
 
-                <div className="border-t border-amber-300/40 pt-3">
-                  <p className="font-body text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1.5 text-center">
-                    Prefer Delivery to Your Door?
+                <div className="border-t border-[#14110F]/[0.08] pt-4">
+                  <p className="font-body text-[10px] font-semibold uppercase tracking-[0.18em] text-[#6B5E53] mb-2 text-center">
+                    Also on delivery apps
                   </p>
-                  <div className="flex items-center gap-1.5">
+                  <div className="grid grid-cols-3 gap-1.5">
                     {SITE.deliveryPartners.map((partner) => (
                       <a
                         key={partner.name}
                         href={partner.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex-1 rounded-xl border border-ink/10 bg-white py-1.5 text-center font-body text-[10px] font-bold text-ink hover:bg-amber-50 shadow-xs transition"
+                        className="rounded-full border border-[#14110F]/15 bg-[#FAF6F0] py-2 text-center font-body text-[10px] font-semibold text-[#14110F] transition hover:bg-[#14110F] hover:text-white"
                       >
                         {partner.name}
                       </a>

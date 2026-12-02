@@ -15,16 +15,17 @@ import LoyaltyModal from './LoyaltyModal'
 
 const LINKS = [
   { to: '/', label: 'Home' },
-  { to: '/menu', label: 'Order Online' },
-  { to: '/story', label: 'Our Story' },
-  { to: '/find-us', label: 'Find Us' },
+  { to: '/menu', label: 'Menu' },
+  { to: '/build', label: 'Build' },
+  { to: '/story', label: 'Story' },
+  { to: '/find-us', label: 'Visit' },
 ]
 
-const PORTAL_LINKS: Record<string, { icon: string; label: string }> = {
-  '/admin': { icon: '📊', label: 'Admin' },
-  '/staff': { icon: '👨‍🍳', label: 'Kitchen' },
-  '/pos': { icon: '🧾', label: 'Till' },
-  '/driver': { icon: '🛵', label: 'Driver' },
+const PORTAL_LINKS: Record<string, { label: string }> = {
+  '/admin': { label: 'Admin' },
+  '/staff': { label: 'Kitchen' },
+  '/pos': { label: 'Till' },
+  '/driver': { label: 'Driver' },
 }
 
 function portalLinkFor(role?: AuthUser['role']) {
@@ -33,7 +34,7 @@ function portalLinkFor(role?: AuthUser['role']) {
 }
 
 export default function Navbar() {
-  const isScrolled = useIsScrolled(40)
+  const isScrolled = useIsScrolled(32)
   const { pathname } = useLocation()
   const isHome = pathname === '/'
   const solid = isScrolled || !isHome
@@ -54,45 +55,68 @@ export default function Navbar() {
   }, [menuOpen])
 
   useEffect(() => {
-    const unsubAuth = subscribeAuth((user) => {
-      setCurrentUser(user)
-    })
-    return () => {
-      unsubAuth()
-    }
+    return subscribeAuth((user) => setCurrentUser(user))
   }, [])
 
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:bg-ink focus:px-4 focus:py-2 focus:text-white">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-[#13100E] focus:px-5 focus:py-2.5 focus:text-xs focus:font-semibold focus:text-white"
+      >
         Skip to content
       </a>
 
-      <header ref={headerRef} className={cx('on-dark fixed inset-x-0 top-0 z-50 transition-all duration-300', solid ? 'bg-[#141210]/95 border-b border-amber-500/15 shadow-xl backdrop-blur-xl' : 'bg-[#141210]/80 backdrop-blur-md')}>
+      <header
+        ref={headerRef}
+        className={cx(
+          'on-dark fixed inset-x-0 top-0 z-50 transition-all duration-500 ease-cine',
+          solid
+            ? 'bg-[#13100E]/95 border-b border-white/[0.08] shadow-[0_8px_30px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl'
+            : 'bg-gradient-to-b from-[#13100E]/85 via-[#13100E]/45 to-transparent backdrop-blur-[2px]',
+        )}
+      >
         <PromoBar />
         <StoreStatusBanner />
-        <nav className={cx('mx-auto flex max-w-[1400px] items-center justify-between px-4 transition-all duration-300 sm:px-8', solid ? 'h-[56px]' : 'h-[62px]')} aria-label="Primary">
-          <div className="flex items-center gap-6">
-            <Link to="/" className="display text-white group flex items-center gap-2.5" aria-label="Just Spuds Aylesbury, home">
-              <img
-                src="/assets/brand/logo.png"
-                alt="Just Spuds Logo"
-                className={cx('rounded-full object-cover transition-all duration-300 ring-1 ring-amber-400/40 group-hover:scale-105 shadow-md shadow-amber-950/30', solid ? 'h-9 w-9' : 'h-10 w-10')}
-              />
-              <span className={cx('whitespace-nowrap transition-all duration-300 font-bold tracking-tight', solid ? 'text-[20px] sm:text-[22px]' : 'text-[22px] sm:text-[25px]', 'tiny:text-[18px]')}>
-                Just <span className="italic text-amber-400 group-hover:text-amber-300 transition-colors">Spuds</span>
+        <nav
+          className={cx(
+            'mx-auto flex max-w-[1400px] items-center justify-between px-4 transition-all duration-300 sm:px-8',
+            solid ? 'h-[60px]' : 'h-[68px]',
+          )}
+          aria-label="Primary"
+        >
+          {/* Brand Crest */}
+          <Link to="/" className="group flex items-center gap-3">
+            <img
+              src="/assets/brand/logo.png"
+              alt="Just Spuds"
+              className={cx(
+                'rounded-full object-cover ring-1 ring-amber-400/35 transition-all duration-300 group-hover:ring-amber-300',
+                solid ? 'h-8 w-8' : 'h-9 w-9',
+              )}
+            />
+            <div className="flex flex-col leading-none">
+              <span className={cx('display whitespace-nowrap text-white tracking-[-0.02em] transition-all duration-300', solid ? 'text-[20px]' : 'text-[22px]', 'tiny:text-[18px]')}>
+                Just <span className="italic text-amber-400">Spuds</span>
               </span>
-            </Link>
-          </div>
+              <span className="hidden sm:block mt-0.5 font-body text-[9px] font-medium uppercase tracking-[0.28em] text-white/60">
+                Aylesbury
+              </span>
+            </div>
+          </Link>
 
-          <ul className="hidden items-center gap-8 lg:flex">
+          {/* Serene Center Navigation */}
+          <ul className="hidden items-center gap-9 lg:flex">
             {LINKS.map((l) => (
               <li key={l.to}>
                 <NavLink
                   to={l.to}
+                  end={l.to === '/'}
                   className={({ isActive }) =>
-                    cx('ul-draw font-body text-[11px] font-bold uppercase tracking-[0.18em] transition-colors',
-                       isActive ? 'text-amber-400' : 'text-white/75 hover:text-white')
+                    cx(
+                      'ul-draw font-body text-[11px] font-semibold uppercase tracking-[0.2em] transition-colors',
+                      isActive ? 'text-amber-300' : 'text-white/70 hover:text-white',
+                    )
                   }
                 >
                   {l.label}
@@ -101,147 +125,135 @@ export default function Navbar() {
             ))}
           </ul>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            {/* Instant Search Button (Ctrl+K) */}
-            <button
-              type="button"
-              onClick={() => setIsSearchOpen(true)}
-              className="flex items-center gap-1.5 rounded-full p-2 text-white/80 hover:bg-white/10 hover:text-white transition active:scale-95 tiny:hidden"
-              title="Search menu & shortcuts (Ctrl + K)"
-              aria-label="Search menu"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-              <kbd className="hidden lg:inline rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] text-white/60">
-                ⌘K
-              </kbd>
-            </button>
-
-            {/* Quick Fulfillment Toggle in Nav (Desktop) */}
-            <div className="hidden sm:inline-flex items-center rounded-full border border-amber-500/20 bg-white/5 p-0.5 backdrop-blur-md">
+          {/* Right Utility Cluster — Clean, Quiet, Deliberate */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
+            {/* Minimal Segmented Fulfilment Switch */}
+            <div className="hidden md:inline-flex items-center rounded-full border border-white/15 bg-white/[0.05] p-0.5">
               <button
                 type="button"
                 onClick={() => setFulfilment('pickup')}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-full px-2.5 py-1 font-body text-[10px] font-bold transition-all',
+                  'rounded-full px-3 py-1 font-body text-[10px] font-semibold uppercase tracking-[0.12em] transition-all',
                   fulfilment === 'pickup'
-                    ? 'bg-amber-400 text-ink shadow-sm'
-                    : 'text-white/70 hover:text-white'
+                    ? 'bg-white text-[#13100E] shadow-xs'
+                    : 'text-white/65 hover:text-white',
                 )}
                 title="Store Pick Up (Market Square)"
               >
-                <span>Pick Up</span>
+                Pick Up
               </button>
-
               <button
                 type="button"
                 onClick={() => setFulfilment('delivery')}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-full px-2.5 py-1 font-body text-[10px] font-bold transition-all',
+                  'rounded-full px-3 py-1 font-body text-[10px] font-semibold uppercase tracking-[0.12em] transition-all',
                   fulfilment === 'delivery'
-                    ? 'bg-amber-400 text-ink shadow-sm'
-                    : 'text-white/70 hover:text-white'
+                    ? 'bg-white text-[#13100E] shadow-xs'
+                    : 'text-white/65 hover:text-white',
                 )}
                 title="Home Delivery (Aylesbury)"
               >
-                <span>Delivery</span>
+                Delivery
               </button>
             </div>
 
-            {/* Natasha's Law Allergen Matrix Guide */}
+            {/* Search Trigger */}
             <button
               type="button"
-              onClick={() => setIsAllergenModalOpen(true)}
-              className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-white/80 hover:bg-white/10 hover:text-white transition font-body text-[11px] font-bold"
-              title="Natasha's Law 14 UK Food Allergens Guide"
+              onClick={() => setIsSearchOpen(true)}
+              className="grid h-9 w-9 place-items-center rounded-full text-white/75 transition hover:bg-white/10 hover:text-white active:scale-95 tiny:hidden"
+              title="Search menu (⌘K)"
+              aria-label="Search menu"
             >
-              <span>🛡️</span>
-              <span>Allergens</span>
+              <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7.5" />
+                <path d="m20 20-3.8-3.8" />
+              </svg>
             </button>
 
-            {/* Spud Club Loyalty Rewards */}
+            {/* Spud Club Rewards Trigger (Desktop) */}
             <button
               type="button"
               onClick={() => setIsLoyaltyModalOpen(true)}
-              className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-amber-300 hover:bg-amber-400 hover:text-ink transition font-body text-[11px] font-bold shadow-sm"
-              title="The Spud Club VIP Stamp Card & Rewards"
+              className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300/90 transition hover:border-amber-400/50 hover:bg-amber-400/10"
+              title="The Spud Club VIP Rewards"
             >
-              <span>🥔</span>
-              <span>Rewards</span>
+              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+              </svg>
+              <span>Club</span>
             </button>
 
-            {/* Customer Sign In / Account Button */}
+            {/* Account Button */}
             <button
               type="button"
               onClick={() => setIsAuthModalOpen(true)}
-              className="flex items-center gap-2 rounded-full p-2 sm:px-3 sm:py-1.5 font-body text-xs font-bold text-white/90 hover:bg-white/10 hover:text-white transition-all active:scale-95 border border-white/15 tiny:hidden"
-              title="Customer Sign In & Rewards Account"
+              className="flex h-9 items-center gap-2 rounded-full px-2.5 text-white/80 transition hover:bg-white/10 hover:text-white active:scale-95 tiny:hidden"
+              title="Account & Orders"
               aria-label="Customer Account"
             >
               {currentUser?.photoURL ? (
                 <img
                   src={currentUser.photoURL}
                   alt={currentUser.name}
-                  className="h-5 w-5 rounded-full object-cover border border-amber-400"
+                  className="h-6 w-6 rounded-full object-cover ring-1 ring-amber-400/70"
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
                   <circle cx="12" cy="7" r="4" />
                 </svg>
               )}
-              <span className="hidden sm:inline">
-                {currentUser ? (currentUser.name.split(' ')[0] || 'Account') : 'Sign In'}
-              </span>
+              {currentUser && (
+                <span className="hidden sm:inline font-body text-[11px] font-medium text-white/85 max-w-[76px] truncate">
+                  {currentUser.name.split(' ')[0]}
+                </span>
+              )}
             </button>
 
-            {/* Staff / Admin Fast Switch Button */}
+            {/* Staff Fast Return Link (Only visible to signed-in staff) */}
             {hasRole(currentUser, INTERNAL_ROLES) && portal && (
               <Link
                 to={portal.path}
-                className="hidden md:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-body text-[11px] font-bold text-amber-400 bg-amber-400/10 hover:bg-amber-400/20 transition"
+                className="hidden md:inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300 transition hover:bg-amber-400 hover:text-[#13100E]"
                 title="Return to Internal Portal"
               >
-                <span>{portal.icon}</span>
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 <span>{portal.label}</span>
               </Link>
             )}
 
-            {/* Bag Button */}
+            {/* Bag Capsule */}
             <button
               type="button"
               onClick={open}
               className={cx(
-                'relative flex items-center gap-2 rounded-full border px-3 py-1.5 text-white transition-all duration-300',
+                'relative flex items-center gap-2 rounded-full px-3.5 py-2 font-body text-[11px] font-semibold uppercase tracking-[0.14em] transition-all duration-300 active:scale-95',
                 count > 0
-                  ? 'border-amber-400 bg-amber-500/20 text-amber-300 shadow-glow'
-                  : 'border-white/20 hover:border-white hover:bg-white/10'
+                  ? 'bg-amber-400 text-[#13100E] shadow-[0_6px_20px_-4px_rgba(245,194,73,0.45)] hover:bg-amber-300'
+                  : 'border border-white/20 bg-white/[0.06] text-white hover:border-white/40 hover:bg-white/15',
               )}
-              aria-label="Open Cart Drawer"
+              aria-label={count > 0 ? `Bag (${count} items, ${gbp(subtotal)})` : 'Bag'}
             >
               <BagIcon className="h-4 w-4" />
-              <span className="font-body text-[11px] font-bold tabular-nums">
-                {count > 0 ? (
-                  <span className="flex items-center gap-1.5">
-                    <span className="grid h-4 w-4 place-items-center rounded-full bg-amber-400 text-[9px] font-black text-slate-950">
-                      {count}
-                    </span>
-                    <span className="hidden sm:inline">{gbp(subtotal)}</span>
+              {count > 0 ? (
+                <span className="flex items-center gap-1.5 tabular-nums font-bold">
+                  <span className="grid h-[18px] min-w-[18px] px-1 place-items-center rounded-full bg-[#13100E] text-[10px] font-bold text-amber-300">
+                    {count}
                   </span>
-                ) : (
-                  <span className="hidden sm:inline">Bag</span>
-                )}
-              </span>
+                  <span className="hidden sm:inline">{gbp(subtotal)}</span>
+                </span>
+              ) : (
+                <span className="hidden sm:inline">Bag</span>
+              )}
             </button>
 
-            {/* Hamburger Button */}
+            {/* Mobile Drawer Trigger */}
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
-              className="grid h-9 w-9 place-items-center text-white lg:hidden active:scale-95"
+              className="grid h-9 w-9 place-items-center rounded-full text-white/90 transition hover:bg-white/10 lg:hidden active:scale-95"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
             >
@@ -258,78 +270,112 @@ export default function Navbar() {
       {/* Floating Active Order Notification Widget */}
       <ActiveOrderBanner />
 
-      {/* Mobile Drawer Menu */}
+      {/* Editorial Mobile Navigation Overlay */}
       <div
-        className={cx('on-dark fixed inset-0 z-40 overflow-y-auto bg-slate-950/98 pb-8 pt-[var(--header-h)] backdrop-blur-2xl transition-all duration-500 ease-cine lg:hidden', menuOpen ? 'pointer-events-auto opacity-100' : 'invisible pointer-events-none opacity-0')}
+        className={cx(
+          'on-dark fixed inset-0 z-40 overflow-y-auto bg-[#12100E]/[0.98] px-6 pb-12 pt-[calc(var(--header-h)+28px)] backdrop-blur-2xl transition-all duration-500 ease-cine lg:hidden',
+          menuOpen ? 'pointer-events-auto opacity-100' : 'invisible pointer-events-none opacity-0',
+        )}
         aria-hidden={!menuOpen}
       >
-        <ul className="flex min-h-full flex-col items-center justify-center gap-5 py-6 sm:gap-7">
-          {LINKS.map((l, i) => (
-            <li
-              key={l.to}
-              style={{ transitionDelay: menuOpen ? `${110 + i * 60}ms` : '0ms' }}
-              className={cx('transition-all duration-500 ease-cine', menuOpen ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0')}
-            >
-              <Link to={l.to} className="display text-3xl text-white hover:text-amber-400 transition-colors">{l.label}</Link>
-            </li>
-          ))}
-          <li className="pt-6 flex flex-col items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false)
-                setIsAuthModalOpen(true)
-              }}
-              className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-6 py-2.5 font-body text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow active:scale-95 transition"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-              <span>{currentUser ? currentUser.name : 'Sign In to Account'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(false)
-                setIsSearchOpen(true)
-              }}
-              className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-6 py-2.5 font-body text-xs font-bold uppercase tracking-wider text-white active:scale-95 transition"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-              <span>Search Menu</span>
-            </button>
-          </li>
-        </ul>
+        <div className="mx-auto flex min-h-full max-w-md flex-col justify-between">
+          <ul className="space-y-2 border-y border-white/10 py-6">
+            {LINKS.map((l, i) => (
+              <li
+                key={l.to}
+                style={{ transitionDelay: menuOpen ? `${80 + i * 50}ms` : '0ms' }}
+                className={cx('transition-all duration-500 ease-cine', menuOpen ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0')}
+              >
+                <Link
+                  to={l.to}
+                  className="flex items-baseline justify-between py-2.5 text-white transition hover:text-amber-300"
+                >
+                  <span className="display text-[34px]">{l.label}</span>
+                  <span className="font-mono text-xs text-white/30">0{i + 1}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-8 space-y-3">
+            {/* Fulfilment switcher in mobile drawer */}
+            <div className="grid grid-cols-2 gap-2 rounded-full border border-white/15 bg-white/[0.04] p-1">
+              <button
+                type="button"
+                onClick={() => setFulfilment('pickup')}
+                className={cx(
+                  'rounded-full py-2.5 font-body text-[11px] font-semibold uppercase tracking-[0.14em] transition',
+                  fulfilment === 'pickup' ? 'bg-amber-400 text-[#13100E]' : 'text-white/70',
+                )}
+              >
+                Store Pick Up
+              </button>
+              <button
+                type="button"
+                onClick={() => setFulfilment('delivery')}
+                className={cx(
+                  'rounded-full py-2.5 font-body text-[11px] font-semibold uppercase tracking-[0.14em] transition',
+                  fulfilment === 'delivery' ? 'bg-amber-400 text-[#13100E]' : 'text-white/70',
+                )}
+              >
+                Home Delivery
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setIsLoyaltyModalOpen(true)
+                }}
+                className="rounded-full border border-white/15 bg-white/[0.05] px-4 py-3 font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-300 transition active:scale-95"
+              >
+                Spud Club
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setIsAllergenModalOpen(true)
+                }}
+                className="rounded-full border border-white/15 bg-white/[0.05] px-4 py-3 font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-white/80 transition active:scale-95"
+              >
+                Allergens
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setIsAuthModalOpen(true)
+                }}
+                className="rounded-full bg-white px-4 py-3 font-body text-[11px] font-bold uppercase tracking-[0.14em] text-[#13100E] transition active:scale-95"
+              >
+                {currentUser ? currentUser.name.split(' ')[0] : 'Sign In'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setIsSearchOpen(true)
+                }}
+                className="rounded-full border border-white/15 px-4 py-3 font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-white transition active:scale-95"
+              >
+                Search Menu
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Customer Account & Loyalty Modal */}
-      <CustomerAuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-      />
-
-      {/* Global Command Palette */}
-      <CommandPalette
-        isOpen={isSearchOpen}
-        onOpen={() => setIsSearchOpen(true)}
-        onClose={() => setIsSearchOpen(false)}
-      />
-
-      {/* Natasha's Law & 14 UK Food Allergens Matrix Modal */}
-      <AllergenMatrixModal
-        isOpen={isAllergenModalOpen}
-        onClose={() => setIsAllergenModalOpen(false)}
-      />
-
-      {/* The Spud Club VIP Stamp Card & Rewards Modal */}
-      <LoyaltyModal
-        isOpen={isLoyaltyModalOpen}
-        onClose={() => setIsLoyaltyModalOpen(false)}
-      />
+      {/* Customer Modals */}
+      <CustomerAuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />
+      <CommandPalette isOpen={isSearchOpen} onOpen={() => setIsSearchOpen(true)} onClose={() => setIsSearchOpen(false)} />
+      <AllergenMatrixModal isOpen={isAllergenModalOpen} onClose={() => setIsAllergenModalOpen(false)} />
+      <LoyaltyModal isOpen={isLoyaltyModalOpen} onClose={() => setIsLoyaltyModalOpen(false)} />
     </>
   )
 }

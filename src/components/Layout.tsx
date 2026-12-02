@@ -8,7 +8,6 @@ import ScrollProgress from './ScrollProgress'
 import CartDrawer from './CartDrawer'
 import Toast from './Toast'
 import MobileAppDock from './MobileAppDock'
-import FixedAmbientBackdrop from './FixedAmbientBackdrop'
 import StaffPortalDock from './StaffPortalDock'
 import CookieConsent from './CookieConsent'
 import { useReducedMotion } from '../hooks/useReducedMotion'
@@ -17,7 +16,7 @@ import { useOrderNotifications } from '../hooks/useOrderNotifications'
 const ease = [0.16, 1, 0.3, 1] as const
 
 /**
- * Page shell and route transition.
+ * Customer storefront page shell and silky route transitions.
  */
 export default function Layout() {
   const location = useLocation()
@@ -40,13 +39,13 @@ export default function Layout() {
       <AnimatePresence mode="wait" initial={false} onExitComplete={toTop}>
         <motion.div
           key={location.pathname}
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
+          exit={{ opacity: 0, y: -6 }}
           transition={{
-            duration: 0.42,
+            duration: 0.36,
             ease,
-            opacity: { duration: 0.3 },
+            opacity: { duration: 0.25 },
           }}
         >
           {outlet}
@@ -62,14 +61,15 @@ function Shell({ children }: { children: React.ReactNode }) {
   useOrderNotifications()
 
   return (
-    <>
-      <FixedAmbientBackdrop />
+    <div className="min-h-screen bg-[#FAF6F0] text-[#14110F] selection:bg-amber-300/60 selection:text-[#14110F]">
       <div className="grain" aria-hidden />
       <Navbar />
       <ScrollProgress />
       {/* No z-index here: it trapped every page pop-up (item customiser, receipts)
           underneath the fixed header and bottom bars. */}
-      <main id="main" tabIndex={-1} className="relative min-h-[60svh] focus:outline-none">{children}</main>
+      <main id="main" tabIndex={-1} className="relative min-h-[60svh] focus:outline-none">
+        {children}
+      </main>
       <Footer />
       {/* Room for whichever bottom bar is showing (phone tab bar or desktop order
           rail), so the end of the footer is never stuck underneath it. */}
@@ -80,7 +80,7 @@ function Shell({ children }: { children: React.ReactNode }) {
       <MobileAppDock />
       <StaffPortalDock />
       <CookieConsent />
-    </>
+    </div>
   )
 }
 

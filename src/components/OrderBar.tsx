@@ -5,8 +5,7 @@ import { useModalOpen } from '../hooks/useModalOpen'
 import { cx, gbp } from '../utils/format'
 
 /**
- * Persistent order rail. Once anything is in the basket this stays on screen
- * on every page — the single most important thing a takeaway site can do.
+ * Refined persistent desktop order capsule. Appears smoothly once items are in the bag.
  */
 export default function OrderBar() {
   const { count, finalTotal, open, bump, isOpen, fulfilment } = useCart()
@@ -21,13 +20,11 @@ export default function OrderBar() {
   }, [bump])
 
   const isModalActive = useModalOpen()
-
   const empty = count === 0
-  // Tell the page shell how much room to leave under the footer while the
-  // rail is showing (desktop only; phones use the bottom tab bar instead).
+
   useEffect(() => {
     const root = document.documentElement
-    root.style.setProperty('--orderbar-h', empty ? '0px' : '96px')
+    root.style.setProperty('--orderbar-h', empty ? '0px' : '92px')
     return () => {
       root.style.removeProperty('--orderbar-h')
     }
@@ -36,43 +33,48 @@ export default function OrderBar() {
   if (isOpen || isModalActive) return null
 
   return (
-    <div className="hidden lg:block pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-4 sm:px-6 sm:pb-6">
+    <div className="hidden lg:block pointer-events-none fixed inset-x-0 bottom-0 z-30 px-6 pb-5">
       <div
         className={cx(
-          'pointer-events-auto mx-auto flex max-w-[1400px] items-center gap-4 rounded-full border border-white/10 bg-ink/95 px-5 py-3 text-white shadow-[0_18px_50px_-16px_rgba(0,0,0,.7)] backdrop-blur-xl transition-all duration-500 ease-cine sm:px-6',
-          empty ? 'translate-y-[140%] opacity-0' : 'translate-y-0 opacity-100',
-          pulse && 'scale-[1.015]',
+          'pointer-events-auto mx-auto flex max-w-2xl items-center gap-4 rounded-full border border-white/15 bg-[#14110F]/95 px-5 py-2.5 text-white shadow-[0_20px_50px_-14px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-all duration-500 ease-cine',
+          empty ? 'translate-y-[150%] opacity-0' : 'translate-y-0 opacity-100',
+          pulse && 'scale-[1.02]',
         )}
       >
-        <span className="flex min-w-0 items-baseline gap-2.5">
-          <span className="grid h-5 w-5 place-items-center rounded-full bg-amber-400 font-body text-[10px] font-black text-ink">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-7 min-w-7 px-1.5 place-items-center rounded-full bg-amber-400 font-body text-[11px] font-bold text-[#14110F]">
             {count}
           </span>
-          <span className="truncate font-body text-[11px] text-white/70">
-            {fulfilment === 'delivery' ? '🛵 Home Delivery' : '🛍️ Store Pick Up'}
-          </span>
-        </span>
+          <div className="leading-tight">
+            <p className="font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-white">
+              {fulfilment === 'delivery' ? 'Home Delivery' : 'Store Pick Up'}
+            </p>
+            <p className="font-body text-[11px] text-white/60">
+              {count === 1 ? '1 item in your bag' : `${count} items in your bag`}
+            </p>
+          </div>
+        </div>
 
-        <span className="ml-auto shrink-0 font-body text-[15px] font-semibold tabular-nums text-amber-300">
+        <span className="ml-auto shrink-0 font-display text-lg text-amber-300 tabular-nums">
           {gbp(finalTotal)}
         </span>
-
-        <button
-          type="button"
-          onClick={open}
-          className="shrink-0 rounded-full bg-amber-400 px-6 py-2.5 font-body text-[11px] font-bold uppercase tracking-[0.14em] text-ink transition-colors duration-300 hover:bg-amber-300 shadow-sm"
-        >
-          View Order
-        </button>
 
         {pathname !== '/menu' && (
           <Link
             to="/menu"
-            className="hidden shrink-0 rounded-full border border-white/25 px-6 py-2.5 font-body text-[11px] font-bold uppercase tracking-[0.14em] text-white transition-colors duration-300 hover:border-white sm:block"
+            className="shrink-0 rounded-full border border-white/20 px-4 py-2 font-body text-[10px] font-semibold uppercase tracking-[0.16em] text-white/85 transition hover:border-white/45 hover:text-white"
           >
-            Add more
+            Menu
           </Link>
         )}
+
+        <button
+          type="button"
+          onClick={open}
+          className="shrink-0 rounded-full bg-amber-400 px-6 py-2.5 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-[#14110F] transition hover:bg-amber-300 active:scale-95"
+        >
+          View Bag →
+        </button>
       </div>
     </div>
   )

@@ -6,13 +6,6 @@ import { type CategoryId } from '../data/menu'
 
 const MAIN_CATEGORIES: readonly CategoryId[] = ['SPUDS', 'WRAPS', 'RICE_BOXES', 'BAGUETTES', 'PANINIS', 'SALADS']
 
-/**
- * Four terse facts, one idea each, with a lot of air around them -- the
- * pacing device this genre uses instead of a paragraph.
- *
- * Every figure is counted from the live menu rather than typed in, so the
- * band cannot drift out of step with the board in the shop.
- */
 export default function FactsBand() {
   const [products, setProducts] = useState(() => getOnlineProducts())
   const [extras, setExtras] = useState(() => getExtras())
@@ -26,31 +19,27 @@ export default function FactsBand() {
     })
   }, [])
 
-  // Priced items only: a few snack lines carry no price on the board yet, and
-  // counting them would quietly overstate the menu.
   const priced = products.filter((p) => p.price > 0)
-  // "Mains" means food, not a can of drink — the cheapest drink used to show
-  // here as "mains starting from £1.40".
   const mains = priced.filter((p) => MAIN_CATEGORIES.includes(p.category))
   const from = (mains.length ? mains : priced).reduce((min, p) => Math.min(min, p.price), Infinity)
 
   const facts = [
-    { figure: `${priced.length}+`, label: 'Items On Our Menu' },
-    { figure: gbp(from), label: 'Mains Starting From' },
-    { figure: `${extras.length}+`, label: 'Fresh Toppings & Grated Cheeses' },
-    { figure: `${sauces.length}`, label: 'Signature Sauces Free With Order' },
+    { figure: `${priced.length}+`, label: 'Freshly prepared dishes' },
+    { figure: gbp(from), label: 'Hot mains starting from' },
+    { figure: `${extras.length}+`, label: 'Toppings & grated cheeses' },
+    { figure: `${sauces.length}`, label: 'Complimentary house sauces' },
   ]
 
   return (
-    <section className="on-dark relative overflow-hidden bg-[#161310] border-y border-amber-500/20 py-20 sm:py-28">
+    <section className="on-dark relative overflow-hidden border-y border-white/[0.08] bg-[#14110F] py-16 sm:py-22">
       <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
-        <ul className="grid grid-cols-2 gap-y-12 sm:gap-y-16 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-y-10 sm:gap-y-12 lg:grid-cols-4 lg:divide-x lg:divide-white/10">
           {facts.map((f, i) => (
-            <Reveal as="li" key={f.label} delay={i} className="text-center px-3">
-              <p className="display display-tight text-[48px] text-amber-300 sm:text-[68px] lg:text-[76px] font-bold">
+            <Reveal as="li" key={f.label} delay={i} className="px-4 text-center">
+              <p className="display display-tight text-[42px] sm:text-[58px] lg:text-[66px] text-amber-300 tabular-nums">
                 {f.figure}
               </p>
-              <p className="mx-auto mt-3 max-w-[16ch] font-body text-[11px] font-bold uppercase leading-relaxed tracking-[0.18em] text-amber-100/70">
+              <p className="mx-auto mt-3 max-w-[18ch] font-body text-[10px] font-semibold uppercase leading-relaxed tracking-[0.22em] text-white/55">
                 {f.label}
               </p>
             </Reveal>

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 
-/** Hairline under the header showing how far down the page you are. */
+/** Subtle saffron-gold hairline pinned cleanly underneath the storefront header. */
 export default function ScrollProgress() {
   const barRef = useRef<HTMLElement>(null)
   const { pathname } = useLocation()
@@ -34,9 +34,11 @@ export default function ScrollProgress() {
   }, [pathname])
 
   return (
-    <div className="progress-rail top-[60px] text-white/45">
+    <div
+      className="progress-rail text-amber-400/85 pointer-events-none"
+      style={{ top: 'var(--header-h, 88px)', height: '1.5px' }}
+    >
       <i ref={barRef} className="will-change-transform" style={{ transform: 'scaleX(0)' }} />
     </div>
   )
 }
-

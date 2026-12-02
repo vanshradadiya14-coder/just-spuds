@@ -128,19 +128,19 @@ export default function CartDrawer() {
 
           <motion.aside
             initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
-            transition={{ duration: 0.55, ease }}
+            transition={{ duration: 0.48, ease }}
             // Sideways phones: the whole bag scrolls as one page, so the checkout
             // button is never pushed below the screen by a pinned footer.
-            className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col glass-panel short:overflow-y-auto"
+            className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col bg-[#FAF6F0] text-[#14110F] border-l border-[#14110F]/10 shadow-2xl short:overflow-y-auto"
           >
             {/* Header */}
-            <header className="flex items-center justify-between border-b border-ink/10 px-6 py-4">
+            <header className="flex items-center justify-between border-b border-[#14110F]/10 bg-white px-6 py-4">
               <div className="flex items-center gap-2.5">
-                <h2 className="display text-2xl uppercase text-ink">
-                  Your Order
+                <h2 className="display text-[26px] text-[#14110F]">
+                  Your Bag
                 </h2>
                 {count > 0 && (
-                  <span className="rounded-full bg-amber-500 px-2.5 py-0.5 font-body text-xs font-black text-ink shadow-sm">
+                  <span className="grid h-6 min-w-6 px-1.5 place-items-center rounded-full bg-[#14110F] font-body text-[11px] font-bold text-amber-300">
                     {count}
                   </span>
                 )}
@@ -149,47 +149,45 @@ export default function CartDrawer() {
                 type="button"
                 onClick={close}
                 aria-label="Close order"
-                className="grid h-10 w-10 place-items-center rounded-full bg-ink/5 transition hover:bg-ink/10"
+                className="grid h-9 w-9 place-items-center rounded-full border border-[#14110F]/10 bg-[#FAF6F0] text-[#14110F] transition hover:bg-[#14110F] hover:text-white"
               >
-                <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true">
+                <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden="true">
                   <path d="M2 2l12 12M14 2L2 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                 </svg>
               </button>
             </header>
 
             {/* Home Delivery vs Store Pick Up Switcher Tabs */}
-            <div className="border-b border-ink/10 bg-paper/90 px-6 py-2.5">
-              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-ink/5 p-1">
+            <div className="border-b border-[#14110F]/[0.08] bg-white px-6 py-3">
+              <div className="grid grid-cols-2 gap-1.5 rounded-full border border-[#14110F]/10 bg-[#FAF6F0] p-1">
                 <button
                   type="button"
                   onClick={() => setFulfilment('pickup')}
-                  className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-center font-body text-xs font-bold transition-all ${
+                  className={`flex items-center justify-center gap-2 rounded-full py-2 text-center font-body text-[11px] font-semibold uppercase tracking-[0.12em] transition-all ${
                     fulfilment === 'pickup'
-                      ? 'bg-amber-400 text-ink shadow-md font-black'
-                      : 'text-slate-600 hover:text-ink'
+                      ? 'bg-[#14110F] text-white shadow-xs'
+                      : 'text-[#63564C] hover:text-[#14110F]'
                   }`}
                 >
-                  <span className="text-base">🛍️</span>
                   <span>Store Pick Up</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setFulfilment('delivery')}
-                  className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-center font-body text-xs font-bold transition-all ${
+                  className={`flex items-center justify-center gap-2 rounded-full py-2 text-center font-body text-[11px] font-semibold uppercase tracking-[0.12em] transition-all ${
                     fulfilment === 'delivery'
-                      ? 'bg-amber-400 text-ink shadow-md font-black'
-                      : 'text-slate-600 hover:text-ink'
+                      ? 'bg-[#14110F] text-white shadow-xs'
+                      : 'text-[#63564C] hover:text-[#14110F]'
                   }`}
                 >
-                  <span className="text-base">🛵</span>
                   <span>Home Delivery</span>
                 </button>
               </div>
             </div>
 
             {/* Timing & Schedule Mode Sub-Bar */}
-            <div className="border-b border-ink/8 bg-paper/60 px-6 py-2">
+            <div className="border-b border-ink/10 bg-paper/60 px-6 py-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="inline-flex rounded-xl bg-ink/5 p-0.5">
                   <button
@@ -264,7 +262,7 @@ export default function CartDrawer() {
 
             {/* Loyalty & Delivery Perks Tracker */}
             {lines.length > 0 && (
-              <div className="border-b border-ink/8 bg-amber-50/70 px-6 py-2.5 space-y-1.5">
+              <div className="border-b border-ink/10 bg-amber-50/70 px-6 py-2.5 space-y-1.5">
                 {fulfilment === 'delivery' && (
                   <div>
                     <div className="flex items-center justify-between text-[11px] font-body font-bold text-ink">
@@ -301,41 +299,30 @@ export default function CartDrawer() {
 
             {lines.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center gap-4 px-8 text-center">
-                <span className="text-5xl animate-pulse">🥔</span>
-                <p className="display text-2xl text-ink">Your bag is empty</p>
-                <p className="font-body text-sm text-steel">Pick a freshly baked spud, crusty baguette, or toasted panini from the menu.</p>
-                
-                {/* Fulfillment selector in empty state */}
-                <div className="my-2 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setFulfilment('pickup')}
-                    className={`rounded-full px-4 py-1.5 font-body text-xs font-bold ${fulfilment === 'pickup' ? 'bg-amber-400 text-ink' : 'bg-paper text-slate-600'}`}
-                  >
-                    🛍️ Pick Up
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setFulfilment('delivery')}
-                    className={`rounded-full px-4 py-1.5 font-body text-xs font-bold ${fulfilment === 'delivery' ? 'bg-amber-400 text-ink' : 'bg-paper text-slate-600'}`}
-                  >
-                    🛵 Home Delivery
-                  </button>
+                <div className="grid h-16 w-16 place-items-center rounded-full border border-[#14110F]/10 bg-white text-[#14110F]">
+                  <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M6 7h12l-1 13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 7Z" />
+                    <path d="M9 9V5a3 3 0 0 1 6 0v4" />
+                  </svg>
                 </div>
+                <p className="display text-3xl text-[#14110F]">Your bag is empty</p>
+                <p className="max-w-xs font-body text-[13px] leading-relaxed text-[#63564C]">
+                  Choose a freshly baked British spud, toasted sourdough panini, or crisp salad from the counter.
+                </p>
 
                 <Link
                   to="/menu"
                   onClick={close}
-                  className="mt-2 rounded-full bg-amber-400 px-8 py-3.5 font-body text-[11px] font-bold uppercase tracking-wider text-ink transition hover:bg-amber-300 shadow-glow"
+                  className="mt-2 rounded-full bg-[#14110F] px-8 py-3.5 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-white transition hover:bg-[#27221E]"
                 >
-                  Browse Menu →
+                  Explore Menu →
                 </Link>
               </div>
             ) : (
               <>
                 <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5 short:flex-none short:overflow-visible">
                   {/* Items List */}
-                  <ul className="divide-y divide-ink/8">
+                  <ul className="divide-y divide-ink/10">
                     {lines.map((l) => {
                       const isMealEligible = l.category === 'SPUDS' || l.category === 'BAGUETTES' || l.category === 'PANINIS' || l.category === 'SALADS'
                       return (
@@ -496,7 +483,7 @@ export default function CartDrawer() {
                   </ul>
 
                   {/* Add More Food Prompt */}
-                  <div className="flex items-center justify-between bg-paper border border-ink/8 rounded-2xl p-3.5">
+                  <div className="flex items-center justify-between bg-paper border border-ink/10 rounded-2xl p-3.5">
                     <div>
                       <p className="font-body text-xs font-bold text-ink">Hungry for more?</p>
                       <p className="font-body text-[11px] text-slate-500">Browse hot paninis, baguettes &amp; salads</p>
@@ -773,7 +760,7 @@ export default function CartDrawer() {
                   </div>
 
                   {/* Delivery Partner Apps Pill */}
-                  <div className="rounded-2xl border border-ink/8 bg-paper/40 p-3 text-center">
+                  <div className="rounded-2xl border border-ink/10 bg-paper/40 p-3 text-center">
                     <p className="font-body text-[10px] text-slate-500">
                       Also available on <strong>Deliveroo</strong>, <strong>Uber Eats</strong>, and <strong>Just Eat</strong>
                     </p>
@@ -811,7 +798,7 @@ export default function CartDrawer() {
                       </div>
                     )}
 
-                    <div className="flex items-baseline justify-between pt-1 border-t border-ink/8">
+                    <div className="flex items-baseline justify-between pt-1 border-t border-ink/10">
                       <div>
                         <span className="font-bold uppercase tracking-wider text-ink text-sm">Total</span>
                         <span className="ml-2 font-body text-[10px] text-slate-500">
@@ -932,10 +919,10 @@ export default function CartDrawer() {
                       isOnlineOrderingEnabled &&
                       (needsPostcode || needsStreet || (fulfilment === 'delivery' && !outsideArea && !isMinOrderMet))
                     }
-                    className="mt-4 w-full rounded-full bg-amber-400 py-4 font-body text-[12px] font-bold uppercase tracking-[0.14em] text-ink shadow-glow transition-all duration-300 hover:bg-amber-300 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="mt-4 w-full rounded-full bg-[#14110F] py-4 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-white transition-all duration-300 hover:bg-[#27221E] active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     {!isOnlineOrderingEnabled
-                      ? '📢 Online Ordering Launching Soon →'
+                      ? 'Online Ordering Launching Soon →'
                       : outsideArea
                       ? 'Switch to Store Pick Up'
                       : postcodeNotFound
@@ -947,10 +934,10 @@ export default function CartDrawer() {
                       : fulfilment === 'delivery' && !isMinOrderMet
                       ? `Add ${gbp(minOrderPence - rawSubtotal)} to Deliver`
                       : (storeStatus.isKitchenPaused || kitchenPause.isPaused) && !isScheduled
-                      ? '📅 Schedule Pre-Order Slot'
+                      ? 'Schedule Pre-Order Slot'
                       : !storeStatus.isOpen && !isScheduled
-                      ? '📅 Pick Scheduled Time Slot'
-                      : `Proceed to Checkout (${gbp(finalTotal)}) →`}
+                      ? 'Pick Scheduled Time Slot'
+                      : `Proceed to Checkout · ${gbp(finalTotal)} →`}
                   </button>
                 </footer>
               </>

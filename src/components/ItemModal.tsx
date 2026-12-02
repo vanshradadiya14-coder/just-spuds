@@ -27,20 +27,15 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
   const [notes, setNotes] = useState('')
 
   useEffect(() => {
-    return subscribeMenu(() => {
-      setAvailableSauces(getSauces())
-    })
+    return subscribeMenu(() => setAvailableSauces(getSauces()))
   }, [])
 
-  // Live stock, so an item 86'd while this modal is open flips to "Sold Out"
-  // instead of staying addable.
   const [stockMap, setStockMap] = useState<Record<string, boolean>>({})
   useEffect(() => subscribeStock(setStockMap), [])
 
   const [mealDrink, setMealDrink] = useState<string>(MEAL_DEAL.drinkOptions[0].id)
   const [mealSnack, setMealSnack] = useState<string>(MEAL_DEAL.snackOptions[0].id)
 
-  // Reset state when product changes
   useEffect(() => {
     if (product) {
       setExtras([])
@@ -54,19 +49,14 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
     }
   }, [product])
 
-  // Prevent background scroll when modal is open
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-    }
+    if (isOpen) document.body.style.overflow = 'hidden'
+    else document.body.style.overflow = ''
     return () => { document.body.style.overflow = '' }
   }, [isOpen])
 
   const availableExtras = product ? extrasFor(product) : []
 
-  // Dynamic nutrition calculation
   const liveMacros = useMemo(() => {
     if (!product) return { cal: 0, prot: 0, carb: 0, fat: 0 }
     let cal = product.calories ?? 450
@@ -101,17 +91,14 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
 
   const totalPrice = unitPrice * qty
 
-  const toggleExtra = (id: string) => {
+  const toggleExtra = (id: string) =>
     setExtras((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  }
 
-  const toggleSalad = (id: string) => {
+  const toggleSalad = (id: string) =>
     setSalads((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  }
 
-  const toggleSauce = (id: string) => {
+  const toggleSauce = (id: string) =>
     setSauces((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  }
 
   const handleAddToCart = () => {
     add(product, {
@@ -131,38 +118,41 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[200] flex items-center [align-items:safe_center] justify-center p-3 sm:p-6 overflow-y-auto" role="dialog" aria-modal="true">
-          {/* Backdrop Overlay */}
+        <div
+          className="fixed inset-0 z-[200] flex items-center [align-items:safe_center] justify-center p-3 sm:p-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+        >
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#12100E]/75 backdrop-blur-sm"
           />
 
-          {/* Modal Container */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            initial={{ opacity: 0, scale: 0.96, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            exit={{ opacity: 0, scale: 0.96, y: 18 }}
             transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-            className="relative w-full max-w-xl overflow-hidden rounded-3xl bg-white text-ink shadow-2xl z-10 my-auto max-h-[92vh] flex flex-col"
+            className="relative w-full max-w-xl overflow-hidden rounded-[28px] bg-[#FAF6F0] text-[#14110F] shadow-2xl z-10 my-auto max-h-[92vh] flex flex-col border border-[#14110F]/10"
           >
             {/* Close Button */}
             <button
               type="button"
               onClick={onClose}
-              className="absolute right-4 top-4 z-20 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-ink shadow-md backdrop-blur-md transition hover:bg-white hover:scale-105"
+              className="absolute right-4 top-4 z-20 grid h-9 w-9 place-items-center rounded-full bg-[#14110F]/75 text-white backdrop-blur-md transition hover:bg-[#14110F]"
               aria-label="Close dialog"
             >
-              ✕
+              <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M4 4l8 8M12 4l-8 8" />
+              </svg>
             </button>
 
-            {/* Scrollable Content Area */}
             <div className="overflow-y-auto flex-1 no-scrollbar">
-              {/* Product Header Image */}
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-paper">
+              {/* Hero Photo Header */}
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#14110F]">
                 <SmartImage
                   src={product.image}
                   alt={product.name}
@@ -170,59 +160,54 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                   className="h-full w-full"
                   cover
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between text-white">
+                <div className="absolute inset-0 bg-gradient-to-t from-[#14110F]/85 via-[#14110F]/20 to-transparent" />
+                <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-4 text-white">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-2">
                       {product.vegetarian && (
-                        <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 font-body text-[9px] font-bold uppercase text-white">
-                          🌿 Vegetarian
+                        <span className="rounded-full bg-emerald-600/90 px-2.5 py-0.5 font-body text-[9px] font-bold uppercase tracking-wider text-white">
+                          Vegetarian
                         </span>
                       )}
                       {product.glutenFree && (
-                        <span className="rounded-full bg-amber-600 px-2.5 py-0.5 font-body text-[9px] font-bold uppercase text-white">
-                          🌾 Gluten-Free
+                        <span className="rounded-full bg-amber-600/90 px-2.5 py-0.5 font-body text-[9px] font-bold uppercase tracking-wider text-white">
+                          Gluten-Free
                         </span>
                       )}
-                      <span className="rounded-full bg-amber-400 px-2.5 py-0.5 font-body text-[9px] font-black uppercase text-ink">
-                        {liveMacros.prot}g Protein
-                      </span>
-                      <span className="rounded-full bg-black/60 px-2.5 py-0.5 font-body text-[9px] font-bold text-white/90 backdrop-blur-sm">
-                        ~{liveMacros.cal} kcal
+                      <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-body text-[10px] font-medium text-white backdrop-blur-sm">
+                        {liveMacros.cal} kcal · {liveMacros.prot}g protein
                       </span>
                     </div>
-                    <h2 className="display text-2xl sm:text-3xl text-white font-bold">
+                    <h2 className="display text-[26px] sm:text-[32px] leading-tight text-white">
                       {product.name}
                     </h2>
                   </div>
 
-                  <span className="font-body text-xl font-black text-amber-400 tabular-nums">
+                  <span className="font-display text-2xl text-amber-300 tabular-nums shrink-0">
                     {gbp(product.price)}
                   </span>
                 </div>
               </div>
 
-              <div className="p-6 space-y-6">
-                {/* Description */}
-                <p className="font-body text-[14px] leading-relaxed text-slate-600">
+              <div className="p-5 sm:p-6 space-y-5">
+                <p className="font-body text-[14px] leading-relaxed text-[#63564C]">
                   {product.description}
                 </p>
 
-                {/* Allergen & Dietary Transparency Pill */}
                 {product.allergens && product.allergens.length > 0 && (
-                  <div className="rounded-2xl border border-amber-300/60 bg-amber-50/50 p-3.5 flex items-center justify-between text-xs font-body">
-                    <span className="font-bold text-ink">⚠️ Contains Allergens:</span>
-                    <span className="font-semibold text-amber-900">{product.allergens.join(', ')}</span>
+                  <div className="rounded-2xl border border-amber-700/20 bg-amber-50/70 px-4 py-3 flex items-center justify-between gap-3 text-xs font-body">
+                    <span className="font-semibold uppercase tracking-[0.12em] text-[10px] text-amber-900">Contains</span>
+                    <span className="font-medium text-[#14110F]">{product.allergens.join(', ')}</span>
                   </div>
                 )}
 
                 {/* Extras Selection */}
                 {availableExtras.length > 0 && (
-                  <fieldset className="rounded-2xl border border-ink/10 bg-paper/50 p-4">
-                    <legend className="font-body text-[12px] font-bold uppercase tracking-wider text-ink">
-                      Customize Your Extras &amp; Melts
+                  <fieldset className="rounded-2xl border border-[#14110F]/[0.08] bg-white p-4">
+                    <legend className="font-body text-[10px] font-bold uppercase tracking-[0.2em] text-[#786B60] px-1">
+                      Extra Toppings &amp; Melts
                     </legend>
-                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
                       {availableExtras.map((t) => {
                         const already = product.baseToppings.includes(t.id)
                         const isSelected = extras.includes(t.id)
@@ -233,18 +218,18 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                             disabled={already}
                             onClick={() => toggleExtra(t.id)}
                             className={cx(
-                              'flex items-center justify-between rounded-xl border p-3 text-left transition-all',
+                              'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-all',
                               isSelected
-                                ? 'border-amber-500 bg-amber-400 text-ink font-bold shadow-sm'
-                                : 'border-ink/10 bg-white text-slate-700 hover:border-ink/30',
-                              already && 'opacity-40 cursor-not-allowed'
+                                ? 'border-[#14110F] bg-[#14110F] text-white'
+                                : 'border-[#14110F]/10 bg-[#FAF6F0]/60 text-[#14110F] hover:border-[#14110F]/35',
+                              already && 'opacity-40 cursor-not-allowed',
                             )}
                           >
-                            <span className="font-body text-[12px]">
+                            <span className="font-body text-[12px] font-medium">
                               {isSelected ? '✓ ' : '+ '}{t.label}
                             </span>
-                            <span className={cx('font-body text-[11px] tabular-nums', isSelected ? 'text-ink font-black' : 'text-amber-700')}>
-                              {already ? 'In Base' : `+${gbp(t.price)}`}
+                            <span className={cx('font-body text-[11px] tabular-nums font-semibold', isSelected ? 'text-amber-300' : 'text-amber-800')}>
+                              {already ? 'Included' : `+${gbp(t.price)}`}
                             </span>
                           </button>
                         )
@@ -255,25 +240,25 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
 
                 {/* Fresh Salad Selection */}
                 {['SPUDS', 'WRAPS', 'RICE_BOXES', 'BAGUETTES', 'PANINIS', 'SALADS'].includes(product.category) && (
-                  <fieldset className="rounded-2xl border border-emerald-600/20 bg-emerald-50/40 p-4">
+                  <fieldset className="rounded-2xl border border-[#14110F]/[0.08] bg-white p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <legend className="font-body text-[12px] font-bold uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
-                        <span>🥗</span> Choose Fresh Salad Selection <span className="text-[10px] text-emerald-700 font-semibold normal-case">(Included Free)</span>
+                      <legend className="font-body text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-800">
+                        Fresh Salad · Complimentary
                       </legend>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => setSalads(FRESH_SALAD_OPTIONS.map((s) => s.id))}
-                          className="rounded-lg bg-emerald-600 px-2.5 py-1 font-body text-[10px] font-bold text-white hover:bg-emerald-500 transition shadow-xs"
+                          className="rounded-full bg-emerald-700 px-2.5 py-1 font-body text-[10px] font-semibold text-white hover:bg-emerald-600 transition"
                         >
-                          All Salads 🥗
+                          All Salad
                         </button>
                         <button
                           type="button"
                           onClick={() => setSalads([])}
-                          className="rounded-lg border border-ink/10 bg-white px-2.5 py-1 font-body text-[10px] font-semibold text-slate-600 hover:bg-slate-100 transition shadow-xs"
+                          className="rounded-full border border-[#14110F]/15 bg-[#FAF6F0] px-2.5 py-1 font-body text-[10px] font-medium text-[#63564C] hover:text-[#14110F] transition"
                         >
-                          No Salad ✕
+                          Clear
                         </button>
                       </div>
                     </div>
@@ -286,15 +271,13 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                             type="button"
                             onClick={() => toggleSalad(s.id)}
                             className={cx(
-                              'flex items-center justify-between rounded-xl border p-2.5 text-left transition-all',
+                              'rounded-xl border px-2.5 py-2 text-left font-body text-[11px] font-medium transition-all truncate',
                               isSelected
-                                ? 'border-emerald-600 bg-emerald-600 text-white font-bold shadow-xs'
-                                : 'border-ink/10 bg-white text-slate-700 hover:border-ink/30'
+                                ? 'border-emerald-700 bg-emerald-700 text-white'
+                                : 'border-[#14110F]/10 bg-[#FAF6F0]/60 text-[#14110F] hover:border-[#14110F]/30',
                             )}
                           >
-                            <span className="font-body text-[11px] truncate">
-                              {isSelected ? '✓ ' : '+ '}{s.label}
-                            </span>
+                            {isSelected ? '✓ ' : '+ '}{s.label}
                           </button>
                         )
                       })}
@@ -302,13 +285,13 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                   </fieldset>
                 )}
 
-                {/* Signature Sauce Selection */}
+                {/* Signature Sauces */}
                 {product.sauces && (
-                  <fieldset className="rounded-2xl border border-ink/10 bg-paper/50 p-4">
-                    <legend className="font-body text-[12px] font-bold uppercase tracking-wider text-ink">
-                      Choose Complimentary Sauces
+                  <fieldset className="rounded-2xl border border-[#14110F]/[0.08] bg-white p-4">
+                    <legend className="font-body text-[10px] font-bold uppercase tracking-[0.2em] text-[#786B60] px-1">
+                      Complimentary House Sauces
                     </legend>
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="mt-2.5 flex flex-wrap gap-2">
                       {availableSauces.map((s) => {
                         const isSelected = sauces.includes(s.id)
                         return (
@@ -317,10 +300,10 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                             type="button"
                             onClick={() => toggleSauce(s.id)}
                             className={cx(
-                              'rounded-full border px-3.5 py-1.5 font-body text-[11px] font-bold transition-all',
+                              'rounded-full border px-3.5 py-1.5 font-body text-[11px] font-semibold transition-all',
                               isSelected
-                                ? 'border-amber-500 bg-amber-400 text-ink font-black shadow-sm'
-                                : 'border-ink/15 bg-white text-slate-700 hover:border-ink/40'
+                                ? 'border-[#14110F] bg-[#14110F] text-amber-300'
+                                : 'border-[#14110F]/15 bg-[#FAF6F0]/60 text-[#14110F] hover:border-[#14110F]/35',
                             )}
                           >
                             {isSelected ? `✓ ${s.label}` : s.label}
@@ -331,45 +314,43 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                   </fieldset>
                 )}
 
-                {/* Meal Deal Upgrade Section */}
+                {/* Meal Deal Upgrade */}
                 {product.mealEligible && (
-                  <div className="rounded-2xl border border-amber-400/80 bg-gradient-to-br from-amber-50/90 to-amber-100/40 p-4 shadow-sm space-y-4">
-                    <label className="flex cursor-pointer items-start gap-3.5">
+                  <div className="rounded-2xl border border-amber-500/35 bg-[#FFFDF8] p-4 space-y-4">
+                    <label className="flex cursor-pointer items-start gap-3">
                       <input
                         type="checkbox"
                         checked={meal}
                         onChange={(e) => setMeal(e.target.checked)}
-                        className="mt-1 h-5 w-5 rounded accent-amber-600"
+                        className="mt-0.5 h-5 w-5 rounded accent-[#14110F]"
                       />
                       <div className="flex-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-body text-[13px] font-black uppercase tracking-wider text-ink">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-body text-[12px] font-bold uppercase tracking-[0.12em] text-[#14110F]">
                             {MEAL_DEAL.label} (+{gbp(MEAL_DEAL.price)})
                           </span>
-                          <span className="rounded-full bg-amber-500 px-2.5 py-0.5 font-body text-[10px] font-black text-ink shadow-sm">
+                          <span className="rounded-full bg-amber-400 px-2.5 py-0.5 font-body text-[9px] font-bold uppercase tracking-wider text-[#14110F]">
                             {MEAL_DEAL.saving}
                           </span>
                         </div>
-                        <p className="mt-1 font-body text-[12px] text-slate-700 leading-snug">
-                          {MEAL_DEAL.detail}. <span className="font-semibold text-amber-900">({MEAL_DEAL.exclusions})</span>
+                        <p className="mt-1 font-body text-[12px] text-[#63564C]">
+                          {MEAL_DEAL.detail}.
                         </p>
                       </div>
                     </label>
 
-                    {/* Expandable Drink & Snack Choice */}
                     {meal && (
-                      <div className="mt-4 pt-4 border-t border-amber-200/80 space-y-4 animate-fadeIn">
-                        {/* 1. Choose Can of Drink */}
+                      <div className="pt-3 border-t border-[#14110F]/10 space-y-4">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="font-body text-[11px] font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
-                              <span>🥤</span> 1. Select Can of Drink:
+                            <span className="font-body text-[10px] font-bold uppercase tracking-[0.16em] text-[#14110F]">
+                              1. Choose Cold Drink
                             </span>
-                            <span className="font-body text-[10px] font-semibold text-amber-800">
-                              Excl. Red Bull &amp; Orange Juice
+                            <span className="font-body text-[10px] text-[#6B5E53]">
+                              Excl. Red Bull &amp; OJ
                             </span>
                           </div>
-                          <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                             {MEAL_DEAL.drinkOptions.map((drink) => {
                               const isSelected = mealDrink === drink.id
                               return (
@@ -378,10 +359,10 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                                   type="button"
                                   onClick={() => setMealDrink(drink.id)}
                                   className={cx(
-                                    'rounded-xl border p-2.5 text-left font-body text-[11px] font-bold transition-all',
+                                    'rounded-xl border px-3 py-2 text-left font-body text-[11px] font-semibold transition',
                                     isSelected
-                                      ? 'border-amber-500 bg-amber-400 text-ink shadow-sm scale-[1.02]'
-                                      : 'border-amber-300/60 bg-white text-slate-700 hover:border-amber-400'
+                                      ? 'border-[#14110F] bg-[#14110F] text-amber-300'
+                                      : 'border-[#14110F]/15 bg-white text-[#14110F] hover:border-[#14110F]/35',
                                   )}
                                 >
                                   {isSelected ? '✓ ' : ''}{drink.name}
@@ -391,12 +372,11 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                           </div>
                         </div>
 
-                        {/* 2. Choose Crisps or Chocolate */}
                         <div>
-                          <span className="block font-body text-[11px] font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
-                            <span>🥨</span> 2. Select Crisps or Chocolate:
+                          <span className="block font-body text-[10px] font-bold uppercase tracking-[0.16em] text-[#14110F]">
+                            2. Choose Crisps or Chocolate
                           </span>
-                          <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-2 gap-2 max-h-[190px] overflow-y-auto pr-1 no-scrollbar">
+                          <div className="mt-2 grid grid-cols-2 gap-1.5 max-h-[175px] overflow-y-auto pr-1 no-scrollbar">
                             {MEAL_DEAL.snackOptions.map((snack) => {
                               const isSelected = mealSnack === snack.id
                               return (
@@ -405,16 +385,14 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                                   type="button"
                                   onClick={() => setMealSnack(snack.id)}
                                   className={cx(
-                                    'flex items-center justify-between rounded-xl border p-2.5 text-left font-body text-[11px] font-bold transition-all',
+                                    'flex items-center justify-between rounded-xl border px-3 py-2 text-left font-body text-[11px] font-semibold transition',
                                     isSelected
-                                      ? 'border-amber-500 bg-amber-400 text-ink shadow-sm scale-[1.02]'
-                                      : 'border-amber-300/60 bg-white text-slate-700 hover:border-amber-400'
+                                      ? 'border-[#14110F] bg-[#14110F] text-amber-300'
+                                      : 'border-[#14110F]/15 bg-white text-[#14110F] hover:border-[#14110F]/35',
                                   )}
                                 >
-                                  <span className="truncate pr-1">
-                                    {isSelected ? '✓ ' : ''}{snack.name}
-                                  </span>
-                                  <span className={cx('text-[9px] uppercase px-1.5 py-0.5 rounded shrink-0 font-semibold', isSelected ? 'bg-ink text-white' : 'bg-amber-100 text-amber-900')}>
+                                  <span className="truncate pr-1">{isSelected ? '✓ ' : ''}{snack.name}</span>
+                                  <span className={cx('text-[9px] uppercase shrink-0', isSelected ? 'text-white/60' : 'text-[#6B5E53]')}>
                                     {snack.type}
                                   </span>
                                 </button>
@@ -427,52 +405,38 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                   </div>
                 )}
 
-                {/* Fulfillment Selection (Pick Up vs Home Delivery) */}
-                <div className="rounded-2xl border border-amber-400/40 bg-amber-50/60 p-3.5 space-y-2">
-                  <span className="block font-body text-[11px] font-bold uppercase tracking-wider text-ink">
-                    How would you like to receive this order?
-                  </span>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setFulfilment('pickup')}
-                      className={cx(
-                        'flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-left font-body text-xs font-bold transition-all',
-                        fulfilment === 'pickup'
-                          ? 'bg-amber-400 text-ink shadow-sm font-black scale-[1.01]'
-                          : 'bg-white text-slate-700 hover:bg-amber-100/50 border border-ink/10'
-                      )}
-                    >
-                      <span className="text-base">🛍️</span>
-                      <div>
-                        <p className="leading-tight">Store Pick Up</p>
-                        <p className="text-[9px] font-normal text-slate-600">~15m &bull; Market Sq</p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setFulfilment('delivery')}
-                      className={cx(
-                        'flex items-center justify-center gap-2 rounded-xl py-2.5 px-3 text-left font-body text-xs font-bold transition-all',
-                        fulfilment === 'delivery'
-                          ? 'bg-amber-400 text-ink shadow-sm font-black scale-[1.01]'
-                          : 'bg-white text-slate-700 hover:bg-amber-100/50 border border-ink/10'
-                      )}
-                    >
-                      <span className="text-base">🛵</span>
-                      <div>
-                        <p className="leading-tight">Home Delivery</p>
-                        <p className="text-[9px] font-normal text-slate-600">25-35m &bull; Aylesbury</p>
-                      </div>
-                    </button>
-                  </div>
+                {/* Compact Pick Up vs Delivery */}
+                <div className="grid grid-cols-2 gap-2 rounded-2xl border border-[#14110F]/10 bg-white p-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setFulfilment('pickup')}
+                    className={cx(
+                      'rounded-xl py-2 px-3 text-center font-body text-[11px] font-semibold transition',
+                      fulfilment === 'pickup'
+                        ? 'bg-[#14110F] text-white'
+                        : 'text-[#63564C] hover:text-[#14110F]',
+                    )}
+                  >
+                    Store Pick Up · ~15m
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFulfilment('delivery')}
+                    className={cx(
+                      'rounded-xl py-2 px-3 text-center font-body text-[11px] font-semibold transition',
+                      fulfilment === 'delivery'
+                        ? 'bg-[#14110F] text-white'
+                        : 'text-[#63564C] hover:text-[#14110F]',
+                    )}
+                  >
+                    Delivery · 25–35m
+                  </button>
                 </div>
 
-                {/* Special Instructions */}
+                {/* Notes */}
                 <div>
-                  <label htmlFor="notes" className="block font-body text-[11px] font-bold uppercase tracking-wider text-steel">
-                    Special Instructions / Allergen Requests
+                  <label htmlFor="notes" className="block font-body text-[10px] font-bold uppercase tracking-[0.2em] text-[#786B60]">
+                    Kitchen Notes / Allergens
                   </label>
                   <input
                     id="notes"
@@ -480,58 +444,50 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="e.g. Extra crispy skin, sauce on the side..."
-                    className="mt-2 w-full rounded-xl border border-ink/15 bg-white px-4 py-2.5 font-body text-[13px] text-ink placeholder:text-steel focus:border-amber-500 focus:outline-none"
+                    className="mt-2 w-full rounded-xl border border-[#14110F]/15 bg-white px-4 py-2.5 font-body text-[13px] text-[#14110F] placeholder:text-[#6B5E53] focus:border-amber-600 focus:outline-none"
                   />
                 </div>
               </div>
             </div>
 
             {/* Bottom Sticky Action Bar */}
-            <div className="sticky bottom-0 shrink-0 z-30 border-t border-ink/10 bg-white p-4 sm:p-5 flex items-center gap-4 shadow-2xl">
-              {/* Quantity Stepper */}
-              <div className="flex items-center rounded-full border border-ink/20 bg-paper">
+            <div className="sticky bottom-0 shrink-0 z-30 border-t border-[#14110F]/10 bg-white px-5 py-4 flex items-center gap-3.5">
+              <div className="flex items-center rounded-full border border-[#14110F]/15 bg-[#FAF6F0]">
                 <button
                   type="button"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="grid h-11 w-11 place-items-center text-lg font-bold text-slate-600 hover:text-ink"
+                  className="grid h-11 w-10 place-items-center text-base font-semibold text-[#63564C] hover:text-[#14110F]"
                   aria-label="Decrease quantity"
                 >
                   −
                 </button>
-                <span className="min-w-7 text-center font-body text-sm font-bold tabular-nums">
-                  {qty}
-                </span>
+                <span className="min-w-6 text-center font-body text-sm font-bold tabular-nums">{qty}</span>
                 <button
                   type="button"
                   onClick={() => setQty((q) => Math.min(20, q + 1))}
-                  className="grid h-11 w-11 place-items-center text-lg font-bold text-slate-600 hover:text-ink"
+                  className="grid h-11 w-10 place-items-center text-base font-semibold text-[#63564C] hover:text-[#14110F]"
                   aria-label="Increase quantity"
                 >
                   +
                 </button>
               </div>
 
-              {/* Add To Cart Button */}
-              {product && isProductSoldOut(product, stockMap) ? (
-                <div className="flex-1 rounded-full bg-red-100 py-3.5 px-6 font-body text-xs font-bold uppercase tracking-wider text-red-700 text-center">
-                  Sold Out Today ✕
+              {isProductSoldOut(product, stockMap) ? (
+                <div className="flex-1 rounded-full bg-rose-50 py-3.5 px-6 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-rose-700 text-center">
+                  Sold Out Today
                 </div>
               ) : (
                 <button
                   type="button"
                   onClick={handleAddToCart}
-                  className="flex-1 rounded-full bg-amber-400 py-3.5 px-6 font-body text-[13px] font-black uppercase tracking-wider text-ink shadow-glow transition hover:bg-amber-300 active:scale-95 flex items-center justify-between"
+                  className="flex-1 rounded-full bg-[#14110F] py-3.5 px-6 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-white transition hover:bg-[#27221E] active:scale-[0.98] flex items-center justify-between"
                 >
-                  <div className="flex items-center gap-1.5">
-                    <span>
-                      {(storeStatus.isKitchenPaused || kitchenPause.isPaused)
-                        ? (fulfilment === 'delivery' ? '🛵 Add for Scheduled Delivery' : '🛍️ Add for Scheduled Pick Up')
-                        : isScheduled
-                        ? (fulfilment === 'delivery' ? '📅 Add for Scheduled Delivery' : '📅 Add for Scheduled Pick Up')
-                        : (fulfilment === 'delivery' ? '🛵 Add for Delivery' : '🛍️ Add for Pick Up')}
-                    </span>
-                  </div>
-                  <span className="tabular-nums font-black">{gbp(totalPrice)}</span>
+                  <span>
+                    {(storeStatus.isKitchenPaused || kitchenPause.isPaused || isScheduled)
+                      ? (fulfilment === 'delivery' ? 'Add Scheduled Delivery' : 'Add Scheduled Pick Up')
+                      : (fulfilment === 'delivery' ? 'Add for Delivery' : 'Add for Pick Up')}
+                  </span>
+                  <span className="font-display text-base text-amber-300 tabular-nums">{gbp(totalPrice)}</span>
                 </button>
               )}
             </div>

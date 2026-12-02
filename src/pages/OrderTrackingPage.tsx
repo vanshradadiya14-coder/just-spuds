@@ -270,26 +270,24 @@ export default function OrderTrackingPage() {
   // ==============================================================
   if (!order) {
     return (
-      <div className="relative min-h-[85vh] bg-stock pt-[120px] sm:pt-[140px] pb-24 px-5 overflow-hidden">
-        {/* Ambient Radiant Halo */}
-        <div className="pointer-events-none absolute left-1/2 top-40 -translate-x-1/2 h-[520px] w-[520px] rounded-full bg-gradient-to-tr from-amber-400/25 via-amber-200/15 to-orange-400/10 blur-[130px]" />
-        <div className="relative z-10 mx-auto max-w-xl text-center space-y-6">
-          <div className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-amber-400/20 text-4xl shadow-glow text-amber-500">
-            🔍
-          </div>
-
+      <div className="relative min-h-[85vh] bg-[#FAF6F0] pt-[128px] sm:pt-[150px] pb-24 px-5">
+        <div className="mx-auto max-w-lg text-center space-y-6">
           <div>
-            <h1 className="display text-3xl sm:text-4xl text-ink">Track Your Order</h1>
-            <p className="mt-2 font-body text-sm text-steel max-w-md mx-auto">
-              Live order tracking is private to the customer who placed the order. Look up your order below using your order reference and phone number.
+            <span className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-800">
+              Live Order Status
+            </span>
+            <h1 className="mt-3 display text-[38px] sm:text-[48px] text-[#14110F]">
+              Track your <span className="italic text-amber-800">order</span>
+            </h1>
+            <p className="mt-3 font-body text-[13px] leading-relaxed text-[#63564C] max-w-md mx-auto">
+              Enter your order reference and phone number or postcode to follow live baking and delivery progress.
             </p>
           </div>
 
-          {/* Secure Lookup Form */}
-          <div className="rounded-3xl border border-ink/10 bg-white p-6 sm:p-8 shadow-xl text-left">
+          <div className="editorial-card rounded-[28px] p-6 sm:p-8 text-left">
             <form onSubmit={handleLookupOrder} className="space-y-4">
               <div>
-                <label className="block font-body text-xs font-bold text-ink mb-1.5">
+                <label className="block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#786B60] mb-1.5">
                   Order Number / Reference
                 </label>
                 <input
@@ -298,12 +296,12 @@ export default function OrderTrackingPage() {
                   value={lookupOrderId}
                   onChange={(e) => setLookupOrderId(e.target.value)}
                   placeholder="e.g. JS-W-71934 or 71934"
-                  className="w-full rounded-2xl border border-ink/15 bg-paper px-4 py-3 font-mono text-sm text-ink placeholder:text-steel/50 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-[#14110F]/15 bg-[#FAF6F0] px-4 py-3 font-mono text-sm text-[#14110F] placeholder:text-[#6B5E53] focus:border-amber-600 focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block font-body text-xs font-bold text-ink mb-1.5">
+                <label className="block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#786B60] mb-1.5">
                   Phone Number or Delivery Postcode
                 </label>
                 <input
@@ -312,38 +310,38 @@ export default function OrderTrackingPage() {
                   value={lookupVerification}
                   onChange={(e) => setLookupVerification(e.target.value)}
                   placeholder="e.g. 07890 123456 or HP20 1SN"
-                  className="w-full rounded-2xl border border-ink/15 bg-paper px-4 py-3 font-body text-sm text-ink placeholder:text-steel/50 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-[#14110F]/15 bg-[#FAF6F0] px-4 py-3 font-body text-sm text-[#14110F] placeholder:text-[#6B5E53] focus:border-amber-600 focus:bg-white focus:outline-none"
                 />
-                <p className="mt-1 text-[11px] text-steel">
-                  Used to verify customer identity and protect delivery address details.
+                <p className="mt-1.5 text-[11px] text-[#6B5E53]">
+                  Used to keep your delivery address and order details private.
                 </p>
               </div>
 
               {lookupError && (
-                <p className="rounded-xl bg-red-50 border border-red-200 p-3 font-body text-xs font-bold text-red-600">
+                <p className="rounded-xl bg-rose-50 border border-rose-200 p-3 font-body text-xs font-medium text-rose-700">
                   {lookupError}
                 </p>
               )}
 
               <button
                 type="submit"
-                className="w-full rounded-full bg-amber-400 py-3.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-amber-300 transition active:scale-[0.99]"
+                className="w-full rounded-full bg-[#14110F] py-3.5 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-white hover:bg-[#27221E] transition active:scale-[0.99]"
               >
                 Track Live Order →
               </button>
             </form>
           </div>
 
-          <div className="pt-4 flex items-center justify-center gap-3">
+          <div className="pt-2 flex items-center justify-center gap-3">
             <Link
               to="/menu"
-              className="rounded-full bg-ink px-6 py-3 font-body text-xs font-bold uppercase tracking-wider text-white hover:bg-slate-800 transition"
+              className="rounded-full bg-amber-400 px-6 py-3 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-[#14110F] hover:bg-amber-300 transition"
             >
-              Order Fresh Spuds 🥔
+              Browse Menu
             </Link>
             <Link
               to="/find-us"
-              className="rounded-full border border-ink/20 px-6 py-3 font-body text-xs font-bold uppercase tracking-wider text-ink hover:bg-white transition"
+              className="rounded-full border border-[#14110F]/15 bg-white px-6 py-3 font-body text-[11px] font-semibold uppercase tracking-[0.16em] text-[#14110F] hover:border-[#14110F] transition"
             >
               Contact Shop
             </Link>
@@ -449,10 +447,7 @@ export default function OrderTrackingPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-stock pb-32 pt-[110px] sm:pt-[130px] overflow-hidden">
-      {/* Dynamic Ambient Status Glow Orbs */}
-      <div className="pointer-events-none absolute -top-32 right-10 h-[500px] w-[500px] rounded-full bg-gradient-to-br from-amber-400/20 via-orange-400/10 to-transparent blur-[130px]" />
-      <div className="pointer-events-none absolute bottom-40 left-10 h-[450px] w-[450px] rounded-full bg-gradient-to-tr from-amber-500/15 via-emerald-500/10 to-transparent blur-[120px]" />
+    <div className="relative min-h-screen bg-[#FAF6F0] pb-32 pt-[116px] sm:pt-[136px] overflow-hidden">
       <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6">
 
         {/* Top Breadcrumb & Status Pill */}
@@ -999,7 +994,7 @@ export default function OrderTrackingPage() {
                     )}
 
                     {reviewComment && (
-                      <p className="rounded-2xl bg-white p-3 font-body text-xs italic text-slate-700 border border-ink/8">
+                      <p className="rounded-2xl bg-white p-3 font-body text-xs italic text-slate-700 border border-ink/10">
                         &ldquo;{reviewComment}&rdquo;
                       </p>
                     )}
@@ -1141,7 +1136,7 @@ export default function OrderTrackingPage() {
                 </span>
               </div>
 
-              <div className="divide-y divide-ink/6">
+              <div className="divide-y divide-ink/10">
                 {order.lines.map((line, idx) => (
                   <div key={idx} className="py-3 flex items-start justify-between gap-2 text-xs">
                     <div>

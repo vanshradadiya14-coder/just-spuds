@@ -13,7 +13,6 @@ function readConsent(): Consent | null {
   }
 }
 
-/** Footer "Cookie settings": forget the choice and ask again. */
 export function resetCookieChoice() {
   try {
     localStorage.removeItem(CONSENT_KEY)
@@ -27,11 +26,6 @@ function startAnalytics() {
   void import('../services/firebase').then((m) => m.startAnalytics()).catch(() => {})
 }
 
-/**
- * Analytics cookies are optional, so UK PECR needs the visitor's OK before
- * Google Analytics runs. Essential storage (basket, orders) needs no consent.
- * Browsers sending Global Privacy Control are treated as "no thanks".
- */
 export default function CookieConsent() {
   const [consent, setConsent] = useState<Consent | null>(() => {
     const saved = readConsent()
@@ -49,7 +43,7 @@ export default function CookieConsent() {
     try {
       localStorage.setItem(CONSENT_KEY, value)
     } catch {
-      // private mode: the choice lasts for this visit only
+      // private mode
     }
     setConsent(value)
   }
@@ -61,7 +55,6 @@ export default function CookieConsent() {
 function ConsentBar({ onChoose }: { onChoose: (value: Consent) => void }) {
   const ref = useRef<HTMLDivElement>(null)
 
-  // Floating cards stacked at the bottom (order status) sit above this bar.
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -81,28 +74,28 @@ function ConsentBar({ onChoose }: { onChoose: (value: Consent) => void }) {
       ref={ref}
       role="region"
       aria-label="Cookie choice"
-      className="fixed inset-x-3 bottom-[calc(max(var(--dock-h,0px),var(--orderbar-h,0px))+10px)] z-50 rounded-2xl border border-amber-400/40 bg-[#161310]/95 p-3 text-white shadow-2xl backdrop-blur-xl animate-rise sm:inset-x-auto sm:left-6 sm:max-w-md"
+      className="fixed inset-x-3 bottom-[calc(max(var(--dock-h,0px),var(--orderbar-h,0px))+10px)] z-50 rounded-2xl border border-white/15 bg-[#14110F]/95 px-4 py-3 text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.55)] backdrop-blur-xl animate-rise sm:inset-x-auto sm:left-6 sm:max-w-md"
     >
-      <div className="flex flex-col gap-2 min-[440px]:flex-row min-[440px]:items-center">
-      <p className="flex-1 font-body text-[12px] leading-snug text-white/85">
-        🍪 Can we use analytics cookies to improve the site? No ads, and we never sell your data.
-      </p>
-      <div className="flex shrink-0 justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => onChoose('denied')}
-          className="rounded-full border border-white/20 px-4 py-2 font-body text-[11px] font-bold text-white/80 hover:bg-white/10"
-        >
-          No thanks
-        </button>
-        <button
-          type="button"
-          onClick={() => onChoose('granted')}
-          className="rounded-full bg-amber-400 px-4 py-2 font-body text-[11px] font-black uppercase tracking-wider text-ink hover:bg-amber-300"
-        >
-          Accept
-        </button>
-      </div>
+      <div className="flex flex-col gap-2.5 min-[440px]:flex-row min-[440px]:items-center">
+        <p className="flex-1 font-body text-[12px] leading-snug text-white/75">
+          Can we use analytics cookies to improve our storefront? No ads, never sold.
+        </p>
+        <div className="flex shrink-0 justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => onChoose('denied')}
+            className="rounded-full border border-white/20 px-3.5 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75 hover:bg-white/10 transition"
+          >
+            Decline
+          </button>
+          <button
+            type="button"
+            onClick={() => onChoose('granted')}
+            className="rounded-full bg-amber-400 px-4 py-1.5 font-body text-[10px] font-bold uppercase tracking-[0.14em] text-[#14110F] hover:bg-amber-300 transition"
+          >
+            Accept
+          </button>
+        </div>
       </div>
     </div>
   )
