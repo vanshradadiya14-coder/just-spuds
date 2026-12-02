@@ -6,21 +6,21 @@ export default function Story({ embedded = false }: { embedded?: boolean } = {})
   return (
     <section
       id="story"
-      className={`relative overflow-hidden bg-[#FAF6F0] ${embedded ? 'pb-24 pt-16 sm:pb-32' : 'py-24 sm:py-32'}`}
+      className={`relative overflow-hidden bg-[#FBF8F1] ${embedded ? 'pb-24 pt-16 sm:pb-32' : 'py-24 sm:py-32'}`}
     >
       <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
         {!embedded && (
           <Reveal>
-            <div className="flex flex-col gap-4 border-b border-[#14110F]/10 pb-8 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-4 border-b border-[#101B2D]/10 pb-8 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <span className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-800">
+                <span className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-[#B96A09]">
                   British Culinary Heritage
                 </span>
-                <h2 className="mt-3 display text-[38px] sm:text-[56px] text-[#14110F]">
-                  The Story of the <span className="italic text-amber-800">Jacket Potato</span>
+                <h2 className="mt-3 display text-[38px] sm:text-[56px] text-[#101B2D]">
+                  The Story of the <span className="italic text-[#B96A09]">Jacket Potato</span>
                 </h2>
               </div>
-              <p className="max-w-md font-body text-[13px] leading-relaxed text-[#63564C]">
+              <p className="max-w-md font-body text-[13px] leading-relaxed text-[#4A5568]">
                 How a humble oven-baked potato became Britain&rsquo;s most enduring comfort food — from Victorian street cans to daily small-batch baking in Aylesbury.
               </p>
             </div>
@@ -46,7 +46,7 @@ export default function Story({ embedded = false }: { embedded?: boolean } = {})
                     }`}
                   >
                     <figure className="lg:col-span-6">
-                      <div className="relative aspect-[16/10] overflow-hidden rounded-[22px] bg-[#F3ECE2]">
+                      <div className="relative aspect-[16/10] overflow-hidden rounded-[22px] bg-[#F3EDE0]">
                         <RevealImage
                           src={h.image}
                           alt={h.alt}
@@ -57,7 +57,7 @@ export default function Story({ embedded = false }: { embedded?: boolean } = {})
                         />
                       </div>
                       {h.source && (
-                        <figcaption className="mt-3 font-body text-[11px] italic text-[#6B5E53]">
+                        <figcaption className="mt-3 font-body text-[11px] italic text-[#5B6472]">
                           Source: {h.source}
                         </figcaption>
                       )}
@@ -65,28 +65,28 @@ export default function Story({ embedded = false }: { embedded?: boolean } = {})
 
                     <div className={`lg:col-span-6 ${!isEven ? 'lg:col-start-1 lg:row-start-1' : ''} lg:self-center`}>
                       <div className="flex items-center gap-3">
-                        <span className="font-mono text-[11px] text-amber-800">0{i + 1}</span>
-                        <span className="h-px w-6 bg-amber-800/35" aria-hidden />
-                        <span className="font-body text-[10px] font-semibold uppercase tracking-[0.24em] text-amber-800">
+                        <span className="font-mono text-[11px] text-[#B96A09]">0{i + 1}</span>
+                        <span className="h-px w-6 bg-[#B96A09]/35" aria-hidden />
+                        <span className="font-body text-[10px] font-semibold uppercase tracking-[0.24em] text-[#B96A09]">
                           Era · {h.year}
                         </span>
                       </div>
 
                       {embedded ? (
-                        <h2 className="mt-4 display text-[28px] sm:text-[38px] leading-[1.02] text-[#14110F]">
+                        <h2 className="mt-4 display text-[28px] sm:text-[38px] leading-[1.02] text-[#101B2D]">
                           {h.title}
                         </h2>
                       ) : (
-                        <h3 className="mt-4 display text-[28px] sm:text-[38px] leading-[1.02] text-[#14110F]">
+                        <h3 className="mt-4 display text-[28px] sm:text-[38px] leading-[1.02] text-[#101B2D]">
                           {h.title}
                         </h3>
                       )}
 
-                      <p className="mt-4 font-body text-[14px] sm:text-[15px] leading-[1.75] text-[#63564C]">
+                      <p className="mt-4 font-body text-[14px] sm:text-[15px] leading-[1.75] text-[#4A5568]">
                         {h.body}
                       </p>
 
-                      <blockquote className="mt-6 border-l-2 border-amber-600/60 pl-4 font-display text-[15px] italic leading-relaxed text-[#3D352F]">
+                      <blockquote className="mt-6 border-l-2 border-amber-600/60 pl-4 font-display text-[15px] italic leading-relaxed text-[#2D3748]">
                         &ldquo;{quote}&rdquo;
                       </blockquote>
                     </div>

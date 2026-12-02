@@ -24,7 +24,7 @@ export default function NameBand() {
   return (
     <section
       aria-label="Our menu highlights"
-      className="on-dark relative isolate overflow-hidden border-b border-white/[0.08] bg-[#13100E] py-10 sm:py-14"
+      className="on-dark relative isolate overflow-hidden border-b border-white/[0.08] bg-[#101B2D] py-10 sm:py-14"
     >
       <div className="flex flex-col gap-2 sm:gap-3">
         {rows.map((row, r) => {
@@ -57,7 +57,7 @@ export default function NameBand() {
                       >
                         {p.name}
                       </Link>
-                      <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400/35" />
+                      <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F4B43A]/35" />
                     </li>
                   )
                 })}
@@ -67,16 +67,16 @@ export default function NameBand() {
         })}
       </div>
 
-      {/* Seamless edge feathering matching #13100E */}
+      {/* Seamless edge feathering matching #101B2D */}
       <div
         aria-hidden
         className="pointer-events-none absolute inset-y-0 left-0 w-16 sm:w-36"
-        style={{ background: 'linear-gradient(to right, #13100E, transparent)' }}
+        style={{ background: 'linear-gradient(to right, #101B2D, transparent)' }}
       />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-y-0 right-0 w-16 sm:w-36"
-        style={{ background: 'linear-gradient(to left, #13100E, transparent)' }}
+        style={{ background: 'linear-gradient(to left, #101B2D, transparent)' }}
       />
     </section>
   )

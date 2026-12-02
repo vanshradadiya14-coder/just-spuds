@@ -8,33 +8,41 @@ export default function PageHeader({
     <header
       className={
         compactMobile
-          ? 'on-dark relative overflow-hidden border-b border-white/[0.08] bg-ink-stock pb-7 pt-28 sm:pb-14 sm:pt-36'
-          : 'on-dark relative overflow-hidden border-b border-white/[0.08] bg-ink-stock pb-10 pt-28 sm:pb-16 sm:pt-40'
+          ? 'relative overflow-hidden border-b border-[#101B2D]/10 bg-[#FBF8F1] pb-7 pt-28 sm:pb-12 sm:pt-36'
+          : 'relative overflow-hidden border-b border-[#101B2D]/10 bg-[#FBF8F1] pb-10 pt-28 sm:pb-14 sm:pt-40'
       }
     >
+      {/* Soft warm sunlit corner bloom */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-24 right-0 h-[360px] w-[520px]"
+        style={{
+          background: 'radial-gradient(ellipse at 70% 30%, rgba(244, 180, 58, 0.16), transparent 68%)',
+        }}
+      />
       {ghost && (
-        <GhostType className="hidden sm:block -right-[4%] bottom-[-22%] text-[24vw] text-white/[0.03]">
+        <GhostType tone="light" className="hidden sm:block -right-[3%] bottom-[-24%] text-[22vw] text-[#101B2D]/[0.04]">
           {ghost}
         </GhostType>
       )}
       <div className="relative mx-auto max-w-[1400px] px-5 sm:px-8">
         <Reveal>
           <div className="flex items-center gap-3">
-            <span className="h-px w-7 bg-amber-400/70" aria-hidden />
-            <span className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-300">
+            <span className="h-px w-7 bg-[#D98A16]" aria-hidden />
+            <span className="font-body text-[10px] font-bold uppercase tracking-[0.26em] text-[#B96A09]">
               {eyebrow}
             </span>
           </div>
-          <h1 className="mt-3 sm:mt-4 display display-tight text-[36px] sm:text-[64px] lg:text-[80px] text-white">
+          <h1 className="mt-3 sm:mt-4 display display-tight text-[38px] sm:text-[64px] lg:text-[78px] text-[#101B2D]">
             {title}
             {titleItalic && (
-              <span className="block italic text-amber-300/95">
+              <span className="block italic text-[#B96A09]">
                 {titleItalic}
               </span>
             )}
           </h1>
           {blurb && (
-            <p className="hidden sm:block mt-4 max-w-xl font-body text-[14px] leading-relaxed text-white/60">
+            <p className="hidden sm:block mt-4 max-w-xl font-body text-[15px] leading-relaxed text-[#4A5568]">
               {blurb}
             </p>
           )}

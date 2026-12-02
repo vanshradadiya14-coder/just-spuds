@@ -50,20 +50,20 @@ input, select, textarea { min-width: 0; }
 }
 .on-dark :focus-visible { outline-color: #F5C249; }
 
-/* Warm Linen Porcelain & Soft Oat Backdrop — clean, breathable, lets food photography lead */
+/* Sunlit Butter Cream Canvas — bright, appetizing, lets real food photography shine */
 .bg-stock {
-  background-color: #FAF6F0;
+  background-color: #FBF8F1;
   background-image:
-    radial-gradient(ellipse 80% 40% at 50% 0%, rgba(245, 194, 73, 0.09), transparent 60%),
-    radial-gradient(ellipse 55% 45% at 90% 25%, rgba(232, 156, 25, 0.05), transparent 55%);
+    radial-gradient(ellipse 75% 40% at 85% 0%, rgba(244, 180, 58, 0.11), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 10% 35%, rgba(242, 235, 221, 0.55), transparent 60%);
 }
 
-/* Deep Roasted Espresso Hearth — quiet, architectural dark contrast for hero & feature bands */
+/* Tailored British Midnight Navy (matched to the Just Spuds logo crest) */
 .bg-ink-stock {
-  background-color: #13100E;
+  background-color: #101B2D;
   background-image:
-    radial-gradient(ellipse 70% 50% at 68% 35%, rgba(232, 156, 25, 0.11), transparent 65%),
-    radial-gradient(ellipse 55% 45% at 15% 85%, rgba(194, 119, 25, 0.06), transparent 60%);
+    radial-gradient(ellipse 70% 55% at 82% 18%, rgba(244, 180, 58, 0.11), transparent 62%),
+    radial-gradient(ellipse 65% 60% at 12% 85%, rgba(30, 58, 95, 0.48), transparent 65%);
 }
 
 /* Dedicated High-Tech Commercial Portal Background (POS, KDS, Admin, Driver, CFD) */
@@ -308,15 +308,15 @@ input, select, textarea { min-width: 0; }
 /* Subtle editorial card lift */
 .editorial-card {
   background: #FFFFFF;
-  border: 1px solid rgba(20, 17, 15, 0.08);
-  box-shadow: 0 2px 12px -4px rgba(20, 17, 15, 0.05);
+  border: 1px solid rgba(16, 27, 45, 0.09);
+  box-shadow: 0 2px 14px -4px rgba(16, 27, 45, 0.06);
   transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.35s ease;
 }
 .editorial-card:hover {
-  border-color: rgba(217, 138, 22, 0.32);
-  box-shadow: 0 20px 44px -16px rgba(40, 25, 10, 0.14);
+  border-color: rgba(200, 122, 10, 0.38);
+  box-shadow: 0 22px 46px -18px rgba(16, 27, 45, 0.16);
 }
 
 /* --------------------------------------------------------- hero object -- */

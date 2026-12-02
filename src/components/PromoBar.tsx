@@ -5,7 +5,7 @@ import { getStoreSettings, subscribeMenu, type StoreSettings } from '../services
 import { useCart } from '../hooks/useCart'
 
 const actionLink =
-  'shrink-0 rounded-full bg-amber-400/15 border border-amber-400/40 px-2.5 py-0.5 font-body text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-300 transition hover:bg-amber-400 hover:text-[#13100E] active:scale-95'
+  'shrink-0 rounded-full bg-[#F4B43A] px-3 py-0.5 font-body text-[10px] font-bold uppercase tracking-[0.14em] text-[#101B2D] transition hover:bg-[#f7c45e] active:scale-95'
 
 export default function PromoBar() {
   const [dismissed, setDismissed] = useState(false)
@@ -39,16 +39,16 @@ export default function PromoBar() {
   return (
     <aside
       aria-label="Announcement"
-      className="relative z-50 border-b border-white/[0.07] bg-[#0D0B09] px-4 py-1.5 text-white/90 short:hidden"
+      className="relative z-50 bg-[#101B2D] px-4 py-1.5 text-white short:hidden"
     >
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center justify-center gap-2.5 font-body text-[11px] tracking-[0.02em]">
           {!isOnlineOrderingEnabled ? (
             <>
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden />
-              <span className="truncate text-white/80">
-                <strong className="font-semibold text-amber-300">{orderingPausedTitle}</strong>
-                <span className="mx-1.5 text-white/30">·</span>
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F4B43A]" aria-hidden />
+              <span className="truncate text-white/85">
+                <strong className="font-semibold text-[#F4B43A]">{orderingPausedTitle}</strong>
+                <span className="mx-1.5 text-white/40">·</span>
                 <span>Visit us in Market Square · {hours}</span>
               </span>
               <Link to="/find-us" className={actionLink}>
@@ -57,10 +57,10 @@ export default function PromoBar() {
             </>
           ) : isClosed ? (
             <>
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" aria-hidden />
-              <span className="truncate text-white/80">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F4B43A]" aria-hidden />
+              <span className="truncate text-white/85">
                 Kitchen opens {storeStatus.opensTodayAt}
-                <span className="hidden sm:inline text-white/55"> · Pre-orders open for collection &amp; delivery</span>
+                <span className="hidden sm:inline text-white/70"> · Pre-orders open for collection &amp; delivery</span>
               </span>
               <button type="button" onClick={handlePreorder} className={actionLink}>
                 Pre-Order
@@ -68,14 +68,14 @@ export default function PromoBar() {
             </>
           ) : (
             <>
-              <span className="hidden sm:inline-block font-body text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-400 shrink-0">
+              <span className="hidden sm:inline-block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#F4B43A] shrink-0">
                 First Visit
               </span>
-              <span className="hidden sm:inline text-white/25" aria-hidden>|</span>
-              <span className="truncate text-white/80 sm:hidden">
-                Complimentary coffee or shake · code <strong className="text-amber-300">{SITE.offer.code}</strong>
+              <span className="hidden sm:inline text-white/30" aria-hidden>|</span>
+              <span className="truncate text-white/85 sm:hidden">
+                Free coffee or thick shake · code <strong className="text-[#F4B43A]">{SITE.offer.code}</strong>
               </span>
-              <span className="hidden sm:inline truncate text-white/80">
+              <span className="hidden sm:inline truncate text-white/85">
                 {settings.announcementBanner.text || 'Complimentary barista coffee or thick shake with your first spud order'}
               </span>
               <button type="button" onClick={handleClaim} className={actionLink}>

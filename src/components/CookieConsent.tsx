@@ -74,7 +74,7 @@ function ConsentBar({ onChoose }: { onChoose: (value: Consent) => void }) {
       ref={ref}
       role="region"
       aria-label="Cookie choice"
-      className="fixed inset-x-3 bottom-[calc(max(var(--dock-h,0px),var(--orderbar-h,0px))+10px)] z-50 rounded-2xl border border-white/15 bg-[#14110F]/95 px-4 py-3 text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.55)] backdrop-blur-xl animate-rise sm:inset-x-auto sm:left-6 sm:max-w-md"
+      className="fixed inset-x-3 bottom-[calc(max(var(--dock-h,0px),var(--orderbar-h,0px))+10px)] z-50 rounded-2xl border border-white/15 bg-[#101B2D]/95 px-4 py-3 text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.55)] backdrop-blur-xl animate-rise sm:inset-x-auto sm:left-6 sm:max-w-md"
     >
       <div className="flex flex-col gap-2.5 min-[440px]:flex-row min-[440px]:items-center">
         <p className="flex-1 font-body text-[12px] leading-snug text-white/75">
@@ -91,7 +91,7 @@ function ConsentBar({ onChoose }: { onChoose: (value: Consent) => void }) {
           <button
             type="button"
             onClick={() => onChoose('granted')}
-            className="rounded-full bg-amber-400 px-4 py-1.5 font-body text-[10px] font-bold uppercase tracking-[0.14em] text-[#14110F] hover:bg-amber-300 transition"
+            className="rounded-full bg-[#F4B43A] px-4 py-1.5 font-body text-[10px] font-bold uppercase tracking-[0.14em] text-[#101B2D] hover:bg-[#F4B43A] transition"
           >
             Accept
           </button>

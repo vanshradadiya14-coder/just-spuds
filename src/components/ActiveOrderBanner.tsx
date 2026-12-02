@@ -59,14 +59,14 @@ export default function ActiveOrderBanner() {
         <button
           type="button"
           onClick={() => setMinimized(false)}
-          className="flex max-w-[calc(100vw-1.5rem)] items-center gap-2.5 rounded-full border border-white/15 bg-[#14110F]/95 px-4 py-2.5 text-white shadow-2xl backdrop-blur-xl transition hover:scale-105"
+          className="flex max-w-[calc(100vw-1.5rem)] items-center gap-2.5 rounded-full border border-white/15 bg-[#101B2D]/95 px-4 py-2.5 text-white shadow-2xl backdrop-blur-xl transition hover:scale-105"
           aria-label={`Show order ${order.shortId} status`}
         >
           <span className="relative flex h-2 w-2 shrink-0">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-            <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400" />
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#F4B43A] opacity-75" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-[#F4B43A]" />
           </span>
-          <span className="truncate font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-300">
+          <span className="truncate font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F4B43A]">
             {many ? `${activeOrders.length} active orders` : label}
           </span>
         </button>
@@ -77,12 +77,12 @@ export default function ActiveOrderBanner() {
   return (
     <div
       role="status"
-      className={`${PLACEMENT} inset-x-3 rounded-2xl border border-white/15 bg-[#14110F]/95 px-3.5 py-2.5 text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.6)] backdrop-blur-xl animate-rise sm:inset-x-auto sm:right-6 sm:w-[370px]`}
+      className={`${PLACEMENT} inset-x-3 rounded-2xl border border-white/15 bg-[#101B2D]/95 px-3.5 py-2.5 text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.6)] backdrop-blur-xl animate-rise sm:inset-x-auto sm:right-6 sm:w-[370px]`}
     >
       <div className="flex items-center gap-2.5 text-xs">
         <span className="relative ml-0.5 flex h-2 w-2 shrink-0">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-400" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#F4B43A] opacity-75" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-[#F4B43A]" />
         </span>
 
         <span className="min-w-0 flex-1 font-body leading-tight">
@@ -103,7 +103,7 @@ export default function ActiveOrderBanner() {
 
         <Link
           to={`/track/${order.id}`}
-          className="group flex shrink-0 items-center gap-1 rounded-full bg-amber-400 px-3.5 py-2 font-body text-[10px] font-bold uppercase tracking-[0.16em] text-[#14110F] transition hover:bg-amber-300"
+          className="group flex shrink-0 items-center gap-1 rounded-full bg-[#F4B43A] px-3.5 py-2 font-body text-[10px] font-bold uppercase tracking-[0.16em] text-[#101B2D] transition hover:bg-[#F4B43A]"
         >
           <span>Track</span>
           <span className="transition-transform group-hover:translate-x-0.5" aria-hidden>→</span>

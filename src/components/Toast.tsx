@@ -26,14 +26,14 @@ export default function Toast() {
                 dismissToast(t.id)
               }
             }}
-            className="pointer-events-auto flex items-center gap-3.5 rounded-2xl border border-white/15 bg-[#14110F]/95 px-4 py-3 text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+            className="pointer-events-auto flex items-center gap-3.5 rounded-2xl border border-white/15 bg-[#101B2D]/95 px-4 py-3 text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.55)] backdrop-blur-xl"
           >
             {t.image ? (
               <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-white/10 ring-1 ring-white/10">
                 <SmartImage src={t.image} alt="" className="h-full w-full" cover />
               </div>
             ) : (
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-amber-400/15 text-amber-300">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F4B43A]/15 text-[#F4B43A]">
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M20 6 9 17l-5-5" />
                 </svg>

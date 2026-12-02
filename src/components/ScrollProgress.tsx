@@ -35,8 +35,8 @@ export default function ScrollProgress() {
 
   return (
     <div
-      className="progress-rail text-amber-400/85 pointer-events-none"
-      style={{ top: 'var(--header-h, 88px)', height: '1.5px' }}
+      className="progress-rail text-[#D98A16] pointer-events-none"
+      style={{ top: 'var(--header-h, 88px)', height: '2px' }}
     >
       <i ref={barRef} className="will-change-transform" style={{ transform: 'scaleX(0)' }} />
     </div>
