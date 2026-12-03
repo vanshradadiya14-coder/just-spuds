@@ -39,7 +39,7 @@ export default function MenuPage() {
   const activeCategories = getCategories().filter((c) => products.some((p) => p.category === c.id))
 
   useDocumentMeta({
-    title: 'Full Menu — Jacket Potatoes, Wraps, Rice Boxes & Paninis',
+    title: 'Full Menu — Fluffy Jacket Potatoes, Wraps, Rice Boxes & Paninis',
     description:
       'Browse our complete Aylesbury menu with live calorie counts, allergen filters, vegetarian & gluten-free options. Customise your potato or upgrade to a meal deal.',
   })
@@ -50,7 +50,6 @@ export default function MenuPage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const { fulfilment, lines } = useCart()
 
-  // Respect ?view=build or #CATEGORY hash when navigating from Home
   useEffect(() => {
     const params = new URLSearchParams(urlSearch)
     if (params.get('view') === 'build') setIsBuilderOpen(true)
@@ -117,17 +116,17 @@ export default function MenuPage() {
   }, [products, activeCategory, search, activeFilter])
 
   return (
-    <>
+    <div className="bg-[#FAF8F4] text-[#0E291E]">
       <PageHeader
         eyebrow={fulfilment === 'delivery' ? 'Local Delivery · Aylesbury' : 'Store Pick Up · Market Square'}
-        title="Our menu"
-        titleItalic="baked fresh to order"
-        blurb="British King Edward spuds, toasted paninis, crusty baguettes, wraps, rice boxes and salad bowls."
+        title="The menu,"
+        titleItalic="baked fluffy daily"
+        blurb="British King Edward spuds, toasted wraps, fragrant rice boxes, paninis, crusty baguettes and crisp salads."
         compact
       />
 
-      {/* Slim Fulfillment & Fast-Reorder Strip */}
-      <div id="fulfillment-switcher" className="border-b border-[#1E1E1C]/[0.08] bg-[#EAE8E3]/65 py-4">
+      {/* Airy Fulfillment & Custom Builder Bar */}
+      <div id="fulfillment-switcher" className="pb-5">
         <div className="mx-auto max-w-[1400px] px-4 sm:px-8 space-y-3">
           <ReorderWidget />
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -135,21 +134,18 @@ export default function MenuPage() {
               <FulfillmentSwitcher />
             </div>
 
-            {/* Compact Craft Your Own Spud Trigger */}
             <button
               type="button"
               onClick={() => setIsBuilderOpen((prev) => !prev)}
               className={cx(
-                'inline-flex items-center justify-between lg:justify-center gap-3 rounded-2xl border px-5 py-3 font-body text-[11px] font-bold uppercase tracking-[0.16em] transition active:scale-[0.98]',
+                'inline-flex items-center justify-between lg:justify-center gap-3 rounded-full px-6 py-3.5 font-editorial text-[13px] font-bold transition active:scale-[0.98]',
                 isBuilderOpen
-                  ? 'border-[#C59A45] bg-[#E3B25A] text-[#1E1E1C]'
-                  : 'border-[#1E1E1C]/15 bg-[#1E1E1C] text-white hover:bg-[#33322E]',
+                  ? 'bg-[#F5C044] text-[#0E291E] shadow-sm'
+                  : 'bg-[#0E291E] text-white hover:bg-[#183D2E] shadow-sm',
               )}
             >
-              <span>{isBuilderOpen ? 'Close Spud Builder' : 'Craft Your Own Spud'}</span>
-              <span className={cx('text-xs transition-transform', isBuilderOpen ? 'rotate-180' : '')}>
-                {isBuilderOpen ? '▲' : '→'}
-              </span>
+              <span>{isBuilderOpen ? 'Close Spud Builder' : 'Build Your Own Spud'}</span>
+              <span className="text-xs">{isBuilderOpen ? '▲' : '→'}</span>
             </button>
           </div>
         </div>
@@ -163,7 +159,7 @@ export default function MenuPage() {
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
-            className="overflow-hidden border-b border-white/10"
+            className="overflow-hidden border-y border-[#0E291E]/10"
           >
             <Builder embedded />
           </motion.div>
@@ -172,12 +168,12 @@ export default function MenuPage() {
 
       {/* Main Catalog */}
       <div ref={listTopRef}>
-        {/* Search & Dietary Filter Row */}
-        <div className="bg-[#F5F4F1] border-b border-[#1E1E1C]/[0.06]">
-          <div className="mx-auto max-w-[1400px] px-4 py-3.5 sm:px-8">
+        {/* Search & Dietary Filter Bar */}
+        <div className="border-t border-[#0E291E]/[0.07] bg-[#FAF8F4]">
+          <div className="mx-auto max-w-[1400px] px-4 py-4 sm:px-8">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div className="relative flex-1 max-w-sm">
-                <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#6B6862]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <svg className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-[#5A6560]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <circle cx="11" cy="11" r="7.5" />
                   <path d="m20 20-3.8-3.8" />
                 </svg>
@@ -186,13 +182,14 @@ export default function MenuPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search spuds, fillings, wraps..."
-                  className="w-full rounded-full border border-[#1E1E1C]/15 bg-white py-2 pl-10 pr-8 font-body text-[13px] text-[#1E1E1C] placeholder:text-[#6B6862] focus:border-[#A9772F] focus:outline-none"
+                  aria-label="Search menu items"
+                  className="w-full rounded-full border border-[#0E291E]/15 bg-white py-2.5 pl-11 pr-9 font-editorial text-[13px] text-[#0E291E] placeholder:text-[#5A6560] focus:border-[#1D5C3E] focus:outline-none"
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#6B6862] hover:text-[#1E1E1C]"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-[#5A6560] hover:text-[#0E291E]"
                     aria-label="Clear search"
                   >
                     ✕
@@ -207,10 +204,10 @@ export default function MenuPage() {
                     type="button"
                     onClick={() => setActiveFilter(f.id)}
                     className={cx(
-                      'shrink-0 rounded-full px-3.5 py-1.5 font-body text-[11px] font-medium transition-all',
+                      'shrink-0 rounded-full px-4 py-2 font-editorial text-[12px] font-semibold transition-all',
                       activeFilter === f.id
-                        ? 'bg-[#1E1E1C] text-white'
-                        : 'border border-[#1E1E1C]/10 bg-white text-[#57554F] hover:border-[#1E1E1C]/30 hover:text-[#1E1E1C]',
+                        ? 'bg-[#0E291E] text-white'
+                        : 'border border-[#0E291E]/10 bg-white text-[#4E5C55] hover:border-[#0E291E]/30 hover:text-[#0E291E]',
                     )}
                   >
                     {f.label}
@@ -220,28 +217,28 @@ export default function MenuPage() {
                 <button
                   type="button"
                   onClick={() => setIsAllergenModalOpen(true)}
-                  className="shrink-0 rounded-full border border-[#9A5B1E]/30 bg-[#F8F4EC] px-3.5 py-1.5 font-body text-[11px] font-semibold text-[#5E3A14] transition hover:bg-[#F2EADB]"
+                  className="shrink-0 rounded-full border border-[#1D5C3E]/25 bg-[#EAF3EE] px-4 py-2 font-editorial text-[12px] font-bold text-[#0E291E] transition hover:bg-[#DDECE4]"
                   title="View Natasha's Law 14 UK Food Allergens Matrix"
                 >
-                  Allergen Guide
+                  Allergens
                 </button>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Sticky Minimalist Category Rail */}
-        <div className="sticky top-[var(--header-h)] z-30 border-b border-[#1E1E1C]/10 bg-[#F5F4F1]/95 backdrop-blur-xl">
+        {/* Sticky Minimalist Category Pill Rail */}
+        <div className="sticky top-[var(--header-h)] z-30 border-y border-[#0E291E]/[0.08] bg-[#FAF8F4]/95 backdrop-blur-xl">
           <div className="mx-auto max-w-[1400px] px-4 sm:px-8">
             <div className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 py-2.5 sm:mx-0 sm:px-0">
               <button
                 type="button"
                 onClick={() => handleCategoryClick('ALL')}
                 className={cx(
-                  'shrink-0 rounded-full px-4 py-1.5 font-body text-[11px] font-semibold uppercase tracking-[0.14em] transition-all',
+                  'shrink-0 rounded-full px-4 py-2 font-editorial text-[12px] font-bold transition-all',
                   activeCategory === 'ALL'
-                    ? 'bg-[#E3B25A] text-[#1E1E1C]'
-                    : 'text-[#57554F] hover:bg-white hover:text-[#1E1E1C]',
+                    ? 'bg-[#0E291E] text-[#F5C044]'
+                    : 'text-[#4E5C55] hover:bg-white hover:text-[#0E291E]',
                 )}
               >
                 All
@@ -252,10 +249,10 @@ export default function MenuPage() {
                   type="button"
                   onClick={() => handleCategoryClick(c.id)}
                   className={cx(
-                    'shrink-0 rounded-full px-4 py-1.5 font-body text-[11px] font-semibold uppercase tracking-[0.14em] transition-all',
+                    'shrink-0 rounded-full px-4 py-2 font-editorial text-[12px] font-bold transition-all',
                     activeCategory === c.id
-                      ? 'bg-[#E3B25A] text-[#1E1E1C]'
-                      : 'text-[#57554F] hover:bg-white hover:text-[#1E1E1C]',
+                      ? 'bg-[#0E291E] text-[#F5C044]'
+                      : 'text-[#4E5C55] hover:bg-white hover:text-[#0E291E]',
                   )}
                 >
                   {c.label}
@@ -266,19 +263,22 @@ export default function MenuPage() {
         </div>
 
         {/* Menu Sections */}
-        <div className="bg-[#F5F4F1] pb-24 pt-7 sm:pt-12 sm:pb-32">
-          <div className="mx-auto max-w-[1400px] space-y-12 px-4 sm:space-y-16 sm:px-8">
-            {/* Refined Meal Deal Callout Strip */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-[#1E1E1C]/10 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="rounded-full bg-[#E3B25A]/25 px-2.5 py-0.5 font-body text-[10px] font-bold uppercase tracking-[0.16em] text-[#5E3A14]">
+        <div className="pb-24 pt-8 sm:pt-12 sm:pb-32">
+          <div className="mx-auto max-w-[1400px] space-y-14 px-4 sm:space-y-20 sm:px-8">
+            {/* Signature Meal Deal Banner */}
+            <div className="flex flex-col gap-3 rounded-[26px] bg-[#0E291E] px-6 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-8">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <span className="rounded-full bg-[#F5C044] px-3 py-1 font-editorial text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#0E291E]">
                   {MEAL_DEAL.saving}
                 </span>
-                <p className="font-display text-lg text-[#1E1E1C]">
-                  Make any main a Meal Deal <span className="text-[#9A5B1E]">+{gbp(MEAL_DEAL.price)}</span>
+                <p className="font-editorial text-[17px] sm:text-[19px] font-bold text-white">
+                  Make any main a Meal Deal{' '}
+                  <span className="font-serif-accent italic font-normal text-[#F5C044] text-[22px]">
+                    +{gbp(MEAL_DEAL.price)}
+                  </span>
                 </p>
-                <span className="hidden lg:inline text-[#1E1E1C]/20">·</span>
-                <p className="font-body text-[12px] text-[#57554F]">
+                <span className="hidden lg:inline text-white/25">·</span>
+                <p className="font-editorial text-[13px] text-white/75">
                   Add a chilled drink &amp; crisps or chocolate inside any dish.
                 </p>
               </div>
@@ -288,7 +288,7 @@ export default function MenuPage() {
                   setActiveCategory('ALL')
                   requestAnimationFrame(() => document.getElementById('SPUDS')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
                 }}
-                className="self-start sm:self-auto shrink-0 font-body text-[11px] font-semibold uppercase tracking-[0.16em] text-[#1E1E1C] underline underline-offset-4 hover:text-[#9A5B1E]"
+                className="self-start sm:self-auto shrink-0 rounded-full bg-white/10 border border-white/20 px-4 py-2 font-editorial text-[12px] font-bold text-white transition hover:bg-[#F5C044] hover:border-[#F5C044] hover:text-[#0E291E]"
               >
                 Choose a main ↓
               </button>
@@ -296,15 +296,17 @@ export default function MenuPage() {
 
             {/* Empty State */}
             {filteredProducts.length === 0 && (
-              <div className="rounded-3xl border border-[#1E1E1C]/10 bg-white py-20 px-6 text-center">
-                <p className="display text-3xl text-[#1E1E1C]">No dishes match that filter</p>
-                <p className="mt-2 font-body text-sm text-[#6B6862]">
+              <div className="rounded-[32px] border border-[#0E291E]/10 bg-white py-20 px-6 text-center">
+                <p className="font-editorial text-2xl sm:text-3xl font-extrabold text-[#0E291E]">
+                  No dishes match that filter
+                </p>
+                <p className="mt-2 font-editorial text-sm text-[#4E5C55]">
                   Try clearing your search or dietary tags to see the full counter.
                 </p>
                 <button
                   type="button"
                   onClick={() => { setSearch(''); setActiveFilter('all'); setActiveCategory('ALL') }}
-                  className="mt-6 rounded-full bg-[#1E1E1C] px-7 py-3 font-body text-[11px] font-semibold uppercase tracking-[0.16em] text-white hover:bg-[#33322E]"
+                  className="mt-6 rounded-full bg-[#0E291E] px-7 py-3.5 font-editorial text-[13px] font-bold text-white hover:bg-[#183D2E]"
                 >
                   Reset Filters
                 </button>
@@ -320,22 +322,24 @@ export default function MenuPage() {
               return (
                 <section key={cat.id} id={cat.id} className="scroll-mt-[calc(var(--header-h)+72px)]">
                   <Reveal>
-                    <div className="flex items-end justify-between gap-6 border-b border-[#1E1E1C]/10 pb-4">
+                    <div className="flex items-end justify-between gap-6 border-b border-[#0E291E]/10 pb-4">
                       <div>
-                        <h2 className="display text-[28px] sm:text-[38px] text-[#1E1E1C]">{cat.label}</h2>
+                        <h2 className="font-editorial text-[28px] sm:text-[38px] font-extrabold tracking-[-0.03em] text-[#0E291E]">
+                          {cat.label}
+                        </h2>
                         {cat.blurb && (
-                          <p className="mt-1 font-body text-[12px] sm:text-[13px] text-[#6B6862]">{cat.blurb}</p>
+                          <p className="mt-1 font-editorial text-[13px] text-[#4E5C55]">{cat.blurb}</p>
                         )}
                       </div>
-                      <span className="hidden font-mono text-[11px] text-[#6B6862] sm:block">
+                      <span className="hidden font-editorial text-[12px] font-semibold text-[#5A6560] sm:block">
                         {items.length} {items.length === 1 ? 'dish' : 'dishes'}
                       </span>
                     </div>
                   </Reveal>
 
                   {visual ? (
-                    <div className="mt-6">
-                      {/* Mobile Clean Horizontal List */}
+                    <div className="mt-7">
+                      {/* Mobile Clean Horizontal Cards */}
                       <div className="space-y-3 sm:hidden">
                         {items.map((p) => {
                           const cartQty = getItemCartCount(p.id)
@@ -345,52 +349,52 @@ export default function MenuPage() {
                             <div
                               key={p.id}
                               onClick={() => setSelectedProduct(p)}
-                              className="editorial-card relative flex items-center justify-between gap-3.5 rounded-2xl p-3.5 active:scale-[0.99] cursor-pointer"
+                              className="editorial-card relative flex items-center justify-between gap-3.5 rounded-[22px] p-3.5 active:scale-[0.99] cursor-pointer"
                             >
                               <div className="flex-1 min-w-0 pr-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <h3 className="display text-[17px] text-[#1E1E1C] leading-snug">
+                                  <h3 className="font-editorial text-[16px] font-bold text-[#0E291E] leading-snug">
                                     {p.name}
                                   </h3>
                                   {p.popular && (
-                                    <span className="rounded-full bg-[#E3B25A]/20 px-2 py-0.5 font-body text-[9px] font-bold uppercase tracking-wider text-[#5E3A14]">
+                                    <span className="rounded-full bg-[#F5C044]/30 px-2 py-0.5 font-editorial text-[10px] font-bold text-[#0E291E]">
                                       Popular
                                     </span>
                                   )}
                                 </div>
 
-                                <p className="mt-1 font-body text-[11px] text-[#57554F] line-clamp-2 leading-relaxed">
+                                <p className="mt-1 font-editorial text-[12px] text-[#4E5C55] line-clamp-2 leading-relaxed">
                                   {p.description}
                                 </p>
 
                                 <div className="mt-2.5 flex items-center gap-2 flex-wrap">
-                                  <span className="font-display text-[16px] text-[#1E1E1C] tabular-nums">
+                                  <span className="font-editorial text-[15px] font-extrabold text-[#0E291E] tabular-nums">
                                     {gbp(p.price)}
                                   </span>
                                   {p.vegetarian && (
-                                    <span className="rounded-full bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-emerald-800">
+                                    <span className="rounded-full bg-[#EAF3EE] px-2 py-0.5 text-[10px] font-bold text-[#1D5C3E]">
                                       V
                                     </span>
                                   )}
                                   {p.glutenFree && (
-                                    <span className="rounded-full bg-[#F8F4EC] border border-[#E8D7B5] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#5E3A14]">
+                                    <span className="rounded-full bg-[#F5C044]/25 px-2 py-0.5 text-[10px] font-bold text-[#0E291E]">
                                       GF
                                     </span>
                                   )}
                                   {p.calories && (
-                                    <span className="text-[10px] text-[#6B6862]">
+                                    <span className="text-[11px] text-[#5A6560]">
                                       {p.calories} kcal
                                     </span>
                                   )}
                                   {cartQty > 0 && (
-                                    <span className="rounded-full bg-[#1E1E1C] px-2 py-0.5 font-body text-[9px] font-bold text-[#E3B25A]">
+                                    <span className="rounded-full bg-[#0E291E] px-2.5 py-0.5 font-editorial text-[10px] font-bold text-[#F5C044]">
                                       {cartQty} in bag
                                     </span>
                                   )}
                                 </div>
                               </div>
 
-                              <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-[#F5F4F1]">
+                              <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[18px] bg-[#F2EFE8]">
                                 <RevealImage
                                   src={p.image}
                                   alt={p.name}
@@ -399,7 +403,7 @@ export default function MenuPage() {
                                   cover
                                 />
                                 {soldOut ? (
-                                  <span className="absolute inset-0 bg-[#1E1E1C]/75 flex items-center justify-center text-[9px] font-bold uppercase tracking-wider text-white text-center p-1">
+                                  <span className="absolute inset-0 bg-[#0E291E]/80 flex items-center justify-center text-[10px] font-bold uppercase tracking-wider text-white text-center p-1">
                                     Sold Out
                                   </span>
                                 ) : (
@@ -409,7 +413,7 @@ export default function MenuPage() {
                                       e.stopPropagation()
                                       setSelectedProduct(p)
                                     }}
-                                    className="absolute bottom-1.5 right-1.5 grid h-7 w-7 place-items-center rounded-full bg-[#1E1E1C] text-white shadow-md text-sm font-medium active:scale-90 transition"
+                                    className="absolute bottom-1.5 right-1.5 grid h-8 w-8 place-items-center rounded-full bg-white text-[#0E291E] shadow-md text-base font-bold active:scale-90 transition"
                                     aria-label={`Customise and add ${p.name}`}
                                   >
                                     +
@@ -421,8 +425,8 @@ export default function MenuPage() {
                         })}
                       </div>
 
-                      {/* Desktop Gallery Grid */}
-                      <ul className="hidden sm:grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                      {/* Desktop Borderless Gallery Grid (mirrors HomePage aesthetic) */}
+                      <ul className="hidden sm:grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
                         {items.map((p, i) => {
                           const cartQty = getItemCartCount(p.id)
                           const soldOut = isProductSoldOut(p, stockMap)
@@ -431,66 +435,44 @@ export default function MenuPage() {
                             <li key={p.id}>
                               <div
                                 onClick={() => setSelectedProduct(p)}
-                                className="editorial-card group cursor-pointer flex h-full flex-col justify-between rounded-[24px] p-3.5 hover:-translate-y-1"
+                                className="group cursor-pointer flex h-full flex-col"
                               >
-                                <div>
-                                  <div className="relative aspect-[4/3] overflow-hidden rounded-[18px] bg-[#F5F4F1]">
-                                    <RevealImage
-                                      src={p.image}
-                                      alt={p.name}
-                                      fallbackLabel={p.name}
-                                      className="h-full w-full"
-                                      imgClassName="transition-transform duration-[800ms] ease-cine group-hover:scale-[1.06]"
-                                      cover
-                                      delay={(i % 4) * 0.04}
-                                    />
+                                <div className="relative aspect-[4/3] overflow-hidden rounded-[26px] bg-[#EAE6DC] shadow-[0_14px_34px_-16px_rgba(14,41,30,0.22)]">
+                                  <RevealImage
+                                    src={p.image}
+                                    alt={p.name}
+                                    fallbackLabel={p.name}
+                                    className="h-full w-full"
+                                    imgClassName="transition-transform duration-[800ms] ease-cine group-hover:scale-[1.06]"
+                                    cover
+                                    delay={(i % 4) * 0.04}
+                                  />
 
-                                    {/* Minimal Dietary Pill */}
-                                    <div className="absolute top-2.5 left-2.5 flex items-center gap-1">
-                                      {p.vegetarian && (
-                                        <span className="rounded-full bg-white/95 px-2 py-0.5 font-body text-[9px] font-bold uppercase tracking-wider text-emerald-800 backdrop-blur-sm shadow-xs">
-                                          Veg
-                                        </span>
-                                      )}
-                                      {p.glutenFree && (
-                                        <span className="rounded-full bg-white/95 px-2 py-0.5 font-body text-[9px] font-bold uppercase tracking-wider text-[#5E3A14] backdrop-blur-sm shadow-xs">
-                                          GF
-                                        </span>
-                                      )}
-                                    </div>
-
-                                    {cartQty > 0 && (
-                                      <span className="absolute top-2.5 right-2.5 rounded-full bg-[#1E1E1C] px-2.5 py-0.5 font-body text-[10px] font-bold text-[#E3B25A] shadow-sm">
-                                        {cartQty} in bag
+                                  {/* Subtle Top Badges */}
+                                  <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                                    {p.vegetarian && (
+                                      <span className="rounded-full bg-white/95 px-2.5 py-1 font-editorial text-[10px] font-bold text-[#1D5C3E] shadow-xs">
+                                        Veg
+                                      </span>
+                                    )}
+                                    {p.glutenFree && (
+                                      <span className="rounded-full bg-white/95 px-2.5 py-1 font-editorial text-[10px] font-bold text-[#0E291E] shadow-xs">
+                                        GF
                                       </span>
                                     )}
                                   </div>
 
-                                  <div className="px-1 pt-4">
-                                    <div className="flex items-baseline justify-between gap-2">
-                                      <h3 className="display text-[19px] leading-tight text-[#1E1E1C] group-hover:text-[#9A5B1E] transition-colors">
-                                        {p.name}
-                                      </h3>
-                                      <span className="font-display text-[17px] tabular-nums text-[#1E1E1C] shrink-0">
-                                        {gbp(p.price)}
-                                      </span>
-                                    </div>
-                                    <p className="mt-1.5 font-body text-[12px] leading-relaxed text-[#57554F] line-clamp-2">
-                                      {p.description}
-                                    </p>
-                                    {p.calories && (
-                                      <p className="mt-2 font-body text-[10px] font-medium tracking-wide text-[#6B6862]">
-                                        {p.calories} kcal{p.protein ? ` · ${p.protein} protein` : ''}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
+                                  {cartQty > 0 && (
+                                    <span className="absolute top-3 right-3 rounded-full bg-[#0E291E] px-2.5 py-1 font-editorial text-[10px] font-bold text-[#F5C044] shadow-sm">
+                                      {cartQty} in bag
+                                    </span>
+                                  )}
 
-                                <div className="mt-4 pt-3 border-t border-[#1E1E1C]/[0.07] px-1">
+                                  {/* Floating Corner Quick-Add Circle */}
                                   {soldOut ? (
-                                    <div className="w-full rounded-full bg-rose-50 py-2.5 text-center font-body text-[10px] font-bold uppercase tracking-[0.16em] text-rose-700">
+                                    <span className="absolute inset-0 bg-[#0E291E]/75 flex items-center justify-center font-editorial text-xs font-bold uppercase tracking-[0.16em] text-white">
                                       Sold Out Today
-                                    </div>
+                                    </span>
                                   ) : (
                                     <button
                                       type="button"
@@ -498,11 +480,30 @@ export default function MenuPage() {
                                         e.stopPropagation()
                                         setSelectedProduct(p)
                                       }}
-                                      className="w-full flex items-center justify-between rounded-full bg-[#F5F4F1] border border-[#1E1E1C]/10 py-2.5 px-4 font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1E1E1C] transition-all duration-300 group-hover:bg-[#1E1E1C] group-hover:border-[#1E1E1C] group-hover:text-white active:scale-[0.98]"
+                                      className="absolute bottom-3 right-3 grid h-10 w-10 place-items-center rounded-full bg-white text-[#0E291E] shadow-lg transition-all duration-300 group-hover:bg-[#0E291E] group-hover:text-[#F5C044] group-hover:scale-105 active:scale-95"
+                                      aria-label={`Customise ${p.name}`}
                                     >
-                                      <span>Customise</span>
-                                      <span className="text-sm leading-none">+</span>
+                                      <span className="text-lg font-bold leading-none">+</span>
                                     </button>
+                                  )}
+                                </div>
+
+                                <div className="mt-3.5 px-1 flex-1 flex flex-col">
+                                  <div className="flex items-baseline justify-between gap-2">
+                                    <h3 className="font-editorial text-[18px] font-bold leading-snug text-[#0E291E] group-hover:text-[#1D5C3E] transition-colors">
+                                      {p.name}
+                                    </h3>
+                                    <span className="font-editorial text-[16px] font-extrabold tabular-nums text-[#0E291E] shrink-0">
+                                      {gbp(p.price)}
+                                    </span>
+                                  </div>
+                                  <p className="mt-1 font-editorial text-[13px] leading-relaxed text-[#4E5C55] line-clamp-2">
+                                    {p.description}
+                                  </p>
+                                  {p.calories && (
+                                    <p className="mt-2 font-editorial text-[11px] font-medium text-[#5A6560]">
+                                      {p.calories} kcal{p.protein ? ` · ${p.protein} protein` : ''}
+                                    </p>
                                   )}
                                 </div>
                               </div>
@@ -512,7 +513,7 @@ export default function MenuPage() {
                       </ul>
                     </div>
                   ) : (
-                    /* Drinks & Snacks Menu-Board Style List */
+                    /* Drinks & Snacks Clean Cafe Board List */
                     <ul className="mt-6 grid grid-cols-1 gap-3 sm:gap-x-10 sm:gap-y-2 sm:grid-cols-2">
                       {items.map((p, i) => {
                         const cartQty = getItemCartCount(p.id)
@@ -522,31 +523,31 @@ export default function MenuPage() {
                           <Reveal as="li" key={p.id} delay={Math.min(i, 5)}>
                             <div
                               onClick={() => !soldOut && setSelectedProduct(p)}
-                              className="cursor-pointer flex items-center justify-between gap-4 rounded-2xl border border-[#1E1E1C]/[0.08] bg-white px-4 py-3.5 transition hover:border-[#A9772F]/35 sm:rounded-xl sm:border-0 sm:border-b sm:bg-transparent sm:px-2 sm:hover:bg-white/70"
+                              className="cursor-pointer flex items-center justify-between gap-4 rounded-2xl border border-[#0E291E]/[0.08] bg-white px-4 py-3.5 transition hover:border-[#1D5C3E]/30 sm:rounded-xl sm:border-0 sm:border-b sm:bg-transparent sm:px-2 sm:hover:bg-white"
                             >
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-baseline flex-wrap gap-2">
-                                  <span className="display text-[17px] text-[#1E1E1C]">
+                                  <span className="font-editorial text-[16px] font-bold text-[#0E291E]">
                                     {p.name}
                                   </span>
-                                  {p.size && <span className="font-body text-[11px] text-[#6B6862]">{p.size}</span>}
+                                  {p.size && <span className="font-editorial text-[12px] text-[#5A6560]">{p.size}</span>}
                                   {cartQty > 0 && (
-                                    <span className="rounded-full bg-[#1E1E1C] px-2 py-0.5 text-[9px] font-bold text-[#E3B25A]">
+                                    <span className="rounded-full bg-[#0E291E] px-2 py-0.5 text-[10px] font-bold text-[#F5C044]">
                                       {cartQty} in bag
                                     </span>
                                   )}
                                 </div>
                                 {p.description && p.description.trim().toLowerCase() !== (p.size || '').trim().toLowerCase() && (
-                                  <p className="font-body text-[11px] text-[#6B6862] truncate mt-0.5">{p.description}</p>
+                                  <p className="font-editorial text-[12px] text-[#5A6560] truncate mt-0.5">{p.description}</p>
                                 )}
                               </div>
 
                               <div className="flex items-center gap-3 shrink-0">
-                                <span className="font-display text-[16px] tabular-nums text-[#1E1E1C]">
+                                <span className="font-editorial text-[15px] font-extrabold tabular-nums text-[#0E291E]">
                                   {gbp(p.price)}
                                 </span>
                                 {soldOut ? (
-                                  <span className="text-[10px] font-semibold uppercase text-rose-700">Out</span>
+                                  <span className="text-[11px] font-bold uppercase text-rose-700">Out</span>
                                 ) : (
                                   <button
                                     type="button"
@@ -554,7 +555,7 @@ export default function MenuPage() {
                                       e.stopPropagation()
                                       setSelectedProduct(p)
                                     }}
-                                    className="grid h-8 w-8 sm:h-auto sm:w-auto sm:px-3.5 sm:py-1.5 place-items-center rounded-full border border-[#1E1E1C]/15 bg-white text-[#1E1E1C] font-body text-[10px] font-semibold uppercase tracking-[0.14em] transition hover:bg-[#1E1E1C] hover:border-[#1E1E1C] hover:text-white active:scale-95"
+                                    className="grid h-8 w-8 sm:h-auto sm:w-auto sm:px-4 sm:py-1.5 place-items-center rounded-full border border-[#0E291E]/15 bg-white text-[#0E291E] font-editorial text-[11px] font-bold transition hover:bg-[#0E291E] hover:border-[#0E291E] hover:text-[#F5C044] active:scale-95"
                                     aria-label={`Add ${p.name}`}
                                   >
                                     <span className="sm:hidden text-sm">+</span>
@@ -574,10 +575,12 @@ export default function MenuPage() {
 
             {/* Delivery Partners */}
             {SITE.deliveryPartners.length > 0 && (
-              <div className="flex flex-col gap-4 rounded-3xl border border-[#1E1E1C]/10 bg-white p-6 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-4 rounded-[28px] border border-[#0E291E]/10 bg-white p-6 sm:flex-row sm:items-center sm:justify-between sm:p-7">
                 <div>
-                  <h3 className="display text-xl text-[#1E1E1C]">Also available on delivery apps</h3>
-                  <p className="mt-0.5 font-body text-[12px] text-[#6B6862]">
+                  <h3 className="font-editorial text-xl font-extrabold text-[#0E291E]">
+                    Also available on delivery apps
+                  </h3>
+                  <p className="mt-1 font-editorial text-[13px] text-[#4E5C55]">
                     Order direct here for best prices, or find us on:
                   </p>
                 </div>
@@ -588,7 +591,7 @@ export default function MenuPage() {
                       href={partner.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex-1 rounded-full border border-[#1E1E1C]/15 bg-[#F5F4F1] py-2.5 text-center font-body text-[11px] font-semibold text-[#1E1E1C] transition hover:border-[#1E1E1C] hover:bg-[#1E1E1C] hover:text-white"
+                      className="flex-1 rounded-full border border-[#0E291E]/15 bg-[#FAF8F4] py-2.5 text-center font-editorial text-[12px] font-bold text-[#0E291E] transition hover:border-[#0E291E] hover:bg-[#0E291E] hover:text-white"
                     >
                       {partner.name}
                     </a>
@@ -598,8 +601,8 @@ export default function MenuPage() {
             )}
 
             {/* Allergy Notice */}
-            <div className="rounded-2xl border border-[#1E1E1C]/[0.08] bg-[#EAE8E3]/60 px-6 py-4 text-center">
-              <p className="font-body text-[11px] leading-relaxed text-[#57554F]">{ALLERGY_NOTICE}</p>
+            <div className="rounded-2xl border border-[#0E291E]/[0.08] bg-[#F2EFE8]/80 px-6 py-4 text-center">
+              <p className="font-editorial text-[12px] leading-relaxed text-[#4E5C55]">{ALLERGY_NOTICE}</p>
             </div>
           </div>
         </div>
@@ -615,6 +618,6 @@ export default function MenuPage() {
         isOpen={isAllergenModalOpen}
         onClose={() => setIsAllergenModalOpen(false)}
       />
-    </>
+    </div>
   )
 }

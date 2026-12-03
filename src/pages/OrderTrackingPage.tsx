@@ -270,16 +270,16 @@ export default function OrderTrackingPage() {
   // ==============================================================
   if (!order) {
     return (
-      <div className="relative min-h-[85vh] bg-[#F5F4F1] pt-[128px] sm:pt-[150px] pb-24 px-5">
+      <div className="relative min-h-[85vh] bg-[#FAF8F4] pt-[128px] sm:pt-[150px] pb-24 px-5">
         <div className="mx-auto max-w-lg text-center space-y-6">
           <div>
-            <span className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-[#9A5B1E]">
+            <span className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-[#1D5C3E]">
               Live Order Status
             </span>
-            <h1 className="mt-3 display text-[38px] sm:text-[48px] text-[#1E1E1C]">
-              Track your <span className="italic text-[#9A5B1E]">order</span>
+            <h1 className="mt-3 display text-[38px] sm:text-[48px] text-[#0E291E]">
+              Track your <span className="italic text-[#1D5C3E]">order</span>
             </h1>
-            <p className="mt-3 font-body text-[13px] leading-relaxed text-[#57554F] max-w-md mx-auto">
+            <p className="mt-3 font-body text-[13px] leading-relaxed text-[#4E5C55] max-w-md mx-auto">
               Enter your order reference and phone number or postcode to follow live baking and delivery progress.
             </p>
           </div>
@@ -287,7 +287,7 @@ export default function OrderTrackingPage() {
           <div className="editorial-card rounded-[28px] p-6 sm:p-8 text-left">
             <form onSubmit={handleLookupOrder} className="space-y-4">
               <div>
-                <label className="block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#6B6862] mb-1.5">
+                <label className="block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#5A6560] mb-1.5">
                   Order Number / Reference
                 </label>
                 <input
@@ -296,12 +296,12 @@ export default function OrderTrackingPage() {
                   value={lookupOrderId}
                   onChange={(e) => setLookupOrderId(e.target.value)}
                   placeholder="e.g. JS-W-71934 or 71934"
-                  className="w-full rounded-xl border border-[#1E1E1C]/15 bg-[#F5F4F1] px-4 py-3 font-mono text-sm text-[#1E1E1C] placeholder:text-[#6B6862] focus:border-[#A9772F] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-[#0E291E]/15 bg-[#FAF8F4] px-4 py-3 font-mono text-sm text-[#0E291E] placeholder:text-[#5A6560] focus:border-[#1D5C3E] focus:bg-white focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#6B6862] mb-1.5">
+                <label className="block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#5A6560] mb-1.5">
                   Phone Number or Delivery Postcode
                 </label>
                 <input
@@ -310,9 +310,9 @@ export default function OrderTrackingPage() {
                   value={lookupVerification}
                   onChange={(e) => setLookupVerification(e.target.value)}
                   placeholder="e.g. 07890 123456 or HP20 1SN"
-                  className="w-full rounded-xl border border-[#1E1E1C]/15 bg-[#F5F4F1] px-4 py-3 font-body text-sm text-[#1E1E1C] placeholder:text-[#6B6862] focus:border-[#A9772F] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-[#0E291E]/15 bg-[#FAF8F4] px-4 py-3 font-body text-sm text-[#0E291E] placeholder:text-[#5A6560] focus:border-[#1D5C3E] focus:bg-white focus:outline-none"
                 />
-                <p className="mt-1.5 text-[11px] text-[#6B6862]">
+                <p className="mt-1.5 text-[11px] text-[#5A6560]">
                   Used to keep your delivery address and order details private.
                 </p>
               </div>
@@ -325,7 +325,7 @@ export default function OrderTrackingPage() {
 
               <button
                 type="submit"
-                className="w-full rounded-full bg-[#1E1E1C] py-3.5 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-white hover:bg-[#33322E] transition active:scale-[0.99]"
+                className="w-full rounded-full bg-[#0E291E] py-3.5 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-white hover:bg-[#183D2E] transition active:scale-[0.99]"
               >
                 Track Live Order →
               </button>
@@ -335,13 +335,13 @@ export default function OrderTrackingPage() {
           <div className="pt-2 flex items-center justify-center gap-3">
             <Link
               to="/menu"
-              className="rounded-full bg-[#E3B25A] px-6 py-3 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-[#1E1E1C] hover:bg-[#E3B25A] transition"
+              className="rounded-full bg-[#F5C044] px-6 py-3 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-[#0E291E] hover:bg-[#F5C044] transition"
             >
               Browse Menu
             </Link>
             <Link
               to="/find-us"
-              className="rounded-full border border-[#1E1E1C]/15 bg-white px-6 py-3 font-body text-[11px] font-semibold uppercase tracking-[0.16em] text-[#1E1E1C] hover:border-[#1E1E1C] transition"
+              className="rounded-full border border-[#0E291E]/15 bg-white px-6 py-3 font-body text-[11px] font-semibold uppercase tracking-[0.16em] text-[#0E291E] hover:border-[#0E291E] transition"
             >
               Contact Shop
             </Link>
@@ -358,12 +358,12 @@ export default function OrderTrackingPage() {
     return (
       <div className="min-h-[85vh] bg-stock pt-[120px] sm:pt-[140px] pb-24 px-5">
         <div className="mx-auto max-w-md text-center space-y-6">
-          <div className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-[#E3B25A]/20 text-4xl shadow-glow text-[#C59A45]">
+          <div className="mx-auto grid h-20 w-20 place-items-center rounded-3xl bg-[#F5C044]/20 text-4xl shadow-glow text-[#D9A430]">
             🔒
           </div>
 
           <div>
-            <span className="rounded-full bg-[#E3B25A]/30 px-3 py-1 font-mono text-xs font-black text-ink">
+            <span className="rounded-full bg-[#F5C044]/30 px-3 py-1 font-mono text-xs font-black text-ink">
               Order #{order.shortId}
             </span>
             <h1 className="display text-3xl text-ink mt-3">Customer Verification</h1>
@@ -385,7 +385,7 @@ export default function OrderTrackingPage() {
                   onChange={(e) => setVerificationInput(e.target.value)}
                   placeholder="e.g. last 4 digits of phone or postcode"
                   autoFocus
-                  className="w-full rounded-2xl border border-ink/15 bg-[#F5F4F1] px-4 py-3 font-body text-sm text-ink placeholder:text-steel/50 focus:border-[#E3B25A] focus:outline-none"
+                  className="w-full rounded-2xl border border-ink/15 bg-[#FAF8F4] px-4 py-3 font-body text-sm text-ink placeholder:text-steel/50 focus:border-[#F5C044] focus:outline-none"
                 />
                 <p className="mt-1.5 text-[11px] text-steel">
                   Enter the phone number (or last 4 digits) or delivery postcode used during checkout.
@@ -400,7 +400,7 @@ export default function OrderTrackingPage() {
 
               <button
                 type="submit"
-                className="w-full rounded-full bg-[#E3B25A] py-3.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#E3B25A] transition active:scale-[0.99]"
+                className="w-full rounded-full bg-[#F5C044] py-3.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F5C044] transition active:scale-[0.99]"
               >
                 Verify &amp; View Order →
               </button>
@@ -447,7 +447,7 @@ export default function OrderTrackingPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-[#F5F4F1] pb-32 pt-[116px] sm:pt-[136px] overflow-hidden">
+    <div className="relative min-h-screen bg-[#FAF8F4] pb-32 pt-[116px] sm:pt-[136px] overflow-hidden">
       <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6">
 
         {/* Top Breadcrumb & Status Pill */}
@@ -464,7 +464,7 @@ export default function OrderTrackingPage() {
             <button
               type="button"
               onClick={() => setReceiptModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#E3B25A] bg-[#E3B25A]/20 px-3.5 py-1 font-body text-xs font-bold text-[#5E3A14] shadow-sm hover:bg-[#E3B25A] transition"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C044] bg-[#F5C044]/20 px-3.5 py-1 font-body text-xs font-bold text-[#0E291E] shadow-sm hover:bg-[#F5C044] transition"
             >
               <span>🖨️</span>
               <span>Print Receipt</span>
@@ -473,7 +473,7 @@ export default function OrderTrackingPage() {
             <button
               type="button"
               onClick={handleCopyOrderId}
-              className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3.5 py-1 font-mono text-xs font-bold text-ink shadow-sm hover:bg-[#F5F4F1]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-white px-3.5 py-1 font-mono text-xs font-bold text-ink shadow-sm hover:bg-[#FAF8F4]"
             >
               <span>#{order.shortId}</span>
               <span className="text-[10px] text-steel">{copied ? '✓ Copied' : '📋'}</span>
@@ -483,9 +483,9 @@ export default function OrderTrackingPage() {
 
         {/* MULTI-ORDER SWITCHER BANNER */}
         {allActiveOrders.length > 1 && (
-          <div className="mb-6 rounded-3xl border border-[#E3B25A]/40 bg-gradient-to-r from-[#C59A45]/20 via-[#C59A45]/10 to-transparent p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl backdrop-blur-md">
+          <div className="mb-6 rounded-3xl border border-[#F5C044]/40 bg-gradient-to-r from-[#D9A430]/20 via-[#D9A430]/10 to-transparent p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl backdrop-blur-md">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#E3B25A] font-bold text-ink text-xl shadow-glow animate-pulse">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#F5C044] font-bold text-ink text-xl shadow-glow animate-pulse">
                 🛵
               </span>
               <div>
@@ -506,11 +506,11 @@ export default function OrderTrackingPage() {
                   className={cx(
                     'rounded-xl px-3.5 py-2 font-body text-xs font-bold transition-all flex items-center gap-2 shadow-xs',
                     order && ord.id === order.id
-                      ? 'bg-[#E3B25A] text-ink font-black ring-2 ring-[#C59A45]/50 scale-[1.03]'
-                      : 'bg-white text-slate-700 hover:bg-[#F2EADB]/60 border border-ink/10'
+                      ? 'bg-[#F5C044] text-ink font-black ring-2 ring-[#D9A430]/50 scale-[1.03]'
+                      : 'bg-white text-slate-700 hover:bg-[#F2EFE8]/60 border border-ink/10'
                   )}
                 >
-                  <span className="h-2 w-2 rounded-full bg-[#C59A45] animate-ping" />
+                  <span className="h-2 w-2 rounded-full bg-[#D9A430] animate-ping" />
                   <span>#{ord.shortId}</span>
                   <span className="text-[10px] font-normal uppercase opacity-75">({ord.status.replace(/_/g, ' ')})</span>
                 </Link>
@@ -524,8 +524,8 @@ export default function OrderTrackingPage() {
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
               <div className="flex items-center gap-2.5 mb-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E3B25A]/20 border border-[#E3B25A]/40 px-3 py-1 font-body text-[11px] font-black uppercase tracking-wider text-[#E3B25A]">
-                  <span className={cx('h-2 w-2 rounded-full', isOffTrack ? 'bg-red-400' : isComplete ? 'bg-emerald-400' : 'bg-[#E3B25A] animate-ping')} />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5C044]/20 border border-[#F5C044]/40 px-3 py-1 font-body text-[11px] font-black uppercase tracking-wider text-[#F5C044]">
+                  <span className={cx('h-2 w-2 rounded-full', isOffTrack ? 'bg-red-400' : isComplete ? 'bg-emerald-400' : 'bg-[#F5C044] animate-ping')} />
                   {isCancelled
                     ? 'Order Cancelled'
                     : isFailed
@@ -578,8 +578,8 @@ export default function OrderTrackingPage() {
 
             {/* ETA Countdown Badge — no ETA makes sense once off the happy path */}
             {!isOffTrack && !isComplete && (
-              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E3B25A]/30 bg-white/10 px-6 py-4 backdrop-blur-md shrink-0">
-                <span className="font-body text-[10px] font-bold uppercase tracking-widest text-[#E3B25A]">
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-[#F5C044]/30 bg-white/10 px-6 py-4 backdrop-blur-md shrink-0">
+                <span className="font-body text-[10px] font-bold uppercase tracking-widest text-[#F5C044]">
                   {order.isScheduled ? 'Scheduled For' : (isDelivery ? 'Estimated Arrival' : 'Estimated Ready In')}
                 </span>
                 <span className="display text-2xl sm:text-3xl text-white font-bold my-0.5 text-center">
@@ -599,13 +599,13 @@ export default function OrderTrackingPage() {
             order that was never dispatched showed the customer a code no courier
             would accept. */}
         {isDelivery && !isOffTrack && !isComplete && order.deliveryDetails?.deliveryPin && (
-          <div className="rounded-3xl border-2 border-[#E3B25A]/40 bg-gradient-to-r from-[#C59A45]/10 via-[#C59A45]/5 to-transparent p-5 sm:p-6 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
+          <div className="rounded-3xl border-2 border-[#F5C044]/40 bg-gradient-to-r from-[#D9A430]/10 via-[#D9A430]/5 to-transparent p-5 sm:p-6 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-lg">
             <div className="flex items-center gap-3.5">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#E3B25A] text-2xl text-ink font-bold shadow-md">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#F5C044] text-2xl text-ink font-bold shadow-md">
                 🔐
               </span>
               <div>
-                <span className="font-body text-[10px] font-black uppercase tracking-widest text-[#9A5B1E] block">
+                <span className="font-body text-[10px] font-black uppercase tracking-widest text-[#1D5C3E] block">
                   Your Secure Delivery PIN
                 </span>
                 <p className="font-body text-xs text-steel">
@@ -613,7 +613,7 @@ export default function OrderTrackingPage() {
                 </p>
               </div>
             </div>
-            <div className="rounded-2xl border border-[#E3B25A]/50 bg-white px-6 py-3 text-center shadow-md shrink-0">
+            <div className="rounded-2xl border border-[#F5C044]/50 bg-white px-6 py-3 text-center shadow-md shrink-0">
               <span className="font-mono text-2xl sm:text-3xl font-black tracking-widest text-ink">
                 {order.deliveryDetails.deliveryPin}
               </span>
@@ -623,14 +623,14 @@ export default function OrderTrackingPage() {
 
         {/* STORE PICKUP COUNTER PASS & DIRECT STORE NAVIGATION */}
         {!isDelivery && !isOffTrack && !isComplete && (
-          <div className="rounded-3xl border-2 border-[#E3B25A]/50 bg-gradient-to-r from-[#C59A45]/15 via-[#E3B25A]/10 to-[#C59A45]/5 p-6 mb-8 shadow-xl space-y-4">
+          <div className="rounded-3xl border-2 border-[#F5C044]/50 bg-gradient-to-r from-[#D9A430]/15 via-[#F5C044]/10 to-[#D9A430]/5 p-6 mb-8 shadow-xl space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#E3B25A] text-3xl text-ink font-bold shadow-glow">
+                <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#F5C044] text-3xl text-ink font-bold shadow-glow">
                   🛍️
                 </span>
                 <div>
-                  <span className="font-body text-[10px] font-black uppercase tracking-widest text-[#9A5B1E] block">
+                  <span className="font-body text-[10px] font-black uppercase tracking-widest text-[#1D5C3E] block">
                     Market Square, Aylesbury
                   </span>
                   <h3 className="display text-xl sm:text-2xl font-bold text-ink">
@@ -641,8 +641,8 @@ export default function OrderTrackingPage() {
                   </p>
                 </div>
               </div>
-              <div className="rounded-2xl border-2 border-dashed border-[#E3B25A] bg-white p-3.5 text-center shrink-0 shadow-sm">
-                <span className="font-mono text-3xl font-black text-[#3D2610] tracking-wider block">
+              <div className="rounded-2xl border-2 border-dashed border-[#F5C044] bg-white p-3.5 text-center shrink-0 shadow-sm">
+                <span className="font-mono text-3xl font-black text-[#0E291E] tracking-wider block">
                   #{order.shortId}
                 </span>
                 <span className="block font-body text-[9px] uppercase tracking-wider text-slate-400 mt-0.5">
@@ -652,7 +652,7 @@ export default function OrderTrackingPage() {
             </div>
 
             {/* Quick Directions to Shop */}
-            <div className="pt-3 border-t border-[#E3B25A]/40 flex flex-wrap items-center justify-between gap-3">
+            <div className="pt-3 border-t border-[#F5C044]/40 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs font-body text-slate-700">
                 <span>📍</span>
                 <span className="font-semibold">{getBusinessDetails().address}</span>
@@ -670,7 +670,7 @@ export default function OrderTrackingPage() {
                   href="https://maps.apple.com/?daddr=Market+Square,+Aylesbury+HP20+1SN"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-white px-4 py-2 font-body text-xs font-bold text-ink hover:bg-[#F5F4F1] transition active:scale-95"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-white px-4 py-2 font-body text-xs font-bold text-ink hover:bg-[#FAF8F4] transition active:scale-95"
                 >
                   <span>🍏 Apple Maps</span>
                 </a>
@@ -700,8 +700,8 @@ export default function OrderTrackingPage() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-[#E3B25A]/40 bg-[#F8F4EC]/60 p-4 text-xs font-body text-ink space-y-1">
-                  <p className="font-bold uppercase tracking-wider text-[#5E3A14] text-[10px]">
+                <div className="rounded-2xl border border-[#F5C044]/40 bg-[#FAF8F4]/60 p-4 text-xs font-body text-ink space-y-1">
+                  <p className="font-bold uppercase tracking-wider text-[#0E291E] text-[10px]">
                     Kitchen Staff Explanation:
                   </p>
                   <p className="text-slate-800 text-sm font-medium">
@@ -744,7 +744,7 @@ export default function OrderTrackingPage() {
                   </Link>
                   <a
                     href={getBusinessDetails().phoneHref}
-                    className="rounded-full border border-ink/10 bg-[#F5F4F1] px-4 py-3 font-body text-xs font-bold text-ink hover:bg-line transition"
+                    className="rounded-full border border-ink/10 bg-[#FAF8F4] px-4 py-3 font-body text-xs font-bold text-ink hover:bg-line transition"
                   >
                     Call Store ({getBusinessDetails().phone})
                   </a>
@@ -755,7 +755,7 @@ export default function OrderTrackingPage() {
             {/* Delivery progress illustration — status-driven, not real GPS, so it must not claim to be */}
             {isDelivery && !isCancelled && (
               <div className="relative overflow-hidden rounded-3xl border border-ink/10 bg-white shadow-xl">
-                <div className="p-4 border-b border-ink/10 flex items-center justify-between bg-[#F5F4F1]/60">
+                <div className="p-4 border-b border-ink/10 flex items-center justify-between bg-[#FAF8F4]/60">
                   <div className="flex items-center gap-2">
                     <span className="text-base">🗺️</span>
                     <span className="font-body text-xs font-bold uppercase tracking-wider text-ink">
@@ -825,7 +825,7 @@ export default function OrderTrackingPage() {
                   {/* Floating Map Status Overlay */}
                   <div className="absolute bottom-3 left-3 right-3 rounded-2xl bg-white/95 p-3 backdrop-blur shadow-md flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <div className="grid h-8 w-8 place-items-center rounded-xl bg-[#E3B25A] text-sm">
+                      <div className="grid h-8 w-8 place-items-center rounded-xl bg-[#F5C044] text-sm">
                         📍
                       </div>
                       <div>
@@ -867,8 +867,8 @@ export default function OrderTrackingPage() {
                           isPast
                             ? 'bg-emerald-500 text-white shadow-md'
                             : isCurrent
-                            ? 'bg-[#E3B25A] text-ink ring-4 ring-[#E3B25A]/20 shadow-glow animate-bounce'
-                            : 'bg-[#F5F4F1] text-steel/60 border border-ink/10'
+                            ? 'bg-[#F5C044] text-ink ring-4 ring-[#F5C044]/20 shadow-glow animate-bounce'
+                            : 'bg-[#FAF8F4] text-steel/60 border border-ink/10'
                         )}
                       >
                         {isPast ? '✓' : stage.icon}
@@ -885,7 +885,7 @@ export default function OrderTrackingPage() {
                             {stage.label}
                           </h3>
                           {isCurrent && (
-                            <span className="rounded-full bg-[#E3B25A]/20 px-2.5 py-0.5 font-body text-[10px] font-black uppercase tracking-wider text-[#9A5B1E]">
+                            <span className="rounded-full bg-[#F5C044]/20 px-2.5 py-0.5 font-body text-[10px] font-black uppercase tracking-wider text-[#1D5C3E]">
                               Current Stage
                             </span>
                           )}
@@ -904,7 +904,7 @@ export default function OrderTrackingPage() {
                 though nobody had accepted the job yet. */}
             {isDelivery && !order.driver && !isOffTrack && !isComplete && (
               <div className="rounded-3xl border border-ink/10 bg-white p-6 shadow-xl flex items-center gap-4">
-                <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#F5F4F1] text-2xl">
+                <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#FAF8F4] text-2xl">
                   🛵
                 </div>
                 <div>
@@ -946,7 +946,7 @@ export default function OrderTrackingPage() {
 
                 <a
                   href={`tel:${order.driver.phone}`}
-                  className="rounded-full bg-[#E3B25A] px-4 py-2.5 font-body text-xs font-bold text-ink shadow-sm hover:bg-[#E3B25A] transition flex items-center gap-1.5 shrink-0"
+                  className="rounded-full bg-[#F5C044] px-4 py-2.5 font-body text-xs font-bold text-ink shadow-sm hover:bg-[#F5C044] transition flex items-center gap-1.5 shrink-0"
                 >
                   <span>📞</span>
                   <span>Call Driver</span>
@@ -956,10 +956,10 @@ export default function OrderTrackingPage() {
 
             {/* POST-DELIVERY CUSTOMER REVIEW & FEEDBACK (Roadmap 5.8) */}
             {isComplete && !isCancelled && (
-              <div className="rounded-3xl border border-[#E3B25A]/60 bg-gradient-to-br from-[#F8F4EC]/80 via-white to-[#F8F4EC]/40 p-6 sm:p-8 shadow-xl">
+              <div className="rounded-3xl border border-[#F5C044]/60 bg-gradient-to-br from-[#FAF8F4]/80 via-white to-[#FAF8F4]/40 p-6 sm:p-8 shadow-xl">
                 <div className="flex items-center justify-between gap-2 border-b border-ink/10 pb-4">
                   <div>
-                    <span className="font-body text-[10px] font-bold uppercase tracking-wider text-[#9A5B1E]">
+                    <span className="font-body text-[10px] font-bold uppercase tracking-wider text-[#1D5C3E]">
                       Customer Feedback
                     </span>
                     <h3 className="display text-xl text-ink font-bold">
@@ -971,7 +971,7 @@ export default function OrderTrackingPage() {
 
                 {reviewSubmitted ? (
                   <div className="mt-4 space-y-3">
-                    <div className="flex items-center gap-1 text-xl text-[#C59A45]">
+                    <div className="flex items-center gap-1 text-xl text-[#D9A430]">
                       {Array.from({ length: 5 }).map((_, i) => (
                         <span key={i}>{i < reviewRating ? '★' : '☆'}</span>
                       ))}
@@ -985,7 +985,7 @@ export default function OrderTrackingPage() {
                         {selectedTags.map((tag) => (
                           <span
                             key={tag}
-                            className="rounded-full bg-[#E8D7B5]/70 px-2.5 py-1 text-[11px] font-bold text-ink"
+                            className="rounded-full bg-[#E2DDD2]/70 px-2.5 py-1 text-[11px] font-bold text-ink"
                           >
                             {tag}
                           </span>
@@ -1006,7 +1006,7 @@ export default function OrderTrackingPage() {
                       <button
                         type="button"
                         onClick={() => setReviewSubmitted(false)}
-                        className="text-[11px] font-bold text-[#9A5B1E] underline hover:text-[#5E3A14]"
+                        className="text-[11px] font-bold text-[#1D5C3E] underline hover:text-[#0E291E]"
                       >
                         Edit Review
                       </button>
@@ -1026,7 +1026,7 @@ export default function OrderTrackingPage() {
                             onClick={() => setReviewRating(star)}
                             className={cx(
                               'text-2xl transition-transform hover:scale-125 focus:outline-none',
-                              star <= reviewRating ? 'text-[#C59A45]' : 'text-slate-300'
+                              star <= reviewRating ? 'text-[#D9A430]' : 'text-slate-300'
                             )}
                             title={`${star} Star${star > 1 ? 's' : ''}`}
                           >
@@ -1064,8 +1064,8 @@ export default function OrderTrackingPage() {
                               className={cx(
                                 'rounded-full px-3 py-1 text-xs font-bold transition-all',
                                 isSelected
-                                  ? 'bg-[#C59A45] text-white shadow-sm ring-2 ring-[#E3B25A]/50'
-                                  : 'bg-white text-slate-700 border border-ink/10 hover:bg-[#F8F4EC]'
+                                  ? 'bg-[#D9A430] text-white shadow-sm ring-2 ring-[#F5C044]/50'
+                                  : 'bg-white text-slate-700 border border-ink/10 hover:bg-[#FAF8F4]'
                               )}
                             >
                               {isSelected ? `✓ ${tag}` : tag}
@@ -1084,13 +1084,13 @@ export default function OrderTrackingPage() {
                         onChange={(e) => setReviewComment(e.target.value)}
                         placeholder="Tell us about the flavour, portion size, or delivery experience..."
                         rows={2}
-                        className="w-full rounded-2xl border border-ink/15 bg-white p-3 font-body text-xs text-ink focus:border-[#C59A45] focus:outline-none focus:ring-2 focus:ring-[#C59A45]/20"
+                        className="w-full rounded-2xl border border-ink/15 bg-white p-3 font-body text-xs text-ink focus:border-[#D9A430] focus:outline-none focus:ring-2 focus:ring-[#D9A430]/20"
                       />
                     </div>
 
                     <button
                       type="submit"
-                      className="w-full rounded-2xl bg-[#C59A45] py-2.5 font-body text-xs font-bold uppercase tracking-wider text-ink shadow-md hover:bg-[#E3B25A] transition"
+                      className="w-full rounded-2xl bg-[#D9A430] py-2.5 font-body text-xs font-bold uppercase tracking-wider text-ink shadow-md hover:bg-[#F5C044] transition"
                     >
                       Submit Review &amp; Feedback &rarr;
                     </button>
@@ -1105,9 +1105,9 @@ export default function OrderTrackingPage() {
 
             {/* CUSTOMER ACCOUNT & REWARDS SUGGESTION */}
             {!getCurrentUser() && (
-              <div className="rounded-3xl border border-[#E3B25A]/40 bg-gradient-to-br from-[#C59A45]/15 via-[#E3B25A]/5 to-transparent p-6 shadow-xl space-y-3 text-ink">
+              <div className="rounded-3xl border border-[#F5C044]/40 bg-gradient-to-br from-[#D9A430]/15 via-[#F5C044]/5 to-transparent p-6 shadow-xl space-y-3 text-ink">
                 <div className="flex items-center gap-2.5">
-                  <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[#E3B25A] text-lg shadow-glow">
+                  <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[#F5C044] text-lg shadow-glow">
                     🥔
                   </span>
                   <div>
@@ -1120,7 +1120,7 @@ export default function OrderTrackingPage() {
                 </p>
                 <Link
                   to={`/login?tab=customer&redirect=/track/${order.id}`}
-                  className="block w-full rounded-2xl bg-[#E3B25A] py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow transition hover:bg-[#E3B25A] text-center"
+                  className="block w-full rounded-2xl bg-[#F5C044] py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow transition hover:bg-[#F5C044] text-center"
                 >
                   Sign in with Google ➔
                 </Link>
@@ -1144,7 +1144,7 @@ export default function OrderTrackingPage() {
                         {line.qty}x {line.name}
                       </p>
                       {line.meal && (
-                        <p className="text-[11px] text-[#9A5B1E] font-semibold">
+                        <p className="text-[11px] text-[#1D5C3E] font-semibold">
                           Meal Deal (+{line.mealDrink || 'Drink'}, +{line.mealSnack || 'Crisps'})
                         </p>
                       )}
@@ -1206,10 +1206,10 @@ export default function OrderTrackingPage() {
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="font-mono text-base text-[#A9772F]">{gbp(order.payment.total)}</span>
+                    <span className="font-mono text-base text-[#1D5C3E]">{gbp(order.payment.total)}</span>
                     <span className={cx(
                       "block text-[10px] font-bold uppercase",
-                      order.payment.status === 'paid' ? 'text-emerald-600' : 'text-[#9A5B1E]'
+                      order.payment.status === 'paid' ? 'text-emerald-600' : 'text-[#1D5C3E]'
                     )}>
                       {order.payment.status === 'paid' ? '✓ Paid' : 'Pending Payment'}
                     </span>
@@ -1228,7 +1228,7 @@ export default function OrderTrackingPage() {
                 </button>
               )}
               {cancelWindowClosed && (
-                <p className="rounded-2xl border border-ink/10 bg-[#F5F4F1] p-3 font-body text-[11px] text-steel text-center">
+                <p className="rounded-2xl border border-ink/10 bg-[#FAF8F4] p-3 font-body text-[11px] text-steel text-center">
                   The kitchen has started on your order, so it can no longer be cancelled here — call us on{' '}
                   <a href={getBusinessDetails().phoneHref} className="font-bold text-ink">{getBusinessDetails().phone}</a> and we'll sort it out.
                 </p>
@@ -1236,7 +1236,7 @@ export default function OrderTrackingPage() {
             </div>
 
             {/* SHOP SUPPORT CARD */}
-            <div className="rounded-3xl border border-ink/10 bg-[#F5F4F1] p-6 shadow-md text-xs space-y-2">
+            <div className="rounded-3xl border border-ink/10 bg-[#FAF8F4] p-6 shadow-md text-xs space-y-2">
               <h4 className="font-bold text-ink uppercase tracking-wider text-[11px]">
                 Need help with your order?
               </h4>

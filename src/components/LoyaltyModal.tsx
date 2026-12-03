@@ -42,9 +42,9 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
   // Tier metadata
   const tierBadges = {
     // Tiers are recognition only — no perks are promised that the shop doesn't deliver.
-    BRONZE: { label: 'Bronze Spud Member', color: 'from-[#9A5B1E] to-[#5E3A14]' },
+    BRONZE: { label: 'Bronze Spud Member', color: 'from-[#1D5C3E] to-[#0E291E]' },
     SILVER: { label: 'Silver Potato Connoisseur', color: 'from-slate-400 to-slate-600' },
-    GOLDEN_VIP: { label: 'Golden King Edward VIP 👑', color: 'from-[#E3B25A] to-yellow-500 text-ink' },
+    GOLDEN_VIP: { label: 'Golden King Edward VIP 👑', color: 'from-[#F5C044] to-yellow-500 text-ink' },
   }
   const currentTier = tierBadges[loyalty.tier]
 
@@ -55,11 +55,11 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
       aria-modal="true"
       aria-label="The Spud Club Rewards"
     >
-      <div className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white text-ink shadow-2xl border border-[#C59A45]/30 my-auto flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white text-ink shadow-2xl border border-[#D9A430]/30 my-auto flex flex-col max-h-[92vh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#C59A45]/20 bg-gradient-to-r from-[#C59A45]/15 via-[#E3B25A]/10 to-transparent px-6 py-4">
+        <div className="flex items-center justify-between border-b border-[#D9A430]/20 bg-gradient-to-r from-[#D9A430]/15 via-[#F5C044]/10 to-transparent px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#E3B25A] text-2xl shadow-glow">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#F5C044] text-2xl shadow-glow">
               🥔
             </span>
             <div>
@@ -67,7 +67,7 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
                 <h3 className="display text-xl font-bold text-ink">
                   The Spud Club
                 </h3>
-                <span className="rounded-full bg-[#E3B25A] px-2 py-0.5 font-body text-[10px] font-black uppercase text-ink">
+                <span className="rounded-full bg-[#F5C044] px-2 py-0.5 font-body text-[10px] font-black uppercase text-ink">
                   VIP Rewards
                 </span>
               </div>
@@ -97,12 +97,12 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Member Card */}
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-ink via-slate-900 to-[#1F1914] p-6 text-white shadow-xl border border-[#C59A45]/30">
-            <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#E3B25A]/15 blur-2xl" />
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-ink via-slate-900 to-[#163829] p-6 text-white shadow-xl border border-[#D9A430]/30">
+            <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#F5C044]/15 blur-2xl" />
             
             <div className="flex items-center justify-between">
               <div>
-                <span className="font-body text-[10px] font-black uppercase tracking-[0.2em] text-[#E3B25A]">
+                <span className="font-body text-[10px] font-black uppercase tracking-[0.2em] text-[#F5C044]">
                   Digital Pass &bull; Just Spuds Aylesbury
                 </span>
                 <h4 className="display text-2xl font-bold text-white mt-0.5">
@@ -117,13 +117,13 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
             <div className="mt-6 flex items-baseline justify-between border-t border-white/10 pt-4">
               <div>
                 <p className="font-body text-[10px] uppercase tracking-wider text-white/60">Available Balance</p>
-                <p className="display text-3xl font-black text-[#DDC08A] tabular-nums">
+                <p className="display text-3xl font-black text-[#F7CC63] tabular-nums">
                   {loyalty.points} <span className="font-body text-sm font-normal text-white/70">Points</span>
                 </p>
               </div>
               <div className="text-right">
                 <p className="font-body text-[10px] uppercase tracking-wider text-white/60">Free Spud Stamps</p>
-                <p className="display text-2xl font-black text-[#E8D7B5] tabular-nums">
+                <p className="display text-2xl font-black text-[#E2DDD2] tabular-nums">
                   {loyalty.stamps} / 6
                 </p>
               </div>
@@ -131,7 +131,7 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
 
             {/* Stamp Card Grid */}
             <div className="mt-4 rounded-2xl bg-black/40 p-3.5 border border-white/10">
-              <div className="flex items-center justify-between text-[11px] font-bold text-[#E8D7B5] mb-2">
+              <div className="flex items-center justify-between text-[11px] font-bold text-[#E2DDD2] mb-2">
                 <span>Free Meal Stamp Card:</span>
                 <span>{6 - loyalty.stamps} more completed order{6 - loyalty.stamps === 1 ? '' : 's'} to a free spud</span>
               </div>
@@ -144,9 +144,9 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
                       key={idx}
                       className={`aspect-square rounded-xl flex items-center justify-center font-bold text-base transition-all ${
                         isFilled
-                          ? 'bg-[#E3B25A] text-ink shadow-glow scale-105'
+                          ? 'bg-[#F5C044] text-ink shadow-glow scale-105'
                           : isGift
-                          ? 'border-2 border-dashed border-[#E3B25A]/60 bg-[#C59A45]/10 text-[#DDC08A]'
+                          ? 'border-2 border-dashed border-[#F5C044]/60 bg-[#D9A430]/10 text-[#F7CC63]'
                           : 'border border-white/15 bg-white/5 text-white/30'
                       }`}
                     >
@@ -171,10 +171,10 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
                 return (
                   <div
                     key={rew.id}
-                    className="flex items-center justify-between gap-3.5 rounded-2xl border border-ink/10 bg-[#F5F4F1]/60 p-3.5 transition hover:border-[#E3B25A] hover:bg-[#F8F4EC]/40"
+                    className="flex items-center justify-between gap-3.5 rounded-2xl border border-ink/10 bg-[#FAF8F4]/60 p-3.5 transition hover:border-[#F5C044] hover:bg-[#FAF8F4]/40"
                   >
                     <div className="flex items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#E3B25A]/20 text-xl text-[#9A5B1E]">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F5C044]/20 text-xl text-[#1D5C3E]">
                         {rew.icon}
                       </span>
                       <div>
@@ -188,7 +188,7 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
                       disabled={!canAfford}
                       className={`shrink-0 rounded-full px-4 py-2 font-body text-[11px] font-bold uppercase tracking-wider transition ${
                         canAfford
-                          ? 'bg-[#E3B25A] text-ink shadow-sm hover:bg-[#DDC08A] active:scale-95'
+                          ? 'bg-[#F5C044] text-ink shadow-sm hover:bg-[#F7CC63] active:scale-95'
                           : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                       }`}
                     >

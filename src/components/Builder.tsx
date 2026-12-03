@@ -15,7 +15,7 @@ import { cx, gbp } from '../utils/format'
 const ease = [0.16, 1, 0.3, 1] as const
 
 const BUILD_CATEGORIES = [
-  { id: 'SPUDS' as CategoryId, label: 'Jacket Spuds' },
+  { id: 'SPUDS' as CategoryId, label: 'Fluffy Spuds' },
   { id: 'WRAPS' as CategoryId, label: 'Toasted Wraps' },
   { id: 'RICE_BOXES' as CategoryId, label: 'Rice Boxes' },
   { id: 'BAGUETTES' as CategoryId, label: 'Baguettes' },
@@ -156,24 +156,26 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
       <div className="relative mx-auto max-w-[1400px] px-5 sm:px-8">
         {!embedded && (
           <Reveal>
-            <div className="flex flex-col gap-4 border-b border-white/10 pb-8 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex flex-col gap-4 border-b border-white/15 pb-8 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <span className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-[#E3B25A]">
+                <span className="font-editorial text-[12px] font-bold uppercase tracking-[0.2em] text-[#F5C044]">
                   Bespoke Kitchen
                 </span>
-                <h2 className="mt-3 display display-tight text-[42px] sm:text-[64px] text-white">
+                <h2 className="mt-2 font-editorial text-[40px] sm:text-[60px] font-extrabold leading-[0.95] text-white">
                   Build Your Meal{' '}
-                  <span className="italic text-[#E3B25A]">your exact way</span>
+                  <span className="font-serif-accent italic font-normal text-[#F5C044] text-[48px] sm:text-[72px]">
+                    your exact way
+                  </span>
                 </h2>
               </div>
-              <p className="max-w-md font-body text-[14px] leading-relaxed text-white/60">
+              <p className="max-w-md font-editorial text-[14px] leading-relaxed text-white/75">
                 Fluffy British King Edward spuds, toasted wraps, fragrant rice boxes, and crusty baguettes baked fresh hourly in Market Square.
               </p>
             </div>
           </Reveal>
         )}
 
-        {/* Minimalist Category Tabs */}
+        {/* Category Pills */}
         <div className="mt-6 flex flex-wrap items-center gap-2">
           {BUILD_CATEGORIES.map((cat) => {
             const active = activeCategory === cat.id
@@ -183,10 +185,10 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                 type="button"
                 onClick={() => handleCategoryChange(cat.id)}
                 className={cx(
-                  'rounded-full px-5 py-2.5 font-body text-[11px] font-semibold uppercase tracking-[0.14em] transition-all duration-300',
+                  'rounded-full px-5 py-2.5 font-editorial text-[13px] font-bold transition-all duration-300',
                   active
-                    ? 'bg-[#E3B25A] text-[#1E1E1C]'
-                    : 'border border-white/15 bg-white/[0.03] text-white/70 hover:border-white/30 hover:text-white',
+                    ? 'bg-[#F5C044] text-[#0E291E] shadow-sm'
+                    : 'border border-white/15 bg-white/5 text-white/80 hover:border-white/35 hover:text-white',
                 )}
               >
                 {cat.label}
@@ -198,7 +200,7 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
         {/* Chef's Quick Presets */}
         {categoryPresets.length > 0 && (
           <div className="mt-8">
-            <p className="font-body text-[10px] font-semibold uppercase tracking-[0.22em] text-white/60">
+            <p className="font-editorial text-[11px] font-bold uppercase tracking-[0.2em] text-white/65">
               House Favourite Presets
             </p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -210,19 +212,19 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                     type="button"
                     onClick={() => loadPreset(preset.id)}
                     className={cx(
-                      'flex flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-300',
+                      'flex flex-col justify-between rounded-[22px] border p-4 text-left transition-all duration-300',
                       active
-                        ? 'border-[#E3B25A] bg-[#E3B25A]/15 text-white'
-                        : 'border-white/10 bg-white/[0.025] text-white/80 hover:border-white/25 hover:bg-white/[0.05]',
+                        ? 'border-[#F5C044] bg-[#F5C044]/15 text-white'
+                        : 'border-white/10 bg-[#163829] text-white/85 hover:border-white/30 hover:bg-[#1B4433]',
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-[16px] text-white">{preset.name}</span>
-                      <span className="rounded-full border border-[#E3B25A]/30 bg-[#E3B25A]/10 px-2 py-0.5 font-body text-[9px] font-semibold uppercase tracking-wider text-[#E3B25A] shrink-0">
+                      <span className="font-editorial text-[15px] font-bold text-white">{preset.name}</span>
+                      <span className="rounded-full bg-[#F5C044]/20 px-2.5 py-0.5 font-editorial text-[10px] font-bold text-[#F5C044] shrink-0">
                         {preset.badge}
                       </span>
                     </div>
-                    <p className="mt-2 font-body text-[11px] leading-relaxed text-white/55">
+                    <p className="mt-2 font-editorial text-[12px] leading-relaxed text-white/70">
                       {preset.tagline}
                     </p>
                   </button>
@@ -235,7 +237,7 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
         <div className="mt-10 grid gap-10 lg:grid-cols-[0.95fr_1.15fr] lg:gap-14">
           {/* Left Sticky Photo & Nutrition Card */}
           <div className="lg:sticky lg:top-28 lg:self-start space-y-4">
-            <div className="relative aspect-square overflow-hidden rounded-[28px] border border-white/10 bg-[#2A2A27]">
+            <div className="relative aspect-square overflow-hidden rounded-[32px] border border-white/15 bg-[#163829] shadow-2xl">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={base.id}
@@ -255,7 +257,7 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                 </motion.div>
               </AnimatePresence>
 
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#1E1E1C]/75 via-transparent to-black/15" />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0E291E]/85 via-transparent to-black/20" />
 
               {/* Added Extras Callout Pills */}
               <AnimatePresence>
@@ -269,8 +271,8 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                     className="absolute right-4 flex items-center gap-2 z-20"
                     style={{ top: m.top }}
                   >
-                    <span className="h-px w-4 bg-[#E3B25A]/70" />
-                    <span className="rounded-full border border-[#E3B25A]/40 bg-[#1E1E1C]/90 px-3 py-1 font-body text-[10px] font-semibold uppercase tracking-wider text-[#E3B25A] backdrop-blur-md">
+                    <span className="h-px w-4 bg-[#F5C044]/75" />
+                    <span className="rounded-full border border-[#F5C044]/40 bg-[#0E291E]/90 px-3 py-1 font-editorial text-[11px] font-bold text-[#F5C044] backdrop-blur-md">
                       + {optionLabel(m.id)}
                     </span>
                   </motion.div>
@@ -282,7 +284,7 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                   {liveNutrition.dynamicTags.map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-full border border-white/15 bg-[#1E1E1C]/80 px-2.5 py-1 font-body text-[10px] font-semibold uppercase tracking-wider text-[#E8D7B5] backdrop-blur-md"
+                      className="rounded-full border border-white/15 bg-[#0E291E]/85 px-3 py-1 font-editorial text-[10px] font-bold text-[#F5C044] backdrop-blur-md"
                     >
                       {tag}
                     </span>
@@ -291,50 +293,50 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
               )}
 
               {included.length > 0 && (
-                <div className="absolute bottom-4 left-4 right-4 rounded-2xl border border-white/10 bg-[#1E1E1C]/85 px-4 py-3 backdrop-blur-md">
-                  <span className="font-body text-[9px] font-semibold uppercase tracking-[0.2em] text-[#E3B25A]">
+                <div className="absolute bottom-4 left-4 right-4 rounded-2xl border border-white/15 bg-[#0E291E]/90 px-4 py-3 backdrop-blur-md">
+                  <span className="font-editorial text-[10px] font-bold uppercase tracking-[0.18em] text-[#F5C044]">
                     Included in Base
                   </span>
-                  <p className="mt-0.5 font-body text-[12px] text-white/80">
+                  <p className="mt-0.5 font-editorial text-[12px] text-white/85">
                     {included.map(optionLabel).join(' · ')}
                   </p>
                 </div>
               )}
             </div>
 
-            {/* Clean Nutrition & Macro Card */}
-            <div className="rounded-3xl border border-white/10 bg-[#2A2A27] p-5">
+            {/* Nutrition & Macro Card */}
+            <div className="rounded-[26px] border border-white/10 bg-[#163829] p-5">
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
-                <span className="font-body text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">
+                <span className="font-editorial text-[11px] font-bold uppercase tracking-[0.18em] text-white/70">
                   Live Nutrition Estimate
                 </span>
-                <span className="font-display text-lg text-[#E3B25A] tabular-nums">
+                <span className="font-editorial text-lg font-extrabold text-[#F5C044] tabular-nums">
                   {liveNutrition.cal} kcal
                 </span>
               </div>
 
               <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-                <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3">
-                  <p className="font-body text-[9px] font-semibold uppercase tracking-[0.18em] text-white/60">Protein</p>
-                  <p className="mt-1 font-display text-lg text-emerald-400 tabular-nums">{liveNutrition.prot}g</p>
-                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="rounded-2xl border border-white/10 bg-[#0E291E]/60 p-3">
+                  <p className="font-editorial text-[10px] font-bold uppercase tracking-[0.14em] text-white/65">Protein</p>
+                  <p className="mt-1 font-editorial text-lg font-extrabold text-emerald-300 tabular-nums">{liveNutrition.prot}g</p>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                     <div className="h-full bg-emerald-400 transition-all duration-300" style={{ width: `${Math.min(100, liveNutrition.prot * 2.5)}%` }} />
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3">
-                  <p className="font-body text-[9px] font-semibold uppercase tracking-[0.18em] text-white/60">Carbs</p>
-                  <p className="mt-1 font-display text-lg text-[#E3B25A] tabular-nums">{liveNutrition.carb}g</p>
-                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/10">
-                    <div className="h-full bg-[#E3B25A] transition-all duration-300" style={{ width: `${Math.min(100, liveNutrition.carb)}%` }} />
+                <div className="rounded-2xl border border-white/10 bg-[#0E291E]/60 p-3">
+                  <p className="font-editorial text-[10px] font-bold uppercase tracking-[0.14em] text-white/65">Carbs</p>
+                  <p className="mt-1 font-editorial text-lg font-extrabold text-[#F5C044] tabular-nums">{liveNutrition.carb}g</p>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full bg-[#F5C044] transition-all duration-300" style={{ width: `${Math.min(100, liveNutrition.carb)}%` }} />
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-white/[0.07] bg-white/[0.02] p-3">
-                  <p className="font-body text-[9px] font-semibold uppercase tracking-[0.18em] text-white/60">Fat</p>
-                  <p className="mt-1 font-display text-lg text-white/90 tabular-nums">{liveNutrition.fat}g</p>
-                  <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/10">
-                    <div className="h-full bg-white/50 transition-all duration-300" style={{ width: `${Math.min(100, liveNutrition.fat * 3)}%` }} />
+                <div className="rounded-2xl border border-white/10 bg-[#0E291E]/60 p-3">
+                  <p className="font-editorial text-[10px] font-bold uppercase tracking-[0.14em] text-white/65">Fat</p>
+                  <p className="mt-1 font-editorial text-lg font-extrabold text-white tabular-nums">{liveNutrition.fat}g</p>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full bg-white/60 transition-all duration-300" style={{ width: `${Math.min(100, liveNutrition.fat * 3)}%` }} />
                   </div>
                 </div>
               </div>
@@ -342,11 +344,11 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
           </div>
 
           {/* Right Customiser Panel */}
-          <div className="rounded-[28px] border border-white/10 bg-[#2A2A27] p-6 sm:p-8 space-y-8">
+          <div className="rounded-[32px] border border-white/10 bg-[#163829] p-6 sm:p-8 space-y-8">
             {/* Step 1: Choose Base */}
             <div>
               <Step n="01" label={`Choose your ${baseNoun} base`} />
-              <ul className="mt-4 divide-y divide-white/[0.07] border-y border-white/[0.07] max-h-[290px] overflow-y-auto no-scrollbar pr-1">
+              <ul className="mt-4 divide-y divide-white/10 border-y border-white/10 max-h-[290px] overflow-y-auto no-scrollbar pr-1">
                 {currentProducts.map((p) => {
                   const selected = baseId === p.id
                   return (
@@ -360,21 +362,21 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                         <span
                           className={cx(
                             'grid h-4 w-4 shrink-0 translate-y-0.5 place-items-center rounded-full border transition-colors',
-                            selected ? 'border-[#E3B25A] bg-[#E3B25A]' : 'border-white/30 group-hover:border-white/60',
+                            selected ? 'border-[#F5C044] bg-[#F5C044]' : 'border-white/35 group-hover:border-white/70',
                           )}
                         >
-                          {selected && <span className="h-1.5 w-1.5 rounded-full bg-[#1E1E1C]" />}
+                          {selected && <span className="h-1.5 w-1.5 rounded-full bg-[#0E291E]" />}
                         </span>
                         <div className="ml-3.5 flex flex-col">
-                          <span className={cx('font-display text-[16px] transition-colors', selected ? 'text-[#E3B25A]' : 'text-white/85 group-hover:text-white')}>
+                          <span className={cx('font-editorial text-[15px] font-bold transition-colors', selected ? 'text-[#F5C044]' : 'text-white/90 group-hover:text-white')}>
                             {p.name}
                           </span>
-                          <span className="font-body text-[10px] text-white/60">
+                          <span className="font-editorial text-[11px] text-white/65">
                             {p.calories} kcal · {p.protein} protein
                           </span>
                         </div>
-                        <span className="leader text-white/15" />
-                        <span className={cx('shrink-0 font-display text-[15px] tabular-nums', selected ? 'text-[#E3B25A]' : 'text-white/55')}>
+                        <span className="leader text-white/20" />
+                        <span className={cx('shrink-0 font-editorial text-[15px] font-bold tabular-nums', selected ? 'text-[#F5C044]' : 'text-white/75')}>
                           {gbp(p.price)}
                         </span>
                       </button>
@@ -402,19 +404,19 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                           className={cx(
                             'flex w-full items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left transition-all disabled:cursor-not-allowed disabled:opacity-35',
                             on
-                              ? 'border-[#E3B25A] bg-[#E3B25A] text-[#1E1E1C]'
-                              : 'border-white/15 bg-white/[0.025] text-white/85 hover:border-white/30',
+                              ? 'border-[#F5C044] bg-[#F5C044] text-[#0E291E]'
+                              : 'border-white/15 bg-white/5 text-white/90 hover:border-white/35',
                           )}
                         >
                           <div>
-                            <p className="font-body text-[12px] font-semibold">{t.label}</p>
+                            <p className="font-editorial text-[13px] font-bold">{t.label}</p>
                             {t.calories && (
-                              <p className={cx('font-body text-[10px]', on ? 'text-[#1E1E1C]/70' : 'text-white/60')}>
+                              <p className={cx('font-editorial text-[11px]', on ? 'text-[#0E291E]/75' : 'text-white/65')}>
                                 +{t.calories} kcal · +{t.protein}g protein
                               </p>
                             )}
                           </div>
-                          <span className={cx('font-body text-[11px] tabular-nums font-semibold shrink-0', on ? 'text-[#1E1E1C]' : 'text-[#E3B25A]')}>
+                          <span className={cx('font-editorial text-[12px] tabular-nums font-bold shrink-0', on ? 'text-[#0E291E]' : 'text-[#F5C044]')}>
                             {already ? 'Included' : `+${gbp(t.price)}`}
                           </span>
                         </button>
@@ -433,14 +435,14 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                   <button
                     type="button"
                     onClick={() => setSalads(FRESH_SALAD_OPTIONS.map((s) => s.id))}
-                    className="rounded-full bg-emerald-600/90 px-3 py-1 font-body text-[10px] font-semibold text-white hover:bg-emerald-500 transition"
+                    className="rounded-full bg-emerald-400 px-3 py-1 font-editorial text-[11px] font-bold text-[#0E291E] hover:bg-emerald-300 transition"
                   >
                     All Salad
                   </button>
                   <button
                     type="button"
                     onClick={() => setSalads([])}
-                    className="rounded-full border border-white/15 px-3 py-1 font-body text-[10px] font-medium text-white/65 hover:text-white transition"
+                    className="rounded-full border border-white/20 px-3 py-1 font-editorial text-[11px] font-semibold text-white/75 hover:text-white transition"
                   >
                     Clear
                   </button>
@@ -455,10 +457,10 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                       type="button"
                       onClick={() => toggle(salads, setSalads, s.id)}
                       className={cx(
-                        'rounded-xl border px-3 py-2 text-left font-body text-[11px] font-medium transition-all truncate',
+                        'rounded-xl border px-3 py-2 text-left font-editorial text-[11px] font-semibold transition-all truncate',
                         on
-                          ? 'border-emerald-400 bg-emerald-500 text-[#1E1E1C] font-semibold'
-                          : 'border-white/15 bg-white/[0.025] text-white/75 hover:border-white/30',
+                          ? 'border-emerald-300 bg-emerald-400 text-[#0E291E] font-bold'
+                          : 'border-white/15 bg-white/5 text-white/80 hover:border-white/35',
                       )}
                     >
                       {on ? '✓ ' : '+ '}{s.label}
@@ -481,10 +483,10 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                       onClick={() => toggle(sauces, setSauces, s.id)}
                       aria-pressed={on}
                       className={cx(
-                        'rounded-full border px-4 py-2 font-body text-[11px] font-semibold transition-all',
+                        'rounded-full border px-4 py-2 font-editorial text-[12px] font-bold transition-all',
                         on
-                          ? 'border-[#E3B25A] bg-[#E3B25A] text-[#1E1E1C]'
-                          : 'border-white/15 bg-white/[0.025] text-white/75 hover:border-white/30',
+                          ? 'border-[#F5C044] bg-[#F5C044] text-[#0E291E]'
+                          : 'border-white/15 bg-white/5 text-white/85 hover:border-white/35',
                       )}
                     >
                       {on ? `✓ ${s.label}` : s.label}
@@ -497,33 +499,33 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
             {/* Step 5: Meal Deal */}
             <div>
               <Step n={availableExtras.length > 0 ? '05' : '04'} label="Upgrade to Meal Deal" hint={`+${gbp(MEAL_DEAL.price)}`} />
-              <div className="mt-4 rounded-2xl border border-[#E3B25A]/25 bg-[#E3B25A]/[0.05] p-4 sm:p-5">
+              <div className="mt-4 rounded-2xl border border-[#F5C044]/30 bg-[#0E291E]/60 p-4 sm:p-5">
                 <label className="flex cursor-pointer items-start gap-3">
                   <input
                     type="checkbox"
                     checked={meal}
                     onChange={(e) => setMeal(e.target.checked)}
-                    className="mt-0.5 h-5 w-5 rounded accent-[#E3B25A]"
+                    className="mt-0.5 h-5 w-5 rounded accent-[#F5C044]"
                   />
                   <div className="flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-body text-[12px] font-bold uppercase tracking-[0.14em] text-[#E3B25A]">
+                      <span className="font-editorial text-[13px] font-bold text-[#F5C044]">
                         {MEAL_DEAL.label} (+{gbp(MEAL_DEAL.price)})
                       </span>
-                      <span className="rounded-full bg-[#E3B25A] px-2.5 py-0.5 font-body text-[9px] font-bold uppercase text-[#1E1E1C]">
+                      <span className="rounded-full bg-[#F5C044] px-2.5 py-0.5 font-editorial text-[10px] font-extrabold text-[#0E291E]">
                         {MEAL_DEAL.saving}
                       </span>
                     </div>
-                    <p className="mt-1 font-body text-[12px] text-white/65">
+                    <p className="mt-1 font-editorial text-[12px] text-white/75">
                       {MEAL_DEAL.detail}.
                     </p>
                   </div>
                 </label>
 
                 {meal && (
-                  <div className="mt-4 space-y-4 border-t border-white/10 pt-4">
+                  <div className="mt-4 space-y-4 border-t border-white/15 pt-4">
                     <div>
-                      <span className="block font-body text-[10px] font-bold uppercase tracking-[0.16em] text-[#E3B25A]">
+                      <span className="block font-editorial text-[11px] font-bold uppercase tracking-[0.14em] text-[#F5C044]">
                         1. Choose Cold Drink
                       </span>
                       <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -535,10 +537,10 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                               type="button"
                               onClick={() => setMealDrink(drink.id)}
                               className={cx(
-                                'rounded-xl border px-3 py-2 text-left font-body text-[11px] font-semibold transition',
+                                'rounded-xl border px-3 py-2 text-left font-editorial text-[11px] font-bold transition',
                                 isSelected
-                                  ? 'border-[#E3B25A] bg-[#E3B25A] text-[#1E1E1C]'
-                                  : 'border-white/15 bg-white/[0.03] text-white/80 hover:border-white/30',
+                                  ? 'border-[#F5C044] bg-[#F5C044] text-[#0E291E]'
+                                  : 'border-white/15 bg-white/5 text-white/85 hover:border-white/35',
                               )}
                             >
                               {isSelected ? '✓ ' : ''}{drink.name}
@@ -549,7 +551,7 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                     </div>
 
                     <div>
-                      <span className="block font-body text-[10px] font-bold uppercase tracking-[0.16em] text-[#E3B25A]">
+                      <span className="block font-editorial text-[11px] font-bold uppercase tracking-[0.14em] text-[#F5C044]">
                         2. Choose Crisps or Chocolate
                       </span>
                       <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[175px] overflow-y-auto pr-1 no-scrollbar">
@@ -561,14 +563,14 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                               type="button"
                               onClick={() => setMealSnack(snack.id)}
                               className={cx(
-                                'flex items-center justify-between rounded-xl border px-3 py-2 text-left font-body text-[11px] font-semibold transition',
+                                'flex items-center justify-between rounded-xl border px-3 py-2 text-left font-editorial text-[11px] font-bold transition',
                                 isSelected
-                                  ? 'border-[#E3B25A] bg-[#E3B25A] text-[#1E1E1C]'
-                                  : 'border-white/15 bg-white/[0.03] text-white/80 hover:border-white/30',
+                                  ? 'border-[#F5C044] bg-[#F5C044] text-[#0E291E]'
+                                  : 'border-white/15 bg-white/5 text-white/85 hover:border-white/35',
                               )}
                             >
                               <span className="truncate pr-1">{isSelected ? '✓ ' : ''}{snack.name}</span>
-                              <span className={cx('text-[9px] uppercase shrink-0', isSelected ? 'text-[#1E1E1C]/70' : 'text-white/60')}>
+                              <span className={cx('text-[9px] uppercase shrink-0', isSelected ? 'text-[#0E291E]/70' : 'text-white/65')}>
                                 {snack.type}
                               </span>
                             </button>
@@ -583,7 +585,7 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
 
             {/* Notes */}
             <div>
-              <label htmlFor="builder-notes" className="block font-body text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">
+              <label htmlFor="builder-notes" className="block font-editorial text-[11px] font-bold uppercase tracking-[0.18em] text-white/70">
                 Kitchen Notes / Allergens
               </label>
               <input
@@ -592,20 +594,20 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="e.g. Extra crispy skin, sauce on the side..."
-                className="mt-2 w-full rounded-xl border border-white/15 bg-white/[0.03] px-4 py-2.5 font-body text-[13px] text-white placeholder:text-white/60 focus:border-[#E3B25A] focus:outline-none"
+                className="mt-2 w-full rounded-xl border border-white/15 bg-[#0E291E]/70 px-4 py-2.5 font-editorial text-[13px] text-white placeholder:text-white/55 focus:border-[#F5C044] focus:outline-none"
               />
             </div>
 
             {/* Fulfillment & Add Bar */}
-            <div className="rounded-2xl border border-white/10 bg-[#1E1E1C] p-5 space-y-5">
+            <div className="rounded-[24px] border border-white/15 bg-[#0E291E] p-5 space-y-5">
               <FulfillmentSwitcher variant="expanded" showTiming={true} tone="dark" />
 
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-5">
                 <div>
-                  <p className="font-body text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">
+                  <p className="font-editorial text-[11px] font-bold uppercase tracking-[0.18em] text-white/65">
                     Custom Total
                   </p>
-                  <p className="display text-3xl text-[#E3B25A] tabular-nums">{gbp(total)}</p>
+                  <p className="font-editorial text-3xl font-extrabold text-[#F5C044] tabular-nums">{gbp(total)}</p>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -613,13 +615,13 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                     <button
                       type="button"
                       onClick={() => { setExtras([]); setSalads([]); setSauces([]); setMeal(false); setNotes(''); setActivePreset(null) }}
-                      className="font-body text-[11px] font-semibold uppercase tracking-[0.16em] text-white/60 transition hover:text-white"
+                      className="font-editorial text-[12px] font-bold text-white/70 transition hover:text-white"
                     >
                       Reset
                     </button>
                   )}
                   {isOutOfStock ? (
-                    <div className="rounded-full bg-rose-500/15 border border-rose-400/35 px-7 py-3.5 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-rose-300">
+                    <div className="rounded-full bg-rose-500/20 border border-rose-400/35 px-7 py-3.5 font-editorial text-[12px] font-bold text-rose-200">
                       {base.name} is sold out today
                     </div>
                   ) : (
@@ -637,7 +639,7 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                         })
                         open()
                       }}
-                      className="rounded-full bg-[#E3B25A] px-8 py-4 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-[#1E1E1C] transition hover:bg-[#E3B25A] active:scale-[0.98]"
+                      className="rounded-full bg-[#F5C044] px-8 py-4 font-editorial text-[13px] font-extrabold text-[#0E291E] transition hover:bg-[#f7cc63] active:scale-[0.98] shadow-lg"
                     >
                       {fulfilment === 'delivery' ? `Add for Delivery · ${gbp(total)} →` : `Add for Pick Up · ${gbp(total)} →`}
                     </button>
@@ -655,12 +657,12 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
 function Step({ n, label, hint }: { n: string; label: string; hint?: string }) {
   return (
     <div className="flex items-baseline gap-2.5">
-      <span className="font-mono text-[11px] text-[#E3B25A]">{n}</span>
-      <span className="h-px w-4 bg-[#E3B25A]/40 self-center" aria-hidden />
-      <span className="font-body text-[11px] font-semibold uppercase tracking-[0.2em] text-white">
+      <span className="font-mono text-[11px] font-bold text-[#F5C044]">{n}</span>
+      <span className="h-px w-4 bg-[#F5C044]/40 self-center" aria-hidden="true" />
+      <span className="font-editorial text-[12px] font-bold uppercase tracking-[0.16em] text-white">
         {label}
       </span>
-      {hint && <span className="font-body text-[11px] text-white/60">· {hint}</span>}
+      {hint && <span className="font-editorial text-[12px] text-white/65">· {hint}</span>}
     </div>
   )
 }

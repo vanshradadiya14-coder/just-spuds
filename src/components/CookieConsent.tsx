@@ -74,24 +74,24 @@ function ConsentBar({ onChoose }: { onChoose: (value: Consent) => void }) {
       ref={ref}
       role="region"
       aria-label="Cookie choice"
-      className="fixed inset-x-3 bottom-[calc(max(var(--dock-h,0px),var(--orderbar-h,0px))+10px)] z-50 rounded-2xl border border-white/15 bg-[#1E1E1C]/95 px-4 py-3 text-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.55)] backdrop-blur-xl animate-rise sm:inset-x-auto sm:left-6 sm:max-w-md"
+      className="fixed inset-x-3 bottom-[calc(max(var(--dock-h,0px),var(--orderbar-h,0px))+10px)] z-50 rounded-2xl border border-white/15 bg-[#0E291E]/95 px-4 py-3 text-white shadow-[0_18px_40px_-10px_rgba(14,41,30,0.6)] backdrop-blur-xl animate-rise sm:inset-x-auto sm:left-6 sm:max-w-md"
     >
       <div className="flex flex-col gap-2.5 min-[440px]:flex-row min-[440px]:items-center">
-        <p className="flex-1 font-body text-[12px] leading-snug text-white/75">
+        <p className="flex-1 font-editorial text-[12px] leading-snug text-white/80">
           Can we use analytics cookies to improve our storefront? No ads, never sold.
         </p>
         <div className="flex shrink-0 justify-end gap-2">
           <button
             type="button"
             onClick={() => onChoose('denied')}
-            className="rounded-full border border-white/20 px-3.5 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.14em] text-white/75 hover:bg-white/10 transition"
+            className="rounded-full border border-white/25 px-3.5 py-1.5 font-editorial text-[11px] font-semibold text-white/85 hover:bg-white/10 transition"
           >
             Decline
           </button>
           <button
             type="button"
             onClick={() => onChoose('granted')}
-            className="rounded-full bg-[#E3B25A] px-4 py-1.5 font-body text-[10px] font-bold uppercase tracking-[0.14em] text-[#1E1E1C] hover:bg-[#E3B25A] transition"
+            className="rounded-full bg-[#F5C044] px-4 py-1.5 font-editorial text-[11px] font-extrabold text-[#0E291E] hover:bg-[#f7cc63] transition"
           >
             Accept
           </button>

@@ -48,11 +48,11 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
       aria-modal="true"
       aria-label="Allergen & Nutritional Information"
     >
-      <div className="relative w-full max-w-4xl overflow-hidden rounded-3xl bg-white text-ink shadow-2xl border border-[#C59A45]/20 my-auto flex flex-col max-h-[90vh]">
+      <div className="relative w-full max-w-4xl overflow-hidden rounded-3xl bg-white text-ink shadow-2xl border border-[#D9A430]/20 my-auto flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-ink/10 bg-[#F8F4EC]/70 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-ink/10 bg-[#FAF8F4]/70 px-6 py-4">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#E3B25A] text-xl shadow-glow">
+            <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#F5C044] text-xl shadow-glow">
               🛡️
             </span>
             <div>
@@ -79,13 +79,13 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-ink/10 px-6 bg-[#F5F4F1]/40">
+        <div className="flex border-b border-ink/10 px-6 bg-[#FAF8F4]/40">
           <button
             type="button"
             onClick={() => setActiveTab('matrix')}
             className={`py-3 px-4 font-body text-xs font-bold border-b-2 transition-all ${
               activeTab === 'matrix'
-                ? 'border-[#C59A45] text-ink font-black'
+                ? 'border-[#D9A430] text-ink font-black'
                 : 'border-transparent text-slate-500 hover:text-ink'
             }`}
           >
@@ -96,7 +96,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
             onClick={() => setActiveTab('disclaimer')}
             className={`py-3 px-4 font-body text-xs font-bold border-b-2 transition-all ${
               activeTab === 'disclaimer'
-                ? 'border-[#C59A45] text-ink font-black'
+                ? 'border-[#D9A430] text-ink font-black'
                 : 'border-transparent text-slate-500 hover:text-ink'
             }`}
           >
@@ -109,16 +109,16 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
           {activeTab === 'matrix' ? (
             <>
               {/* Filter Controls */}
-              <div className="rounded-2xl border border-[#DDC08A]/60 bg-[#F8F4EC]/50 p-4 space-y-3">
+              <div className="rounded-2xl border border-[#F7CC63]/60 bg-[#FAF8F4]/50 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-body text-xs font-black uppercase tracking-wider text-[#5E3A14]">
+                  <span className="font-body text-xs font-black uppercase tracking-wider text-[#0E291E]">
                     Step 1: Select Allergens to Exclude:
                   </span>
                   {(selectedAllergens.length > 0 || dietaryFilter !== 'all') && (
                     <button
                       type="button"
                       onClick={clearFilters}
-                      className="font-body text-[11px] font-bold text-[#7E4A19] underline hover:text-[#3D2610]"
+                      className="font-body text-[11px] font-bold text-[#1D5C3E] underline hover:text-[#0E291E]"
                     >
                       Clear All Filters ({selectedAllergens.length} active)
                     </button>
@@ -136,7 +136,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
                         className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-body text-[11px] font-bold transition-all ${
                           isSelected
                             ? 'bg-rose-500 text-white shadow-sm ring-2 ring-rose-300'
-                            : 'bg-white border border-slate-200 text-slate-700 hover:border-[#E3B25A]'
+                            : 'bg-white border border-slate-200 text-slate-700 hover:border-[#F5C044]'
                         }`}
                       >
                         <span>{all.icon}</span>
@@ -148,7 +148,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
                 </div>
 
                 {/* Dietary Preference Filter */}
-                <div className="pt-2 border-t border-[#E8D7B5]/60 flex flex-wrap items-center gap-2">
+                <div className="pt-2 border-t border-[#E2DDD2]/60 flex flex-wrap items-center gap-2">
                   <span className="font-body text-[11px] font-bold text-slate-600">Dietary:</span>
                   {(['all', 'veg', 'gf', 'halal'] as const).map((mode) => (
                     <button
@@ -197,7 +197,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
                   </thead>
                   <tbody className="divide-y divide-ink/5">
                     {filteredProducts.map((p) => (
-                      <tr key={p.id} className="hover:bg-[#F8F4EC]/40 transition">
+                      <tr key={p.id} className="hover:bg-[#FAF8F4]/40 transition">
                         <td className="py-3 px-4 font-bold text-ink">
                           {p.name}
                         </td>
@@ -222,7 +222,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
                                 </span>
                               ))}
                               {!p.glutenFree && !listedAllergens(p).some((a) => /gluten|wheat/i.test(a)) && (
-                                <span className="rounded bg-[#F8F4EC] border border-[#E8D7B5] px-2 py-0.5 text-[10px] font-bold text-[#7E4A19]">
+                                <span className="rounded bg-[#FAF8F4] border border-[#E2DDD2] px-2 py-0.5 text-[10px] font-bold text-[#1D5C3E]">
                                   Not gluten-free
                                 </span>
                               )}
@@ -230,7 +230,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
                           ) : hasAllergenInfo(p) ? (
                             <span className="text-emerald-700 font-bold text-[11px]">None of the 14 listed</span>
                           ) : (
-                            <span className="text-[#9A5B1E] font-bold text-[11px]">Ask staff before ordering</span>
+                            <span className="text-[#1D5C3E] font-bold text-[11px]">Ask staff before ordering</span>
                           )}
                         </td>
                         <td className="py-3 px-3">
@@ -241,7 +241,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
                               </span>
                             )}
                             {p.glutenFree && (
-                              <span className="rounded bg-[#F8F4EC] text-[#7E4A19] px-1.5 py-0.5 text-[9px] font-bold">
+                              <span className="rounded bg-[#FAF8F4] text-[#1D5C3E] px-1.5 py-0.5 text-[9px] font-bold">
                                 🌾 GF
                               </span>
                             )}
@@ -259,7 +259,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
               </div>
 
               {/* Toppings / Extras Matrix */}
-              <div className="rounded-2xl border border-ink/10 p-4 bg-[#F5F4F1]/60 space-y-2">
+              <div className="rounded-2xl border border-ink/10 p-4 bg-[#FAF8F4]/60 space-y-2">
                 <h4 className="font-body text-xs font-black uppercase tracking-wider text-ink">
                   🥔 Spud Toppings &amp; Extra Fillings Allergen Matrix:
                 </h4>
@@ -268,7 +268,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
                     <div key={ex.id} className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs text-xs">
                       <div className="flex justify-between font-bold text-ink">
                         <span>{ex.label}</span>
-                        <span className="text-[#9A5B1E]">{gbp(ex.price)}</span>
+                        <span className="text-[#1D5C3E]">{gbp(ex.price)}</span>
                       </div>
                       <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
                         <span>{ex.dietary || 'Standard'}</span>
@@ -284,7 +284,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
           ) : (
             /* Kitchen Protocols & Natasha's Law Policy */
             <div className="space-y-5 text-sm font-body text-slate-700 leading-relaxed">
-              <div className="rounded-2xl border border-[#E3B25A]/40 bg-[#F8F4EC]/60 p-5">
+              <div className="rounded-2xl border border-[#F5C044]/40 bg-[#FAF8F4]/60 p-5">
                 <h4 className="font-bold text-base text-ink mb-2">
                   📜 Natasha&rsquo;s Law (Food Information Amendment) Commitment
                 </h4>
@@ -314,14 +314,14 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
 
               <div className="rounded-2xl bg-ink text-white p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div>
-                  <h5 className="font-bold text-base text-[#DDC08A]">Need specific dietary accommodation?</h5>
+                  <h5 className="font-bold text-base text-[#F7CC63]">Need specific dietary accommodation?</h5>
                   <p className="text-xs text-white/80 mt-1">
                     Speak directly with our Duty Kitchen Manager before placing your order:
                   </p>
                 </div>
                 <a
                   href="tel:+441296423456"
-                  className="rounded-full bg-[#E3B25A] px-5 py-2.5 font-body text-xs font-bold text-ink hover:bg-[#DDC08A] transition shrink-0"
+                  className="rounded-full bg-[#F5C044] px-5 py-2.5 font-body text-xs font-bold text-ink hover:bg-[#F7CC63] transition shrink-0"
                 >
                   📞 Call Store: 01296 423456
                 </a>

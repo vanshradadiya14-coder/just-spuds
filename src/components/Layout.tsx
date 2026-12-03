@@ -61,7 +61,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   useOrderNotifications()
 
   return (
-    <div className="min-h-screen bg-[#F5F4F1] text-[#1E1E1C] selection:bg-[#E3B25A]/40 selection:text-[#1E1E1C]">
+    <div className="min-h-screen bg-[#FAF8F4] text-[#0E291E] selection:bg-[#F5C044]/50 selection:text-[#0E291E]">
       <div className="grain" aria-hidden />
       <Navbar />
       <ScrollProgress />

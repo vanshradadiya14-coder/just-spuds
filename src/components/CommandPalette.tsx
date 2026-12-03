@@ -56,7 +56,7 @@ export default function CommandPalette({ isOpen, onClose, onOpen }: CommandPalet
   }, [products, query])
 
   const quickLinks = [
-    { label: 'Craft Your Own Spud', path: '/build', desc: 'Build your meal from scratch with custom toppings' },
+    { label: 'Build Your Own Spud', path: '/build', desc: 'Build your meal from scratch with custom toppings' },
     { label: 'Visit Market Square', path: '/find-us', desc: `Aylesbury HP20 1SN · ${getOpeningHours().week}` },
     { label: 'Track Live Order', path: '/track', desc: 'Check live oven and delivery progress' },
     { label: 'Our Heritage Story', path: '/story', desc: 'British baked potato tradition since 1851' },
@@ -78,7 +78,7 @@ export default function CommandPalette({ isOpen, onClose, onOpen }: CommandPalet
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="fixed inset-0 bg-[#1E1E1C]/75 backdrop-blur-sm"
+          className="fixed inset-0 bg-[#0E291E]/75 backdrop-blur-sm"
         />
 
         <motion.div
@@ -86,10 +86,10 @@ export default function CommandPalette({ isOpen, onClose, onOpen }: CommandPalet
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.96, opacity: 0, y: -12 }}
           transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-10 w-full max-w-2xl overflow-hidden rounded-[26px] border border-white/15 bg-[#1E1E1C] shadow-2xl text-white"
+          className="relative z-10 w-full max-w-2xl overflow-hidden rounded-[28px] border border-white/15 bg-[#0E291E] shadow-2xl text-white"
         >
-          <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
-            <svg className="h-4 w-4 text-[#E3B25A] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <div className="flex items-center gap-3 border-b border-white/15 px-5 py-4">
+            <svg className="h-4 w-4 text-[#F5C044] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7.5" />
               <path d="m20 20-3.8-3.8" />
             </svg>
@@ -98,13 +98,13 @@ export default function CommandPalette({ isOpen, onClose, onOpen }: CommandPalet
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search spuds, paninis, salads, order tracker..."
-              className="flex-1 bg-transparent font-body text-[15px] text-white placeholder:text-white/60 focus:outline-none"
+              placeholder="Search fluffy spuds, paninis, salads, order tracker..."
+              className="flex-1 bg-transparent font-editorial text-[15px] text-white placeholder:text-white/60 focus:outline-none"
             />
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1 font-mono text-[10px] text-white/60 hover:text-white"
+              className="rounded-lg border border-white/15 bg-white/5 px-2.5 py-1 font-mono text-[10px] text-white/70 hover:text-white"
             >
               ESC
             </button>
@@ -113,7 +113,7 @@ export default function CommandPalette({ isOpen, onClose, onOpen }: CommandPalet
           <div className="max-h-[60vh] overflow-y-auto p-4 sm:p-5 space-y-5">
             {filteredProducts.length > 0 && (
               <div>
-                <span className="px-1 font-body text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E3B25A]/85">
+                <span className="px-1 font-editorial text-[11px] font-bold uppercase tracking-[0.18em] text-[#F5C044]">
                   Menu ({filteredProducts.length})
                 </span>
                 <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -125,20 +125,20 @@ export default function CommandPalette({ isOpen, onClose, onOpen }: CommandPalet
                         onClose()
                         navigate(`/menu/${product.id}`)
                       }}
-                      className="group flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2.5 text-left hover:border-[#E3B25A]/40 hover:bg-white/[0.07] transition"
+                      className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-[#163829] p-2.5 text-left hover:border-[#F5C044]/50 hover:bg-[#1B4433] transition"
                     >
-                      <div className="h-12 w-12 rounded-xl overflow-hidden bg-black/40 shrink-0">
+                      <div className="h-12 w-12 rounded-xl overflow-hidden bg-black/30 shrink-0">
                         <SmartImage src={product.image} alt={product.name} className="h-full w-full" cover />
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="font-display text-[15px] text-white truncate group-hover:text-[#E3B25A]">
+                        <p className="font-editorial text-[14px] font-bold text-white truncate group-hover:text-[#F5C044]">
                           {product.name}
                         </p>
                         <div className="flex items-center justify-between mt-0.5">
-                          <span className="font-body text-[10px] uppercase tracking-wider text-white/60">
+                          <span className="font-editorial text-[10px] uppercase tracking-wider text-white/65">
                             {product.category.replace('_', ' ')}
                           </span>
-                          <span className="font-display text-sm text-[#E3B25A] tabular-nums">
+                          <span className="font-editorial text-sm font-extrabold text-[#F5C044] tabular-nums">
                             {gbp(product.price)}
                           </span>
                         </div>
@@ -151,7 +151,7 @@ export default function CommandPalette({ isOpen, onClose, onOpen }: CommandPalet
 
             {filteredQuickLinks.length > 0 && (
               <div>
-                <span className="px-1 font-body text-[10px] font-semibold uppercase tracking-[0.2em] text-white/60">
+                <span className="px-1 font-editorial text-[11px] font-bold uppercase tracking-[0.18em] text-white/65">
                   Pages
                 </span>
                 <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -163,10 +163,10 @@ export default function CommandPalette({ isOpen, onClose, onOpen }: CommandPalet
                         onClose()
                         navigate(link.path)
                       }}
-                      className="flex flex-col rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-left hover:border-[#E3B25A]/40 hover:bg-white/[0.07] transition"
+                      className="flex flex-col rounded-2xl border border-white/10 bg-[#163829] p-3 text-left hover:border-[#F5C044]/50 hover:bg-[#1B4433] transition"
                     >
-                      <span className="font-body text-xs font-semibold text-white">{link.label}</span>
-                      <span className="mt-0.5 font-body text-[11px] text-white/60">{link.desc}</span>
+                      <span className="font-editorial text-xs font-bold text-white">{link.label}</span>
+                      <span className="mt-0.5 font-editorial text-[11px] text-white/70">{link.desc}</span>
                     </button>
                   ))}
                 </div>
@@ -175,8 +175,8 @@ export default function CommandPalette({ isOpen, onClose, onOpen }: CommandPalet
 
             {filteredProducts.length === 0 && filteredQuickLinks.length === 0 && (
               <div className="py-10 text-center">
-                <p className="font-display text-lg text-white/80">No results for &ldquo;{query}&rdquo;</p>
-                <p className="mt-1 font-body text-xs text-white/60">Try searching for cheddar, chilli, panini, or salad.</p>
+                <p className="font-editorial text-lg font-bold text-white/85">No results for &ldquo;{query}&rdquo;</p>
+                <p className="mt-1 font-editorial text-xs text-white/65">Try searching for cheddar, chilli, panini, or salad.</p>
               </div>
             )}
           </div>

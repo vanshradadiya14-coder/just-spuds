@@ -40,27 +40,27 @@ export default function MobileAppDock() {
               <button
                 type="button"
                 onClick={open}
-                className="w-full flex items-center justify-between rounded-full bg-[#1E1E1C] px-4 py-3 text-white shadow-[0_14px_34px_-8px_rgba(20,17,15,0.5)] border border-white/15 active:scale-[0.98] transition-transform"
+                className="w-full flex items-center justify-between rounded-full bg-[#0E291E] px-4 py-3 text-white shadow-[0_14px_34px_-8px_rgba(14,41,30,0.55)] border border-white/15 active:scale-[0.98] transition-transform"
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="grid h-6 min-w-6 px-1.5 place-items-center rounded-full bg-[#E3B25A] text-[11px] font-bold text-[#1E1E1C]">
+                  <span className="grid h-6 min-w-6 px-1.5 place-items-center rounded-full bg-[#F5C044] text-[11px] font-extrabold text-[#0E291E]">
                     {count}
                   </span>
-                  <span className="font-body text-[11px] font-bold uppercase tracking-[0.16em]">
+                  <span className="font-editorial text-[12px] font-bold">
                     View Bag
                   </span>
                   {!isOnlineOrderingEnabled && (
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#E3B25A]">
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-[#F5C044]">
                       Preview
                     </span>
                   )}
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="font-display text-base text-[#E3B25A] tabular-nums">
+                  <span className="font-editorial text-base font-extrabold text-[#F5C044] tabular-nums">
                     {gbp(finalTotal)}
                   </span>
-                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-white/70" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-white/75" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M6 3l5 5-5 5" />
                   </svg>
                 </div>
@@ -71,7 +71,7 @@ export default function MobileAppDock() {
 
         {/* Minimalist Bottom Navigation Bar */}
         <nav
-          className="border-t border-[#1E1E1C]/10 bg-[#F5F4F1]/95 px-2 pt-2 pb-[max(0.55rem,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(20,17,15,0.05)] backdrop-blur-xl short:hidden"
+          className="border-t border-[#0E291E]/10 bg-[#FAF8F4]/95 px-2 pt-2 pb-[max(0.55rem,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(14,41,30,0.06)] backdrop-blur-xl short:hidden"
           aria-label="Mobile Navigation"
         >
           <div className="grid grid-cols-5 items-center">
@@ -79,64 +79,64 @@ export default function MobileAppDock() {
               to="/"
               className={cx(
                 'flex flex-col items-center justify-center py-1 transition-all active:scale-90',
-                isHome ? 'text-[#1E1E1C]' : 'text-[#8C8177]',
+                isHome ? 'text-[#0E291E]' : 'text-[#5A6560]',
               )}
             >
-              <HomeIcon className={cx('h-[19px] w-[19px] mb-1', isHome ? 'stroke-[2]' : 'stroke-[1.5]')} />
-              <span className={cx('font-body text-[9px] uppercase tracking-[0.12em]', isHome ? 'font-bold' : 'font-medium')}>Home</span>
-              <span className={cx('mt-1 h-1 w-1 rounded-full transition-opacity', isHome ? 'bg-amber-600 opacity-100' : 'opacity-0')} />
+              <HomeIcon className={cx('h-[19px] w-[19px] mb-1', isHome ? 'stroke-[2.2]' : 'stroke-[1.6]')} />
+              <span className={cx('font-editorial text-[10px]', isHome ? 'font-extrabold' : 'font-semibold')}>Home</span>
+              <span className={cx('mt-1 h-1 w-1 rounded-full transition-opacity', isHome ? 'bg-[#1D5C3E] opacity-100' : 'opacity-0')} />
             </Link>
 
             <Link
               to="/menu"
               className={cx(
                 'flex flex-col items-center justify-center py-1 transition-all active:scale-90',
-                isMenu ? 'text-[#1E1E1C]' : 'text-[#8C8177]',
+                isMenu ? 'text-[#0E291E]' : 'text-[#5A6560]',
               )}
             >
-              <MenuIcon className={cx('h-[19px] w-[19px] mb-1', isMenu ? 'stroke-[2]' : 'stroke-[1.5]')} />
-              <span className={cx('font-body text-[9px] uppercase tracking-[0.12em]', isMenu ? 'font-bold' : 'font-medium')}>Menu</span>
-              <span className={cx('mt-1 h-1 w-1 rounded-full transition-opacity', isMenu ? 'bg-amber-600 opacity-100' : 'opacity-0')} />
+              <MenuIcon className={cx('h-[19px] w-[19px] mb-1', isMenu ? 'stroke-[2.2]' : 'stroke-[1.6]')} />
+              <span className={cx('font-editorial text-[10px]', isMenu ? 'font-extrabold' : 'font-semibold')}>Menu</span>
+              <span className={cx('mt-1 h-1 w-1 rounded-full transition-opacity', isMenu ? 'bg-[#1D5C3E] opacity-100' : 'opacity-0')} />
             </Link>
 
             <Link
               to="/build"
               className={cx(
                 'flex flex-col items-center justify-center py-1 transition-all active:scale-90',
-                isBuild ? 'text-[#1E1E1C]' : 'text-[#8C8177]',
+                isBuild ? 'text-[#0E291E]' : 'text-[#5A6560]',
               )}
             >
-              <BuildIcon className={cx('h-[19px] w-[19px] mb-1', isBuild ? 'stroke-[2]' : 'stroke-[1.5]')} />
-              <span className={cx('font-body text-[9px] uppercase tracking-[0.12em]', isBuild ? 'font-bold' : 'font-medium')}>Build</span>
-              <span className={cx('mt-1 h-1 w-1 rounded-full transition-opacity', isBuild ? 'bg-amber-600 opacity-100' : 'opacity-0')} />
+              <BuildIcon className={cx('h-[19px] w-[19px] mb-1', isBuild ? 'stroke-[2.2]' : 'stroke-[1.6]')} />
+              <span className={cx('font-editorial text-[10px]', isBuild ? 'font-extrabold' : 'font-semibold')}>Build</span>
+              <span className={cx('mt-1 h-1 w-1 rounded-full transition-opacity', isBuild ? 'bg-[#1D5C3E] opacity-100' : 'opacity-0')} />
             </Link>
 
             <Link
               to="/find-us"
               className={cx(
                 'flex flex-col items-center justify-center py-1 transition-all active:scale-90',
-                isFindUs ? 'text-[#1E1E1C]' : 'text-[#8C8177]',
+                isFindUs ? 'text-[#0E291E]' : 'text-[#5A6560]',
               )}
             >
-              <ShopIcon className={cx('h-[19px] w-[19px] mb-1', isFindUs ? 'stroke-[2]' : 'stroke-[1.5]')} />
-              <span className={cx('font-body text-[9px] uppercase tracking-[0.12em]', isFindUs ? 'font-bold' : 'font-medium')}>Visit</span>
-              <span className={cx('mt-1 h-1 w-1 rounded-full transition-opacity', isFindUs ? 'bg-amber-600 opacity-100' : 'opacity-0')} />
+              <ShopIcon className={cx('h-[19px] w-[19px] mb-1', isFindUs ? 'stroke-[2.2]' : 'stroke-[1.6]')} />
+              <span className={cx('font-editorial text-[10px]', isFindUs ? 'font-extrabold' : 'font-semibold')}>Visit</span>
+              <span className={cx('mt-1 h-1 w-1 rounded-full transition-opacity', isFindUs ? 'bg-[#1D5C3E] opacity-100' : 'opacity-0')} />
             </Link>
 
             <button
               type="button"
               onClick={open}
-              className="relative flex flex-col items-center justify-center py-1 text-[#6B6862] hover:text-[#1E1E1C] transition-all active:scale-90"
+              className="relative flex flex-col items-center justify-center py-1 text-[#5A6560] hover:text-[#0E291E] transition-all active:scale-90"
             >
               <div className="relative mb-1">
-                <BagDockIcon className="h-[19px] w-[19px] stroke-[1.5]" />
+                <BagDockIcon className="h-[19px] w-[19px] stroke-[1.6]" />
                 {count > 0 && (
-                  <span className="absolute -top-1.5 -right-2 grid h-4 min-w-4 px-1 place-items-center rounded-full bg-amber-500 font-body text-[9px] font-bold text-[#1E1E1C]">
+                  <span className="absolute -top-1.5 -right-2 grid h-4 min-w-4 px-1 place-items-center rounded-full bg-[#F5C044] font-editorial text-[9px] font-extrabold text-[#0E291E]">
                     {count}
                   </span>
                 )}
               </div>
-              <span className="font-body text-[9px] uppercase tracking-[0.12em] font-medium">Bag</span>
+              <span className="font-editorial text-[10px] font-semibold">Bag</span>
               <span className="mt-1 h-1 w-1 rounded-full opacity-0" />
             </button>
           </div>

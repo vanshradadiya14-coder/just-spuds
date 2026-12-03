@@ -8,26 +8,26 @@ export default function BuildPage() {
   const { fulfilment } = useCart()
 
   useDocumentMeta({
-    title: 'Craft Your Own Spud — Build Your Fresh Baked Potato',
+    title: 'Build Your Own Spud — Fluffy Oven-Baked Jacket Potatoes',
     description:
-      'Customise your hot oven-baked potato with fresh fillings, grated mature cheddar, baked beans, crispy bacon, and artisan dressings.',
+      'Customise your hot oven-baked potato with fresh fillings, grated mature cheddar, baked beans, crispy bacon, and house dressings.',
   })
 
   return (
-    <>
+    <div className="bg-[#FAF8F4] text-[#0E291E]">
       <PageHeader
-        ghost="CRAFT"
         eyebrow={fulfilment === 'delivery' ? 'Local Delivery Active' : 'Store Pick Up Active'}
-        title="Craft Your Spud"
+        title="Build your spud,"
         titleItalic="topped your way"
-        blurb="Start with a steaming British King Edward jacket potato or bowl, then layer melted cheeses, hearty fillings, fresh salads, and house dressings."
+        blurb="Start with a steaming, fluffy British King Edward jacket potato or bowl, then layer melted cheeses, hearty fillings, fresh salads, and house dressings."
+        compact
       />
-      <div className="border-b border-[#1E1E1C]/10 bg-[#EAE8E3] py-4">
-        <div className="mx-auto max-w-3xl px-4">
+      <div className="pb-6">
+        <div className="mx-auto max-w-3xl px-4 sm:px-8">
           <FulfillmentSwitcher tone="light" />
         </div>
       </div>
       <Builder embedded />
-    </>
+    </div>
   )
 }

@@ -35,7 +35,7 @@ export default function OnlineOrderingPausedModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
           transition={{ type: 'spring', duration: 0.45, bounce: 0.2 }}
-          className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-[#E3B25A]/30 bg-white p-6 sm:p-8 shadow-2xl text-slate-950 z-10"
+          className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-[#F5C044]/30 bg-white p-6 sm:p-8 shadow-2xl text-slate-950 z-10"
         >
           {/* Close button */}
           <button
@@ -51,12 +51,12 @@ export default function OnlineOrderingPausedModal({
 
           {/* Header Icon & Badges */}
           <div className="text-center">
-            <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F2EADB] text-[#A9772F] shadow-inner mb-3">
+            <div className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F2EFE8] text-[#1D5C3E] shadow-inner mb-3">
               <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" />
               </svg>
             </div>
-            <div className="inline-block rounded-full bg-[#C59A45]/15 border border-[#C59A45]/30 px-3.5 py-1 text-[#7E4A19] font-body text-[10px] font-black uppercase tracking-wider mb-2">
+            <div className="inline-block rounded-full bg-[#D9A430]/15 border border-[#D9A430]/30 px-3.5 py-1 text-[#1D5C3E] font-body text-[10px] font-black uppercase tracking-wider mb-2">
               Kitchen Launch Preparation
             </div>
             <h3 className="display text-2xl sm:text-3xl text-slate-950 leading-tight">
@@ -68,9 +68,9 @@ export default function OnlineOrderingPausedModal({
           </div>
 
           {/* In-Person Store Info Box */}
-          <div className="mt-6 rounded-2xl border border-[#E8D7B5]/60 bg-[#F8F4EC]/50 p-4 sm:p-5 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#5E3A14]">
-              <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#A9772F]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <div className="mt-6 rounded-2xl border border-[#E2DDD2]/60 bg-[#FAF8F4]/50 p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#0E291E]">
+              <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#1D5C3E]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
                 <circle cx="12" cy="10" r="3" />
               </svg>
@@ -85,7 +85,7 @@ export default function OnlineOrderingPausedModal({
               <p className="text-slate-500">Opposite Market Square clock tower</p>
             </div>
 
-            <div className="pt-2 border-t border-[#E8D7B5]/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px]">
+            <div className="pt-2 border-t border-[#E2DDD2]/50 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px]">
               <div className="flex items-center gap-1.5 font-semibold text-slate-700">
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2">
                   <circle cx="12" cy="12" r="10" />
@@ -95,7 +95,7 @@ export default function OnlineOrderingPausedModal({
               </div>
               <a
                 href="tel:01296423456"
-                className="font-bold text-[#7E4A19] hover:text-[#5E3A14] transition flex items-center gap-1"
+                className="font-bold text-[#1D5C3E] hover:text-[#0E291E] transition flex items-center gap-1"
               >
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
@@ -110,7 +110,7 @@ export default function OnlineOrderingPausedModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-full bg-[#E3B25A] py-3 px-5 font-body text-xs font-black uppercase tracking-wider text-slate-950 shadow-sm hover:bg-[#DDC08A] transition active:scale-98 text-center"
+              className="flex-1 rounded-full bg-[#F5C044] py-3 px-5 font-body text-xs font-black uppercase tracking-wider text-slate-950 shadow-sm hover:bg-[#F7CC63] transition active:scale-98 text-center"
             >
               Browse Menu &amp; Customise
             </button>

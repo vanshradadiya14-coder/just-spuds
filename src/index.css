@@ -26,9 +26,9 @@ html {
 }
 
 body {
-  background-color: #F5F4F1;
-  color: #191512;
-  font-family: 'Inter', system-ui, sans-serif;
+  background-color: #FAF8F4;
+  color: #0E291E;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   margin: 0;
@@ -45,25 +45,22 @@ input, select, textarea { min-width: 0; }
 }
 
 :focus-visible {
-  outline: 2px solid #E89C19;
+  outline: 2px solid #1D5C3E;
   outline-offset: 3px;
 }
-.on-dark :focus-visible { outline-color: #F5C249; }
+.on-dark :focus-visible { outline-color: #F5C044; }
 
-/* Sunlit Butter Cream Canvas — bright, appetizing, lets real food photography shine */
+/* Pure Gallery Porcelain Canvas — bright, airy, modern hospitality */
 .bg-stock {
-  background-color: #F5F4F1;
-  background-image:
-    radial-gradient(ellipse 75% 40% at 85% 0%, rgba(227, 178, 90, 0.11), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 10% 35%, rgba(234, 232, 227, 0.55), transparent 60%);
+  background-color: #FAF8F4;
 }
 
-/* Tailored British Midnight Navy (matched to the Just Spuds logo crest) */
+/* Velvet Botanical Forest Green — fresh, rich British craft contrast */
 .bg-ink-stock {
-  background-color: #1E1E1C;
+  background-color: #0E291E;
   background-image:
-    radial-gradient(ellipse 70% 55% at 82% 18%, rgba(227, 178, 90, 0.11), transparent 62%),
-    radial-gradient(ellipse 65% 60% at 12% 85%, rgba(64, 62, 56, 0.48), transparent 65%);
+    radial-gradient(ellipse 65% 55% at 80% 15%, rgba(245, 192, 68, 0.08), transparent 62%),
+    radial-gradient(ellipse 60% 60% at 15% 85%, rgba(29, 77, 56, 0.45), transparent 65%);
 }
 
 /* Dedicated High-Tech Commercial Portal Background (POS, KDS, Admin, Driver, CFD) */
@@ -307,18 +304,37 @@ input, select, textarea { min-width: 0; }
 .animate-spin-slow { animation: spin-slow 24s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .animate-spin-slow { animation: none; } }
 
+/* Customer editorial typography pair: sculptural geometric sans + high-fashion italic serif */
+.font-editorial {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  letter-spacing: -0.03em;
+}
+.font-serif-accent {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+/* Slow hero cinematic zoom */
+@keyframes hero-zoom {
+  0%   { transform: scale(1.0); }
+  100% { transform: scale(1.06); }
+}
+.animate-hero-zoom { animation: hero-zoom 18s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .animate-hero-zoom { animation: none; } }
+
 /* Subtle editorial card lift */
 .editorial-card {
   background: #FFFFFF;
-  border: 1px solid rgba(30, 30, 28, 0.09);
-  box-shadow: 0 2px 14px -4px rgba(30, 30, 28, 0.06);
+  border: 1px solid rgba(14, 41, 30, 0.08);
+  box-shadow: 0 2px 12px -4px rgba(14, 41, 30, 0.05);
   transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.35s ease;
 }
 .editorial-card:hover {
-  border-color: rgba(197, 154, 69, 0.38);
-  box-shadow: 0 22px 46px -18px rgba(30, 30, 28, 0.16);
+  border-color: rgba(14, 41, 30, 0.22);
+  box-shadow: 0 24px 48px -20px rgba(14, 41, 30, 0.16);
 }
 
 /* --------------------------------------------------------- hero object -- */

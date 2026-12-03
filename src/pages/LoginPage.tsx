@@ -529,32 +529,32 @@ export default function LoginPage() {
      - 1-Click Google sign in, customer favorites and order history.
      ========================================================================= */
   return (
-    <div className="relative min-h-[100svh] flex flex-col items-center justify-center bg-[#F5F4F1] px-4 py-12 select-none">
-      <div className="editorial-card w-full max-w-md rounded-[30px] p-8 sm:p-10 space-y-6">
+    <div className="relative min-h-[100svh] flex flex-col items-center justify-center bg-[#FAF8F4] px-4 py-12 select-none">
+      <div className="editorial-card w-full max-w-md rounded-[32px] p-8 sm:p-10 space-y-6">
         <div className="text-center">
           <img
             src="/assets/brand/logo.png"
             alt="Just Spuds"
-            className="mx-auto mb-4 h-16 w-16 rounded-full object-cover ring-2 ring-[#1E1E1C]/10 shadow-sm"
+            className="mx-auto mb-4 h-16 w-16 rounded-full object-cover ring-2 ring-[#0E291E]/10 shadow-sm"
           />
-          <p className="font-body text-[10px] font-bold uppercase tracking-[0.26em] text-[#9A5B1E]">
+          <p className="font-editorial text-[11px] font-bold uppercase tracking-[0.22em] text-[#1D5C3E]">
             Just Spuds · Aylesbury
           </p>
-          <h1 className="mt-2 display text-[34px] text-[#1E1E1C]">Customer Account</h1>
-          <p className="font-body text-[13px] text-[#57554F] mt-1.5">
+          <h1 className="mt-2 font-editorial text-[32px] font-extrabold text-[#0E291E]">Customer Account</h1>
+          <p className="font-editorial text-[14px] text-[#4E5C55] mt-1.5">
             Fast checkout, saved details, and live order tracking.
           </p>
         </div>
 
         {currentUser && (
-          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-900 flex items-center justify-between gap-3">
+          <div className="rounded-2xl bg-[#EAF3EE] border border-[#1D5C3E]/20 p-4 text-xs text-[#0E291E] flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-semibold truncate">Signed in as {currentUser.name}</p>
-              <p className="text-[11px] text-[#57554F] truncate">{currentUser.email}</p>
+              <p className="font-bold truncate">Signed in as {currentUser.name}</p>
+              <p className="text-[11px] text-[#4E5C55] truncate">{currentUser.email}</p>
             </div>
             <Link
               to="/menu"
-              className="shrink-0 rounded-full bg-[#1E1E1C] text-white px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] hover:bg-[#33322E]"
+              className="shrink-0 rounded-full bg-[#0E291E] text-white px-4 py-2 text-[11px] font-bold hover:bg-[#183D2E]"
             >
               Menu →
             </Link>
@@ -563,7 +563,7 @@ export default function LoginPage() {
 
         <div className="space-y-4">
           {error && (
-            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-body">
+            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-editorial">
               {error}
             </div>
           )}
@@ -572,11 +572,11 @@ export default function LoginPage() {
             type="button"
             disabled={loadingGoogle}
             onClick={handleGoogleSignIn}
-            className="w-full rounded-full border border-[#1E1E1C]/15 bg-white py-3.5 px-5 font-body text-[13px] font-semibold text-[#1E1E1C] shadow-xs hover:border-[#1E1E1C] hover:bg-[#F5F4F1] active:scale-[0.99] transition flex items-center justify-center gap-3 disabled:opacity-60"
+            className="w-full rounded-full border border-[#0E291E]/15 bg-white py-3.5 px-5 font-editorial text-[13px] font-bold text-[#0E291E] shadow-xs hover:border-[#0E291E] hover:bg-[#FAF8F4] active:scale-[0.99] transition flex items-center justify-center gap-3 disabled:opacity-60"
           >
             {loadingGoogle ? (
               <div className="flex items-center gap-2">
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-amber-600 border-t-transparent" />
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#1D5C3E] border-t-transparent" />
                 <span>Signing in with Google…</span>
               </div>
             ) : (
@@ -593,8 +593,8 @@ export default function LoginPage() {
           </button>
         </div>
 
-        <div className="border-t border-[#1E1E1C]/10 pt-5 text-center">
-          <Link to="/" className="ul-draw font-body text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B6862] hover:text-[#1E1E1C]">
+        <div className="border-t border-[#0E291E]/10 pt-5 text-center">
+          <Link to="/" className="font-editorial text-[12px] font-bold text-[#4E5C55] hover:text-[#0E291E] transition">
             ← Return to storefront
           </Link>
         </div>
