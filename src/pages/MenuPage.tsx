@@ -119,36 +119,53 @@ export default function MenuPage() {
     <div className="bg-[#FAF8F4] text-[#0E291E]">
       <PageHeader
         eyebrow={fulfilment === 'delivery' ? 'Local Delivery · Aylesbury' : 'Store Pick Up · Market Square'}
-        title="The menu,"
+        title="Our menu"
         titleItalic="baked fluffy daily"
-        blurb="British King Edward spuds, toasted wraps, fragrant rice boxes, paninis, crusty baguettes and crisp salads."
+        blurb="British King Edward spuds, toasted wraps, fragrant rice boxes, pressed paninis, crusty baguettes and crisp salads."
+        badge="Fresh Hourly · 180°C Oven"
+        backdropImage="/assets/food/spuds/great-british-classic.png"
+        showcaseImages={{
+          main: {
+            src: '/assets/food/spuds/great-british-classic.png',
+            alt: 'The Great British Classic Fluffy Jacket Potato',
+            label: 'Fluffy King Edward Spuds',
+            sub: 'Crispy skin · Loaded warm',
+          },
+          topRight: {
+            src: '/assets/food/wraps/chicken-periperi-tikka-wrap.png',
+            alt: 'Toasted Peri-Peri Chicken Wrap',
+          },
+          bottomLeft: {
+            src: '/assets/food/panini/panini-feature.png',
+            alt: 'Hot Pressed Sourdough Paninis',
+          },
+        }}
         compact
-      />
-
-      {/* Airy Fulfillment & Custom Builder Bar */}
-      <div id="fulfillment-switcher" className="pb-5">
-        <div className="mx-auto max-w-[1400px] px-4 sm:px-8 space-y-3">
-          <ReorderWidget />
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex-1 max-w-3xl">
-              <FulfillmentSwitcher />
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setIsBuilderOpen((prev) => !prev)}
-              className={cx(
-                'inline-flex items-center justify-between lg:justify-center gap-3 rounded-full px-6 py-3.5 font-editorial text-[13px] font-bold transition active:scale-[0.98]',
-                isBuilderOpen
-                  ? 'bg-[#F5C044] text-[#0E291E] shadow-sm'
-                  : 'bg-[#0E291E] text-white hover:bg-[#183D2E] shadow-sm',
-              )}
-            >
-              <span>{isBuilderOpen ? 'Close Spud Builder' : 'Build Your Own Spud'}</span>
-              <span className="text-xs">{isBuilderOpen ? '▲' : '→'}</span>
-            </button>
+      >
+        <div id="fulfillment-switcher" className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex-1 max-w-3xl">
+            <FulfillmentSwitcher tone="dark" />
           </div>
+
+          <button
+            type="button"
+            onClick={() => setIsBuilderOpen((prev) => !prev)}
+            className={cx(
+              'inline-flex items-center justify-between lg:justify-center gap-3 rounded-full px-6 py-3.5 font-editorial text-[13px] font-extrabold transition active:scale-[0.98] shadow-lg',
+              isBuilderOpen
+                ? 'bg-white text-[#0E291E] hover:bg-[#FAF8F4]'
+                : 'bg-[#F5C044] text-[#0E291E] hover:bg-[#f7cc63]',
+            )}
+          >
+            <span>{isBuilderOpen ? 'Close Spud Builder' : 'Build Your Own Spud'}</span>
+            <span className="text-xs">{isBuilderOpen ? '▲' : '→'}</span>
+          </button>
         </div>
+      </PageHeader>
+
+      {/* Returning Customer Reorder */}
+      <div className="mx-auto max-w-[1400px] px-4 sm:px-8 [&:not(:empty)]:pt-4">
+        <ReorderWidget />
       </div>
 
       {/* Collapsible Custom Spud Builder */}
@@ -265,9 +282,17 @@ export default function MenuPage() {
         {/* Menu Sections */}
         <div className="pb-24 pt-8 sm:pt-12 sm:pb-32">
           <div className="mx-auto max-w-[1400px] space-y-14 px-4 sm:space-y-20 sm:px-8">
-            {/* Signature Meal Deal Banner */}
-            <div className="flex flex-col gap-3 rounded-[26px] bg-[#0E291E] px-6 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-8">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            {/* 3D Shaded Signature Meal Deal Banner */}
+            <div className="showcase-3d-surface relative overflow-hidden flex flex-col gap-4 rounded-[28px] px-6 py-5 text-white sm:flex-row sm:items-center sm:justify-between sm:px-8">
+              <div className="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <div className="hidden sm:flex items-center -space-x-2.5 shrink-0">
+                  <div className="h-11 w-11 overflow-hidden rounded-xl border border-white/25 bg-[#163829] shadow-lg -rotate-6">
+                    <RevealImage src="/assets/food/spuds/spud-father.png" alt="Loaded jacket spud" className="h-full w-full" cover />
+                  </div>
+                  <div className="h-11 w-11 overflow-hidden rounded-xl border border-white/25 bg-[#163829] shadow-lg rotate-6 p-1">
+                    <RevealImage src="/assets/drinks/coca-cola.png" alt="Chilled drink can" className="h-full w-full" cover={false} />
+                  </div>
+                </div>
                 <span className="rounded-full bg-[#F5C044] px-3 py-1 font-editorial text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#0E291E]">
                   {MEAL_DEAL.saving}
                 </span>
@@ -278,7 +303,7 @@ export default function MenuPage() {
                   </span>
                 </p>
                 <span className="hidden lg:inline text-white/25">·</span>
-                <p className="font-editorial text-[13px] text-white/75">
+                <p className="font-editorial text-[13px] text-white/80">
                   Add a chilled drink &amp; crisps or chocolate inside any dish.
                 </p>
               </div>
@@ -288,7 +313,7 @@ export default function MenuPage() {
                   setActiveCategory('ALL')
                   requestAnimationFrame(() => document.getElementById('SPUDS')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
                 }}
-                className="self-start sm:self-auto shrink-0 rounded-full bg-white/10 border border-white/20 px-4 py-2 font-editorial text-[12px] font-bold text-white transition hover:bg-[#F5C044] hover:border-[#F5C044] hover:text-[#0E291E]"
+                className="relative z-10 self-start sm:self-auto shrink-0 rounded-full bg-white/15 border border-white/20 px-5 py-2.5 font-editorial text-[12px] font-bold text-white backdrop-blur-md transition hover:bg-[#F5C044] hover:border-[#F5C044] hover:text-[#0E291E]"
               >
                 Choose a main ↓
               </button>

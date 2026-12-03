@@ -31,10 +31,12 @@ function portalLinkFor(role?: AuthUser['role']) {
   return path && PORTAL_LINKS[path] ? { path, ...PORTAL_LINKS[path] } : null
 }
 
+const DARK_HERO_ROUTES = ['/', '/menu', '/build', '/story', '/find-us']
+
 export default function Navbar() {
   const isScrolled = useIsScrolled(60)
   const { pathname } = useLocation()
-  const isHeroTransparent = pathname === '/' && !isScrolled
+  const isHeroTransparent = DARK_HERO_ROUTES.includes(pathname) && !isScrolled
   const { count, subtotal, open, fulfilment, setFulfilment } = useCart()
   const [menuOpen, setMenuOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
