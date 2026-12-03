@@ -140,6 +140,8 @@ input, select, textarea { min-width: 0; }
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 0.94;
+  /* Even line lengths: no single word left alone on the last line of a big heading. */
+  text-wrap: balance;
 }
 .display-tight { line-height: 0.88; letter-spacing: -0.028em; }
 

@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import Hero from '../components/Hero'
-import NameBand from '../components/NameBand'
 import Range from '../components/Range'
 import FactsBand from '../components/FactsBand'
-import Values from '../components/Values'
 import Reveal from '../components/Reveal'
 import RevealImage from '../components/RevealImage'
 import ReviewsSection from '../components/ReviewsSection'
@@ -58,6 +56,9 @@ export default function HomePage() {
 
       {/* 01 · House Signatures Asymmetric Editorial Bento */}
       <BentoGrid />
+
+      {/* Live kitchen facts (counted from the menu) — a dark band between the light sections */}
+      <FactsBand />
 
       {/* 02 · The Counter Menu Categories */}
       <Range />
@@ -179,12 +180,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Craft Pillars & Live Kitchen Facts */}
-      <Values />
-      <FactsBand />
-
-      {/* Kinetic Editorial Menu Ribbon */}
-      <NameBand />
 
       {/* Artisan First-Visit Voucher Ticket */}
       <section className="relative overflow-hidden bg-[#FBF8F1] py-20 sm:py-28">

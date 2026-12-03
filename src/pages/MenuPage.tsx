@@ -119,12 +119,11 @@ export default function MenuPage() {
   return (
     <>
       <PageHeader
-        ghost="MENU"
         eyebrow={fulfilment === 'delivery' ? 'Local Delivery · Aylesbury' : 'Store Pick Up · Market Square'}
-        title="The Counter"
-        titleItalic="freshly baked to order"
-        blurb="Piping hot British King Edward spuds, toasted sourdough paninis, crusty baguettes, wraps, and crisp market bowls."
-        compactMobile
+        title="Our menu"
+        titleItalic="baked fresh to order"
+        blurb="British King Edward spuds, toasted paninis, crusty baguettes, wraps, rice boxes and salad bowls."
+        compact
       />
 
       {/* Slim Fulfillment & Fast-Reorder Strip */}

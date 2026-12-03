@@ -82,42 +82,6 @@ export default function ReviewsSection() {
           </div>
         )}
 
-        {/* Kitchen Counter Figures Strip */}
-        <Reveal delay={1.5}>
-          <div className="mt-12 rounded-[28px] bg-[#101B2D] p-8 sm:p-10 text-white">
-            <div className="grid gap-8 sm:grid-cols-3 sm:divide-x sm:divide-white/10 text-center">
-              <div>
-                <p className="display text-[38px] sm:text-[48px] text-[#F4B43A] tabular-nums">{SITE.stats.potatoesBaked}</p>
-                <p className="mt-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">
-                  Spuds Baked in Aylesbury
-                </p>
-              </div>
-              <div>
-                {ratingVerified ? (
-                  <>
-                    <p className="display text-[38px] sm:text-[48px] text-white tabular-nums">{SITE.stats.rating} / 5.0</p>
-                    <p className="mt-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">
-                      Google Rating ({SITE.stats.reviewCount}+ reviews)
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="display text-[38px] sm:text-[48px] text-white">20–30 min</p>
-                    <p className="mt-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">
-                      Fresh Batches From the Oven
-                    </p>
-                  </>
-                )}
-              </div>
-              <div>
-                <p className="display text-[38px] sm:text-[48px] text-[#F4B43A]">100%</p>
-                <p className="mt-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.22em] text-white/55">
-                  British Farm Potatoes
-                </p>
-              </div>
-            </div>
-          </div>
-        </Reveal>
 
         <div className="mt-9 text-center">
           <a

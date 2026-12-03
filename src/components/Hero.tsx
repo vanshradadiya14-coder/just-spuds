@@ -14,7 +14,7 @@ const SHOWCASE_ITEMS = [
   {
     id: 'spuds',
     productId: 'spud-great-british',
-    short: 'Fluffy Spuds',
+    short: 'Spuds',
     categoryHash: 'SPUDS',
     name: 'The Great British Classic',
     fallbackPrice: 695,
@@ -44,7 +44,7 @@ const SHOWCASE_ITEMS = [
   {
     id: 'salads',
     productId: 'salad-chicken',
-    short: 'Salad Bowls',
+    short: 'Salads',
     categoryHash: 'SALADS',
     name: 'Grilled Chicken Salad Bowl',
     fallbackPrice: 549,
@@ -86,9 +86,11 @@ export default function Hero() {
         }}
       />
 
-      <div className="relative mx-auto grid min-h-[calc(100svh-52px)] max-w-[1400px] items-center gap-10 px-5 pb-14 pt-28 sm:px-8 sm:pt-36 lg:grid-cols-[1.06fr_0.94fr] lg:gap-14 lg:pb-16">
+      {/* grid-cols-1 = minmax(0,1fr): on a phone the column is the screen's width
+          (it used to grow to fit the dish switcher and was clipped on the right). */}
+      <div className="relative mx-auto grid min-h-[calc(100svh-52px)] max-w-[1400px] grid-cols-1 items-center gap-10 px-5 pb-14 pt-28 sm:px-8 sm:pt-36 lg:grid-cols-[1.06fr_0.94fr] lg:gap-14 lg:pb-16">
         {/* Left: Crisp Sunlit Editorial Copy */}
-        <div className="max-w-xl">
+        <div className="min-w-0 max-w-xl">
           {/* Live Kitchen Badge */}
           <div className="flex flex-wrap items-center gap-3">
             <span
@@ -138,25 +140,25 @@ export default function Hero() {
           </h1>
 
           {/* Concise Mouth-Watering Copy */}
-          <p className="mt-7 max-w-md font-body text-[15px] sm:text-[16px] leading-[1.75] text-[#4A5568]">
+          <p className="mt-6 max-w-md font-body text-[15px] sm:text-[16px] leading-[1.7] text-[#4A5568]">
             British King Edward &amp; Maris Piper potatoes oven-baked in small batches all day — split steaming hot, whipped with butter, and stacked high with melted cheddar &amp; fresh fillings.
           </p>
 
-          {/* Clean Primary CTA Pair */}
-          <div className="mt-9 flex flex-wrap items-center gap-3.5">
+          {/* Clean Primary CTA Pair — side by side, equal width, on a phone */}
+          <div className="mt-9 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center sm:gap-3.5">
             <Link
               to="/menu"
-              className="group inline-flex items-center gap-3 rounded-full bg-[#101B2D] px-8 py-4 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-white shadow-[0_16px_34px_-12px_rgba(16,27,45,0.45)] transition-all duration-300 hover:bg-[#1B2C47] active:scale-[0.98]"
+              className="group inline-flex items-center justify-center gap-3 rounded-full bg-[#101B2D] px-5 sm:px-8 py-4 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-white shadow-[0_16px_34px_-12px_rgba(16,27,45,0.45)] transition-all duration-300 hover:bg-[#1B2C47] active:scale-[0.98]"
             >
-              <span>Order Fresh Now</span>
+              <span>Order now</span>
               <span className="text-[#F4B43A] transition-transform duration-300 group-hover:translate-x-1">→</span>
             </Link>
 
             <Link
               to="/build"
-              className="inline-flex items-center gap-2.5 rounded-full border border-[#101B2D]/20 bg-white px-7 py-4 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-[#101B2D] shadow-xs transition-all duration-300 hover:border-[#101B2D] hover:bg-[#F3EDE0] active:scale-[0.98]"
+              className="inline-flex items-center justify-center gap-2.5 rounded-full border border-[#101B2D]/20 bg-white px-5 sm:px-7 py-4 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-[#101B2D] shadow-xs transition-all duration-300 hover:border-[#101B2D] hover:bg-[#F3EDE0] active:scale-[0.98]"
             >
-              <span>Craft Your Spud</span>
+              <span>Build a spud</span>
             </Link>
           </div>
 
@@ -188,7 +190,7 @@ export default function Hero() {
               </div>
             </button>
 
-            <span className="h-7 w-px bg-[#101B2D]/10" aria-hidden />
+            <span className="hidden h-7 w-px bg-[#101B2D]/10 sm:block" aria-hidden />
 
             <button
               type="button"
@@ -220,7 +222,7 @@ export default function Hero() {
         </div>
 
         {/* Right: Sculptural Full-Bleed Arch Gallery Pedestal */}
-        <div className="relative flex flex-col items-center">
+        <div className="relative flex min-w-0 flex-col items-center">
           <div className="relative w-full max-w-[500px]">
             {/* Rotating Midnight Navy & Gold Brand Stamp */}
             <div
@@ -297,7 +299,7 @@ export default function Hero() {
                 </div>
 
                 {/* Minimal 4-Tab Pill Switcher */}
-                <div className="mt-4 grid grid-cols-4 gap-1.5 border-t border-[#101B2D]/10 pt-3">
+                <div className="mt-4 grid grid-cols-4 gap-1.5 border-t border-[#101B2D]/10 pt-3 [&>button]:min-w-0">
                   {SHOWCASE_ITEMS.map((item, idx) => (
                     <button
                       key={item.id}
