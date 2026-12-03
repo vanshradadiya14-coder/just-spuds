@@ -66,9 +66,9 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
     <div className="fixed inset-0 z-[110] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-ink/80 backdrop-blur-md animate-fade-in" role="dialog" aria-modal="true">
       <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white text-ink shadow-2xl border border-ink/10 my-auto">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-ink/10 bg-paper/60 px-6 py-4">
+        <div className="flex items-center justify-between border-b border-ink/10 bg-[#F5F4F1]/60 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-amber-400 text-lg shadow-glow">
+            <span className="grid h-9 w-9 place-items-center rounded-2xl bg-[#E3B25A] text-lg shadow-glow">
               👤
             </span>
             <div>
@@ -99,18 +99,18 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
           {user ? (
             /* LOGGED IN VIEW */
             <div className="space-y-5">
-              <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 space-y-3">
+              <div className="rounded-2xl border border-[#E3B25A]/30 bg-[#C59A45]/10 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     {user.photoURL ? (
                       <img
                         src={user.photoURL}
                         alt={user.name}
-                        className="h-11 w-11 rounded-full object-cover border-2 border-amber-400 shadow-sm"
+                        className="h-11 w-11 rounded-full object-cover border-2 border-[#E3B25A] shadow-sm"
                         referrerPolicy="no-referrer"
                       />
                     ) : (
-                      <div className="grid h-11 w-11 place-items-center rounded-full bg-amber-400 font-bold text-ink text-base">
+                      <div className="grid h-11 w-11 place-items-center rounded-full bg-[#E3B25A] font-bold text-ink text-base">
                         {user.name.charAt(0)}
                       </div>
                     )}
@@ -124,10 +124,10 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-amber-400/20 text-center font-body">
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#E3B25A]/20 text-center font-body">
                   <div className="rounded-xl bg-white p-2.5 shadow-xs">
                     <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Spud Points</p>
-                    <p className="text-lg font-black text-amber-600">🥔 {loyalty.points} Pts</p>
+                    <p className="text-lg font-black text-[#A9772F]">🥔 {loyalty.points} Pts</p>
                   </div>
                   <div className="rounded-xl bg-white p-2.5 shadow-xs">
                     <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Stamp Card</p>
@@ -138,7 +138,7 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
                 <button
                   type="button"
                   onClick={() => setIsLoyaltyOpen(true)}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 py-2.5 px-4 font-body text-xs font-black uppercase tracking-wider text-ink shadow-sm hover:bg-amber-300 transition active:scale-95"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#E3B25A] py-2.5 px-4 font-body text-xs font-black uppercase tracking-wider text-ink shadow-sm hover:bg-[#DDC08A] transition active:scale-95"
                 >
                   <span>🥔</span>
                   <span>View Stamp Card &amp; Claim Rewards</span>
@@ -150,10 +150,10 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
                 <Link
                   to={`/track/${activeOrderId}`}
                   onClick={onClose}
-                  className="flex items-center justify-between rounded-2xl border border-amber-400 bg-amber-400/20 p-4 font-body text-xs font-black text-ink shadow-glow transition hover:bg-amber-400"
+                  className="flex items-center justify-between rounded-2xl border border-[#E3B25A] bg-[#E3B25A]/20 p-4 font-body text-xs font-black text-ink shadow-glow transition hover:bg-[#E3B25A]"
                 >
                   <div className="flex items-center gap-2">
-                    <span className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-ping" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#C59A45] animate-ping" />
                     <span>🛵 Track Active Order Live</span>
                   </div>
                   <span>➔</span>
@@ -174,23 +174,23 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
             /* LOGGED OUT VIEW - CLEAN GOOGLE SIGN-IN */
             <div className="space-y-5">
               {/* Rewards & Benefits Card */}
-              <div className="rounded-2xl border border-amber-400/40 bg-gradient-to-br from-amber-500/15 via-amber-400/5 to-transparent p-4 space-y-2.5">
-                <div className="flex items-center gap-2 text-amber-900 font-body text-xs font-black uppercase tracking-wider">
+              <div className="rounded-2xl border border-[#E3B25A]/40 bg-gradient-to-br from-[#C59A45]/15 via-[#E3B25A]/5 to-transparent p-4 space-y-2.5">
+                <div className="flex items-center gap-2 text-[#5E3A14] font-body text-xs font-black uppercase tracking-wider">
                   <span>✨ Customer Benefits</span>
                 </div>
                 <ul className="space-y-2 font-body text-xs text-slate-700">
                   <li className="flex items-center gap-2.5">
-                    <span className="text-amber-500 font-bold">✓</span>
+                    <span className="text-[#C59A45] font-bold">✓</span>
                     <span><strong>1-Click Sign In</strong> — no passwords to remember</span>
                   </li>
                   <li className="flex items-center gap-2.5">
-                    <span className="text-amber-500 font-bold">✓</span>
+                    <span className="text-[#C59A45] font-bold">✓</span>
                     <span><strong>Fast Checkout</strong> with automatic name &amp; email auto-fill</span>
                   </li>
                   {/* Only promise what the site actually does — there is no points scheme
                       or cross-device order history yet. */}
                   <li className="flex items-center gap-2.5">
-                    <span className="text-amber-500 font-bold">✓</span>
+                    <span className="text-[#C59A45] font-bold">✓</span>
                     <span><strong>Live Order Tracking</strong> with updates on this device</span>
                   </li>
                 </ul>
@@ -212,7 +212,7 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
                 >
                   {loading ? (
                     <div className="flex items-center gap-2">
-                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" />
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#C59A45] border-t-transparent" />
                       <span>Signing in with Google...</span>
                     </div>
                   ) : (

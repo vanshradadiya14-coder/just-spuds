@@ -29,22 +29,22 @@ export default function Footer() {
   ].filter((s): s is { key: string; label: string; href: string } => Boolean(s.href))
 
   return (
-    <footer className="on-dark relative overflow-hidden border-t border-white/[0.08] bg-[#101B2D] pt-20 pb-14 text-white">
+    <footer className="on-dark relative overflow-hidden border-t border-white/[0.08] bg-[#1E1E1C] pt-20 pb-14 text-white">
       <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
         {/* Top Editorial Brand Statement */}
         <div className="flex flex-col gap-6 border-b border-white/10 pb-14 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="font-body text-[10px] font-semibold uppercase tracking-[0.28em] text-[#F4B43A]/90">
+            <p className="font-body text-[10px] font-semibold uppercase tracking-[0.28em] text-[#E3B25A]/90">
               Market Square · Aylesbury · Est. British Craft
             </p>
             <h2 className="mt-3 display display-tight text-[44px] sm:text-[68px] text-white">
-              Just <span className="italic text-[#F4B43A]">Spuds</span>
+              Just <span className="italic text-[#E3B25A]">Spuds</span>
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link
               to="/menu"
-              className="rounded-full bg-[#F4B43A] px-7 py-3.5 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-[#101B2D] transition hover:bg-[#F4B43A] active:scale-95"
+              className="rounded-full bg-[#E3B25A] px-7 py-3.5 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-[#1E1E1C] transition hover:bg-[#E3B25A] active:scale-95"
             >
               Order Online →
             </Link>
@@ -65,7 +65,7 @@ export default function Footer() {
               <img
                 src="/assets/brand/logo.png"
                 alt="Just Spuds"
-                className="h-10 w-10 rounded-full object-cover ring-1 ring-[#F4B43A]/35"
+                className="h-10 w-10 rounded-full object-cover ring-1 ring-[#E3B25A]/35"
               />
               <div>
                 <p className="font-display text-base text-white">{SITE.name}</p>
@@ -107,7 +107,7 @@ export default function Footer() {
               {business.addressLines.map((l) => (
                 <span key={l} className="block">{l}</span>
               ))}
-              <a href={business.phoneHref} className="mt-2 block font-medium text-white hover:text-[#F4B43A] transition-colors">
+              <a href={business.phoneHref} className="mt-2 block font-medium text-white hover:text-[#E3B25A] transition-colors">
                 {business.phone}
               </a>
               <span className="mt-2 block text-[12px] text-white/60">{getOpeningHours().week}</span>
@@ -116,7 +116,7 @@ export default function Footer() {
               href={MAPS_SEARCH_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="ul-draw mt-4 inline-block font-body text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F4B43A]"
+              className="ul-draw mt-4 inline-block font-body text-[11px] font-semibold uppercase tracking-[0.18em] text-[#E3B25A]"
             >
               Get Directions →
             </a>
@@ -132,7 +132,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => setIsLoyaltyOpen(true)}
-                  className="ul-draw font-body text-[13px] text-white/70 transition-colors hover:text-[#F4B43A] text-left"
+                  className="ul-draw font-body text-[13px] text-white/70 transition-colors hover:text-[#E3B25A] text-left"
                 >
                   The Spud Club Rewards
                 </button>
@@ -141,7 +141,7 @@ export default function Footer() {
                 <button
                   type="button"
                   onClick={() => setIsAllergenOpen(true)}
-                  className="ul-draw font-body text-[13px] text-white/70 transition-colors hover:text-[#F4B43A] text-left"
+                  className="ul-draw font-body text-[13px] text-white/70 transition-colors hover:text-[#E3B25A] text-left"
                 >
                   14 UK Allergens Matrix
                 </button>

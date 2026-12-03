@@ -60,7 +60,7 @@ export default function Navbar() {
     <>
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-[#101B2D] focus:px-5 focus:py-2.5 focus:text-xs focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-[#1E1E1C] focus:px-5 focus:py-2.5 focus:text-xs focus:font-semibold focus:text-white"
       >
         Skip to content
       </a>
@@ -70,8 +70,8 @@ export default function Navbar() {
         className={cx(
           'fixed inset-x-0 top-0 z-50 transition-all duration-300 ease-cine',
           isScrolled
-            ? 'bg-[#FBF8F1]/95 border-b border-[#101B2D]/10 shadow-[0_8px_28px_-14px_rgba(16,27,45,0.16)] backdrop-blur-xl'
-            : 'bg-[#FBF8F1]/85 border-b border-[#101B2D]/[0.06] backdrop-blur-md',
+            ? 'bg-[#F5F4F1]/95 border-b border-[#1E1E1C]/10 shadow-[0_8px_28px_-14px_rgba(30, 30, 28,0.16)] backdrop-blur-xl'
+            : 'bg-[#F5F4F1]/85 border-b border-[#1E1E1C]/[0.06] backdrop-blur-md',
         )}
       >
         <PromoBar />
@@ -89,21 +89,21 @@ export default function Navbar() {
               src="/assets/brand/logo.png"
               alt="Just Spuds"
               className={cx(
-                'rounded-full object-cover ring-2 ring-[#101B2D]/10 shadow-sm transition-all duration-300 group-hover:scale-105',
+                'rounded-full object-cover ring-2 ring-[#1E1E1C]/10 shadow-sm transition-all duration-300 group-hover:scale-105',
                 isScrolled ? 'h-9 w-9' : 'h-10 w-10',
               )}
             />
             <div className="flex flex-col leading-none">
               <span
                 className={cx(
-                  'display whitespace-nowrap text-[#101B2D] tracking-[-0.02em] transition-all duration-300',
+                  'display whitespace-nowrap text-[#1E1E1C] tracking-[-0.02em] transition-all duration-300',
                   isScrolled ? 'text-[21px]' : 'text-[23px]',
                   'tiny:text-[18px]',
                 )}
               >
-                Just <span className="italic text-[#B96A09]">Spuds</span>
+                Just <span className="italic text-[#9A5B1E]">Spuds</span>
               </span>
-              <span className="hidden sm:block mt-0.5 font-body text-[9px] font-semibold uppercase tracking-[0.26em] text-[#5B6472]">
+              <span className="hidden sm:block mt-0.5 font-body text-[9px] font-semibold uppercase tracking-[0.26em] text-[#6B6862]">
                 Aylesbury
               </span>
             </div>
@@ -119,7 +119,7 @@ export default function Navbar() {
                   className={({ isActive }) =>
                     cx(
                       'ul-draw font-body text-[11px] font-bold uppercase tracking-[0.2em] transition-colors',
-                      isActive ? 'text-[#B96A09]' : 'text-[#101B2D]/75 hover:text-[#101B2D]',
+                      isActive ? 'text-[#9A5B1E]' : 'text-[#1E1E1C]/75 hover:text-[#1E1E1C]',
                     )
                   }
                 >
@@ -132,15 +132,15 @@ export default function Navbar() {
           {/* Right Utility Cluster */}
           <div className="flex items-center gap-1.5 sm:gap-2.5">
             {/* Segmented Fulfilment Switch */}
-            <div className="hidden md:inline-flex items-center rounded-full border border-[#101B2D]/15 bg-white p-0.5 shadow-xs">
+            <div className="hidden md:inline-flex items-center rounded-full border border-[#1E1E1C]/15 bg-white p-0.5 shadow-xs">
               <button
                 type="button"
                 onClick={() => setFulfilment('pickup')}
                 className={cx(
                   'rounded-full px-3 py-1 font-body text-[10px] font-bold uppercase tracking-[0.12em] transition-all',
                   fulfilment === 'pickup'
-                    ? 'bg-[#101B2D] text-white'
-                    : 'text-[#4A5568] hover:text-[#101B2D]',
+                    ? 'bg-[#1E1E1C] text-white'
+                    : 'text-[#57554F] hover:text-[#1E1E1C]',
                 )}
                 title="Store Pick Up (Market Square)"
               >
@@ -152,8 +152,8 @@ export default function Navbar() {
                 className={cx(
                   'rounded-full px-3 py-1 font-body text-[10px] font-bold uppercase tracking-[0.12em] transition-all',
                   fulfilment === 'delivery'
-                    ? 'bg-[#101B2D] text-white'
-                    : 'text-[#4A5568] hover:text-[#101B2D]',
+                    ? 'bg-[#1E1E1C] text-white'
+                    : 'text-[#57554F] hover:text-[#1E1E1C]',
                 )}
                 title="Home Delivery (Aylesbury)"
               >
@@ -165,7 +165,7 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setIsSearchOpen(true)}
-              className="grid h-9 w-9 place-items-center rounded-full text-[#101B2D]/75 transition hover:bg-[#101B2D]/5 hover:text-[#101B2D] active:scale-95 tiny:hidden"
+              className="grid h-9 w-9 place-items-center rounded-full text-[#1E1E1C]/75 transition hover:bg-[#1E1E1C]/5 hover:text-[#1E1E1C] active:scale-95 tiny:hidden"
               title="Search menu (⌘K)"
               aria-label="Search menu"
             >
@@ -179,10 +179,10 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setIsLoyaltyModalOpen(true)}
-              className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-[#101B2D]/15 bg-white px-3 py-1.5 font-body text-[10px] font-bold uppercase tracking-[0.14em] text-[#101B2D] transition hover:border-[#B96A09] hover:text-[#B96A09]"
+              className="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-[#1E1E1C]/15 bg-white px-3 py-1.5 font-body text-[10px] font-bold uppercase tracking-[0.14em] text-[#1E1E1C] transition hover:border-[#9A5B1E] hover:text-[#9A5B1E]"
               title="The Spud Club VIP Rewards"
             >
-              <svg className="h-3.5 w-3.5 text-[#D98A16]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <svg className="h-3.5 w-3.5 text-[#C59A45]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
               </svg>
               <span>Club</span>
@@ -192,7 +192,7 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setIsAuthModalOpen(true)}
-              className="flex h-9 items-center gap-2 rounded-full px-2.5 text-[#101B2D]/80 transition hover:bg-[#101B2D]/5 hover:text-[#101B2D] active:scale-95 tiny:hidden"
+              className="flex h-9 items-center gap-2 rounded-full px-2.5 text-[#1E1E1C]/80 transition hover:bg-[#1E1E1C]/5 hover:text-[#1E1E1C] active:scale-95 tiny:hidden"
               title="Account & Orders"
               aria-label="Account"
             >
@@ -200,7 +200,7 @@ export default function Navbar() {
                 <img
                   src={currentUser.photoURL}
                   alt={currentUser.name}
-                  className="h-6 w-6 rounded-full object-cover ring-1 ring-[#101B2D]/20"
+                  className="h-6 w-6 rounded-full object-cover ring-1 ring-[#1E1E1C]/20"
                   referrerPolicy="no-referrer"
                 />
               ) : (
@@ -210,7 +210,7 @@ export default function Navbar() {
                 </svg>
               )}
               {currentUser && (
-                <span className="hidden sm:inline font-body text-[11px] font-semibold text-[#101B2D] max-w-[76px] truncate">
+                <span className="hidden sm:inline font-body text-[11px] font-semibold text-[#1E1E1C] max-w-[76px] truncate">
                   {currentUser.name.split(' ')[0]}
                 </span>
               )}
@@ -235,15 +235,15 @@ export default function Navbar() {
               className={cx(
                 'relative flex items-center gap-2 rounded-full px-4 py-2 font-body text-[11px] font-bold uppercase tracking-[0.14em] transition-all duration-300 active:scale-95',
                 count > 0
-                  ? 'bg-[#101B2D] text-white shadow-[0_8px_22px_-6px_rgba(16,27,45,0.45)] hover:bg-[#1B2C47]'
-                  : 'border border-[#101B2D]/20 bg-white text-[#101B2D] hover:bg-[#101B2D] hover:text-white',
+                  ? 'bg-[#1E1E1C] text-white shadow-[0_8px_22px_-6px_rgba(30, 30, 28,0.45)] hover:bg-[#33322E]'
+                  : 'border border-[#1E1E1C]/20 bg-white text-[#1E1E1C] hover:bg-[#1E1E1C] hover:text-white',
               )}
               aria-label={count > 0 ? `Bag (${count} items, ${gbp(subtotal)})` : 'Bag'}
             >
               <BagIcon className="h-4 w-4" />
               {count > 0 ? (
                 <span className="flex items-center gap-1.5 tabular-nums font-bold">
-                  <span className="grid h-[18px] min-w-[18px] px-1 place-items-center rounded-full bg-[#F4B43A] text-[10px] font-bold text-[#101B2D]">
+                  <span className="grid h-[18px] min-w-[18px] px-1 place-items-center rounded-full bg-[#E3B25A] text-[10px] font-bold text-[#1E1E1C]">
                     {count}
                   </span>
                   <span className="hidden sm:inline">{gbp(subtotal)}</span>
@@ -257,7 +257,7 @@ export default function Navbar() {
             <button
               type="button"
               onClick={() => setMenuOpen((v) => !v)}
-              className="grid h-9 w-9 place-items-center rounded-full text-[#101B2D] transition hover:bg-[#101B2D]/5 lg:hidden active:scale-95"
+              className="grid h-9 w-9 place-items-center rounded-full text-[#1E1E1C] transition hover:bg-[#1E1E1C]/5 lg:hidden active:scale-95"
               aria-label={menuOpen ? 'Close menu' : 'Open menu'}
               aria-expanded={menuOpen}
             >
@@ -276,7 +276,7 @@ export default function Navbar() {
       {/* Mobile Midnight Navy Drawer */}
       <div
         className={cx(
-          'on-dark fixed inset-0 z-40 overflow-y-auto bg-[#101B2D]/[0.98] px-6 pb-12 pt-[calc(var(--header-h)+28px)] backdrop-blur-2xl transition-all duration-500 ease-cine lg:hidden',
+          'on-dark fixed inset-0 z-40 overflow-y-auto bg-[#1E1E1C]/[0.98] px-6 pb-12 pt-[calc(var(--header-h)+28px)] backdrop-blur-2xl transition-all duration-500 ease-cine lg:hidden',
           menuOpen ? 'pointer-events-auto opacity-100' : 'invisible pointer-events-none opacity-0',
         )}
         aria-hidden={!menuOpen}
@@ -291,7 +291,7 @@ export default function Navbar() {
               >
                 <Link
                   to={l.to}
-                  className="flex items-baseline justify-between py-2.5 text-white transition hover:text-[#F4B43A]"
+                  className="flex items-baseline justify-between py-2.5 text-white transition hover:text-[#E3B25A]"
                 >
                   <span className="display text-[34px]">{l.label}</span>
                   <span className="font-mono text-xs text-white/60">0{i + 1}</span>
@@ -307,7 +307,7 @@ export default function Navbar() {
                 onClick={() => setFulfilment('pickup')}
                 className={cx(
                   'rounded-full py-2.5 font-body text-[11px] font-bold uppercase tracking-[0.14em] transition',
-                  fulfilment === 'pickup' ? 'bg-[#F4B43A] text-[#101B2D]' : 'text-white/75',
+                  fulfilment === 'pickup' ? 'bg-[#E3B25A] text-[#1E1E1C]' : 'text-white/75',
                 )}
               >
                 Store Pick Up
@@ -317,7 +317,7 @@ export default function Navbar() {
                 onClick={() => setFulfilment('delivery')}
                 className={cx(
                   'rounded-full py-2.5 font-body text-[11px] font-bold uppercase tracking-[0.14em] transition',
-                  fulfilment === 'delivery' ? 'bg-[#F4B43A] text-[#101B2D]' : 'text-white/75',
+                  fulfilment === 'delivery' ? 'bg-[#E3B25A] text-[#1E1E1C]' : 'text-white/75',
                 )}
               >
                 Home Delivery
@@ -328,7 +328,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={() => { setMenuOpen(false); setIsLoyaltyModalOpen(true) }}
-                className="rounded-full border border-white/15 bg-white/5 px-4 py-3 font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F4B43A] transition active:scale-95"
+                className="rounded-full border border-white/15 bg-white/5 px-4 py-3 font-body text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E3B25A] transition active:scale-95"
               >
                 Spud Club
               </button>
@@ -345,7 +345,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={() => { setMenuOpen(false); setIsAuthModalOpen(true) }}
-                className="rounded-full bg-white px-4 py-3 font-body text-[11px] font-bold uppercase tracking-[0.14em] text-[#101B2D] transition active:scale-95"
+                className="rounded-full bg-white px-4 py-3 font-body text-[11px] font-bold uppercase tracking-[0.14em] text-[#1E1E1C] transition active:scale-95"
               >
                 {currentUser ? currentUser.name.split(' ')[0] : 'Sign In'}
               </button>

@@ -22,7 +22,7 @@ export default function BuildPage() {
         titleItalic="topped your way"
         blurb="Start with a steaming British King Edward jacket potato or bowl, then layer melted cheeses, hearty fillings, fresh salads, and house dressings."
       />
-      <div className="border-b border-[#101B2D]/10 bg-[#F3EDE0] py-4">
+      <div className="border-b border-[#1E1E1C]/10 bg-[#EAE8E3] py-4">
         <div className="mx-auto max-w-3xl px-4">
           <FulfillmentSwitcher tone="light" />
         </div>

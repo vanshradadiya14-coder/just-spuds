@@ -26,7 +26,7 @@ html {
 }
 
 body {
-  background-color: #FAF7F2;
+  background-color: #F5F4F1;
   color: #191512;
   font-family: 'Inter', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -52,18 +52,18 @@ input, select, textarea { min-width: 0; }
 
 /* Sunlit Butter Cream Canvas — bright, appetizing, lets real food photography shine */
 .bg-stock {
-  background-color: #FBF8F1;
+  background-color: #F5F4F1;
   background-image:
-    radial-gradient(ellipse 75% 40% at 85% 0%, rgba(244, 180, 58, 0.11), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 10% 35%, rgba(242, 235, 221, 0.55), transparent 60%);
+    radial-gradient(ellipse 75% 40% at 85% 0%, rgba(227, 178, 90, 0.11), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 10% 35%, rgba(234, 232, 227, 0.55), transparent 60%);
 }
 
 /* Tailored British Midnight Navy (matched to the Just Spuds logo crest) */
 .bg-ink-stock {
-  background-color: #101B2D;
+  background-color: #1E1E1C;
   background-image:
-    radial-gradient(ellipse 70% 55% at 82% 18%, rgba(244, 180, 58, 0.11), transparent 62%),
-    radial-gradient(ellipse 65% 60% at 12% 85%, rgba(30, 58, 95, 0.48), transparent 65%);
+    radial-gradient(ellipse 70% 55% at 82% 18%, rgba(227, 178, 90, 0.11), transparent 62%),
+    radial-gradient(ellipse 65% 60% at 12% 85%, rgba(64, 62, 56, 0.48), transparent 65%);
 }
 
 /* Dedicated High-Tech Commercial Portal Background (POS, KDS, Admin, Driver, CFD) */
@@ -310,15 +310,15 @@ input, select, textarea { min-width: 0; }
 /* Subtle editorial card lift */
 .editorial-card {
   background: #FFFFFF;
-  border: 1px solid rgba(16, 27, 45, 0.09);
-  box-shadow: 0 2px 14px -4px rgba(16, 27, 45, 0.06);
+  border: 1px solid rgba(30, 30, 28, 0.09);
+  box-shadow: 0 2px 14px -4px rgba(30, 30, 28, 0.06);
   transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1),
               box-shadow 0.45s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.35s ease;
 }
 .editorial-card:hover {
-  border-color: rgba(200, 122, 10, 0.38);
-  box-shadow: 0 22px 46px -18px rgba(16, 27, 45, 0.16);
+  border-color: rgba(197, 154, 69, 0.38);
+  box-shadow: 0 22px 46px -18px rgba(30, 30, 28, 0.16);
 }
 
 /* --------------------------------------------------------- hero object -- */

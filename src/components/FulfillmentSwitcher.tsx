@@ -36,15 +36,15 @@ export default function FulfillmentSwitcher({
 
   if (variant === 'compact') {
     return (
-      <div className={cx('inline-flex items-center gap-1 rounded-full border border-[#101B2D]/15 bg-white p-1 shadow-xs', className)}>
+      <div className={cx('inline-flex items-center gap-1 rounded-full border border-[#1E1E1C]/15 bg-white p-1 shadow-xs', className)}>
         <button
           type="button"
           onClick={() => setFulfilment('pickup')}
           className={cx(
             'flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-body text-[11px] font-semibold transition-all',
             fulfilment === 'pickup'
-              ? 'bg-[#101B2D] text-white'
-              : 'text-[#4A5568] hover:text-[#101B2D]',
+              ? 'bg-[#1E1E1C] text-white'
+              : 'text-[#57554F] hover:text-[#1E1E1C]',
           )}
         >
           <span>Pick Up</span>
@@ -56,8 +56,8 @@ export default function FulfillmentSwitcher({
           className={cx(
             'flex items-center gap-1.5 rounded-full px-3.5 py-1.5 font-body text-[11px] font-semibold transition-all',
             fulfilment === 'delivery'
-              ? 'bg-[#101B2D] text-white'
-              : 'text-[#4A5568] hover:text-[#101B2D]',
+              ? 'bg-[#1E1E1C] text-white'
+              : 'text-[#57554F] hover:text-[#1E1E1C]',
           )}
         >
           <span>Delivery</span>
@@ -73,7 +73,7 @@ export default function FulfillmentSwitcher({
           'rounded-2xl border p-1.5',
           isDark
             ? 'border-white/15 bg-white/[0.04]'
-            : 'border-[#101B2D]/10 bg-white shadow-[0_2px_10px_-4px_rgba(20,17,15,0.06)]',
+            : 'border-[#1E1E1C]/10 bg-white shadow-[0_2px_10px_-4px_rgba(20,17,15,0.06)]',
         )}
       >
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -86,11 +86,11 @@ export default function FulfillmentSwitcher({
                 'flex items-center justify-center sm:justify-start gap-2.5 rounded-xl px-3.5 py-2.5 text-left transition-all duration-300',
                 fulfilment === 'pickup'
                   ? isDark
-                    ? 'bg-[#F4B43A] text-[#101B2D]'
-                    : 'bg-[#101B2D] text-white shadow-sm'
+                    ? 'bg-[#E3B25A] text-[#1E1E1C]'
+                    : 'bg-[#1E1E1C] text-white shadow-sm'
                   : isDark
                   ? 'text-white/65 hover:bg-white/[0.06] hover:text-white'
-                  : 'text-[#4A5568] hover:bg-[#FBF8F1] hover:text-[#101B2D]',
+                  : 'text-[#57554F] hover:bg-[#F5F4F1] hover:text-[#1E1E1C]',
               )}
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -105,8 +105,8 @@ export default function FulfillmentSwitcher({
                   className={cx(
                     'mt-0.5 text-[10px] truncate',
                     fulfilment === 'pickup'
-                      ? isDark ? 'text-[#101B2D]/70' : 'text-[#F4B43A]'
-                      : isDark ? 'text-white/60' : 'text-[#5B6472]',
+                      ? isDark ? 'text-[#1E1E1C]/70' : 'text-[#E3B25A]'
+                      : isDark ? 'text-white/60' : 'text-[#6B6862]',
                   )}
                 >
                   Ready in ~15 mins
@@ -121,11 +121,11 @@ export default function FulfillmentSwitcher({
                 'flex items-center justify-center sm:justify-start gap-2.5 rounded-xl px-3.5 py-2.5 text-left transition-all duration-300',
                 fulfilment === 'delivery'
                   ? isDark
-                    ? 'bg-[#F4B43A] text-[#101B2D]'
-                    : 'bg-[#101B2D] text-white shadow-sm'
+                    ? 'bg-[#E3B25A] text-[#1E1E1C]'
+                    : 'bg-[#1E1E1C] text-white shadow-sm'
                   : isDark
                   ? 'text-white/65 hover:bg-white/[0.06] hover:text-white'
-                  : 'text-[#4A5568] hover:bg-[#FBF8F1] hover:text-[#101B2D]',
+                  : 'text-[#57554F] hover:bg-[#F5F4F1] hover:text-[#1E1E1C]',
               )}
             >
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -141,8 +141,8 @@ export default function FulfillmentSwitcher({
                   className={cx(
                     'mt-0.5 text-[10px] truncate',
                     fulfilment === 'delivery'
-                      ? isDark ? 'text-[#101B2D]/70' : 'text-[#F4B43A]'
-                      : isDark ? 'text-white/60' : 'text-[#5B6472]',
+                      ? isDark ? 'text-[#1E1E1C]/70' : 'text-[#E3B25A]'
+                      : isDark ? 'text-white/60' : 'text-[#6B6862]',
                   )}
                 >
                   25–35m · Free £{(freeDeliveryThreshold / 100).toFixed(0)}+
@@ -156,10 +156,10 @@ export default function FulfillmentSwitcher({
             <div
               className={cx(
                 'flex items-center justify-between gap-2.5 border-t pt-2 px-1 md:border-t-0 md:border-l md:pt-0 md:pl-3',
-                isDark ? 'border-white/10' : 'border-[#101B2D]/10',
+                isDark ? 'border-white/10' : 'border-[#1E1E1C]/10',
               )}
             >
-              <div className={cx('inline-flex rounded-xl p-0.5', isDark ? 'bg-white/[0.06]' : 'bg-[#FBF8F1]')}>
+              <div className={cx('inline-flex rounded-xl p-0.5', isDark ? 'bg-white/[0.06]' : 'bg-[#F5F4F1]')}>
                 <button
                   type="button"
                   onClick={() => {
@@ -170,13 +170,13 @@ export default function FulfillmentSwitcher({
                     'rounded-lg px-3 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.12em] transition',
                     timingMode === 'asap' && !isPaused
                       ? isDark
-                        ? 'bg-white text-[#101B2D]'
-                        : 'bg-white text-[#101B2D] shadow-xs'
+                        ? 'bg-white text-[#1E1E1C]'
+                        : 'bg-white text-[#1E1E1C] shadow-xs'
                       : isPaused
-                      ? 'opacity-40 cursor-not-allowed text-[#5B6472]'
+                      ? 'opacity-40 cursor-not-allowed text-[#6B6862]'
                       : isDark
                       ? 'text-white/60 hover:text-white'
-                      : 'text-[#5B6472] hover:text-[#101B2D]',
+                      : 'text-[#6B6862] hover:text-[#1E1E1C]',
                   )}
                 >
                   ASAP
@@ -188,11 +188,11 @@ export default function FulfillmentSwitcher({
                     'rounded-lg px-3 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.12em] transition',
                     timingMode === 'scheduled' || isPaused
                       ? isDark
-                        ? 'bg-white text-[#101B2D]'
-                        : 'bg-white text-[#101B2D] shadow-xs'
+                        ? 'bg-white text-[#1E1E1C]'
+                        : 'bg-white text-[#1E1E1C] shadow-xs'
                       : isDark
                       ? 'text-white/60 hover:text-white'
-                      : 'text-[#5B6472] hover:text-[#101B2D]',
+                      : 'text-[#6B6862] hover:text-[#1E1E1C]',
                   )}
                 >
                   Schedule
@@ -202,7 +202,7 @@ export default function FulfillmentSwitcher({
               <span
                 className={cx(
                   'font-body text-[11px] font-medium whitespace-nowrap',
-                  isDark ? 'text-[#F4B43A]' : 'text-[#4A5568]',
+                  isDark ? 'text-[#E3B25A]' : 'text-[#57554F]',
                 )}
               >
                 {formattedScheduledTime}
@@ -218,8 +218,8 @@ export default function FulfillmentSwitcher({
           className={cx(
             'rounded-2xl border p-3.5 space-y-3',
             isDark
-              ? 'border-[#F4B43A]/25 bg-[#F4B43A]/[0.06] text-white'
-              : 'border-amber-500/25 bg-[#FFFDF9] text-[#101B2D]',
+              ? 'border-[#E3B25A]/25 bg-[#E3B25A]/[0.06] text-white'
+              : 'border-amber-500/25 bg-[#FFFDF9] text-[#1E1E1C]',
           )}
         >
           {isPaused && (
@@ -230,13 +230,13 @@ export default function FulfillmentSwitcher({
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className={cx('block font-body text-[10px] font-semibold uppercase tracking-[0.16em] mb-1', isDark ? 'text-white/55' : 'text-[#5B6472]')}>
+              <label className={cx('block font-body text-[10px] font-semibold uppercase tracking-[0.16em] mb-1', isDark ? 'text-white/55' : 'text-[#6B6862]')}>
                 Day
               </label>
               <select
                 value={scheduleDate}
                 onChange={(e) => setScheduleDate(e.target.value)}
-                className="w-full rounded-xl border border-[#101B2D]/15 bg-white px-3 py-2 font-body text-xs font-semibold text-[#101B2D] focus:border-amber-600 focus:outline-none"
+                className="w-full rounded-xl border border-[#1E1E1C]/15 bg-white px-3 py-2 font-body text-xs font-semibold text-[#1E1E1C] focus:border-amber-600 focus:outline-none"
               >
                 {getScheduleDates(fulfilment).map((d) => (
                   <option key={d} value={d}>{d}</option>
@@ -244,13 +244,13 @@ export default function FulfillmentSwitcher({
               </select>
             </div>
             <div>
-              <label className={cx('block font-body text-[10px] font-semibold uppercase tracking-[0.16em] mb-1', isDark ? 'text-white/55' : 'text-[#5B6472]')}>
+              <label className={cx('block font-body text-[10px] font-semibold uppercase tracking-[0.16em] mb-1', isDark ? 'text-white/55' : 'text-[#6B6862]')}>
                 Time Slot{slots.length ? ` (${slots[0]} – ${slots[slots.length - 1]})` : ''}
               </label>
               <select
                 value={scheduleTime}
                 onChange={(e) => setScheduleTime(e.target.value)}
-                className="w-full rounded-xl border border-[#101B2D]/15 bg-white px-3 py-2 font-body text-xs font-semibold text-[#101B2D] focus:border-amber-600 focus:outline-none"
+                className="w-full rounded-xl border border-[#1E1E1C]/15 bg-white px-3 py-2 font-body text-xs font-semibold text-[#1E1E1C] focus:border-amber-600 focus:outline-none"
               >
                 {slots.map((t) => (
                   <option key={t} value={t}>{t}</option>

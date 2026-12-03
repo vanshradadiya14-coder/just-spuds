@@ -13,30 +13,30 @@ export default function ReviewsSection() {
   const reviewUrl = getBusinessDetails().social.googleReviews || 'https://maps.google.com/?q=Just+Spuds+Aylesbury'
 
   return (
-    <section className="relative overflow-hidden border-t border-[#101B2D]/[0.08] bg-[#F3EDE0] py-20 sm:py-28">
+    <section className="relative overflow-hidden border-t border-[#1E1E1C]/[0.08] bg-[#EAE8E3] py-20 sm:py-28">
       <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
         <Reveal>
           <div className="flex flex-col items-center text-center">
             {ratingVerified ? (
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#101B2D]/15 bg-white px-4 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.2em] text-[#101B2D]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#1E1E1C]/15 bg-white px-4 py-1.5 font-body text-[10px] font-semibold uppercase tracking-[0.2em] text-[#1E1E1C]">
                 <span className="text-amber-500">★★★★★</span>
                 <span>{SITE.stats.rating} on Google · {SITE.stats.reviewCount}+ local reviews</span>
               </div>
             ) : (
-              <span className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-[#B96A09]">
+              <span className="font-body text-[10px] font-semibold uppercase tracking-[0.26em] text-[#9A5B1E]">
                 Aylesbury Community
               </span>
             )}
 
-            <h2 className="mt-4 display display-tight text-[38px] sm:text-[58px] text-[#101B2D]">
+            <h2 className="mt-4 display display-tight text-[38px] sm:text-[58px] text-[#1E1E1C]">
               {reviews.length ? (
-                <>Loved by <span className="italic text-[#B96A09]">Aylesbury</span></>
+                <>Loved by <span className="italic text-[#9A5B1E]">Aylesbury</span></>
               ) : (
-                <>Tried us? <span className="italic text-[#B96A09]">Tell Aylesbury.</span></>
+                <>Tried us? <span className="italic text-[#9A5B1E]">Tell Aylesbury.</span></>
               )}
             </h2>
 
-            <p className="mt-4 max-w-lg font-body text-[14px] sm:text-[15px] leading-relaxed text-[#4A5568]">
+            <p className="mt-4 max-w-lg font-body text-[14px] sm:text-[15px] leading-relaxed text-[#57554F]">
               {reviews.length
                 ? 'From Market Square shoppers to weekday lunch regulars, here is what our local community loves about Just Spuds.'
                 : 'We are an independent local kitchen in Market Square, and every honest review helps neighbours find us.'}
@@ -56,23 +56,23 @@ export default function ReviewsSection() {
                           <span key={idx}>★</span>
                         ))}
                       </div>
-                      <span className="font-body text-[11px] text-[#5B6472]">{r.date}</span>
+                      <span className="font-body text-[11px] text-[#6B6862]">{r.date}</span>
                     </div>
 
-                    <h3 className="mt-4 font-display text-[17px] leading-snug text-[#101B2D]">
+                    <h3 className="mt-4 font-display text-[17px] leading-snug text-[#1E1E1C]">
                       &ldquo;{r.title}&rdquo;
                     </h3>
-                    <p className="mt-2.5 font-body text-[13px] leading-relaxed text-[#4A5568]">
+                    <p className="mt-2.5 font-body text-[13px] leading-relaxed text-[#57554F]">
                       {r.text}
                     </p>
                   </div>
 
-                  <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#101B2D]/[0.08] pt-4">
+                  <div className="mt-6 flex items-center justify-between gap-2 border-t border-[#1E1E1C]/[0.08] pt-4">
                     <div>
-                      <p className="font-body text-[12px] font-semibold text-[#101B2D]">{r.author}</p>
-                      <p className="font-body text-[10px] text-[#5B6472]">{r.location}</p>
+                      <p className="font-body text-[12px] font-semibold text-[#1E1E1C]">{r.author}</p>
+                      <p className="font-body text-[10px] text-[#6B6862]">{r.location}</p>
                     </div>
-                    <span className="rounded-full bg-[#FBF8F1] border border-[#101B2D]/10 px-2.5 py-1 font-body text-[9px] font-semibold uppercase tracking-[0.1em] text-[#4A5568] shrink-0">
+                    <span className="rounded-full bg-[#F5F4F1] border border-[#1E1E1C]/10 px-2.5 py-1 font-body text-[9px] font-semibold uppercase tracking-[0.1em] text-[#57554F] shrink-0">
                       {r.item}
                     </span>
                   </div>
@@ -88,7 +88,7 @@ export default function ReviewsSection() {
             href={reviewUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2.5 rounded-full border border-[#101B2D]/20 bg-white px-7 py-3.5 font-body text-[11px] font-semibold uppercase tracking-[0.18em] text-[#101B2D] transition hover:border-[#101B2D] hover:bg-[#101B2D] hover:text-white active:scale-95"
+            className="inline-flex items-center gap-2.5 rounded-full border border-[#1E1E1C]/20 bg-white px-7 py-3.5 font-body text-[11px] font-semibold uppercase tracking-[0.18em] text-[#1E1E1C] transition hover:border-[#1E1E1C] hover:bg-[#1E1E1C] hover:text-white active:scale-95"
           >
             <span className="text-amber-500">★</span>
             <span>Leave a Google Review</span>

@@ -310,9 +310,9 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             className="relative w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl glass-modal overflow-hidden my-auto"
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-ink/10 px-6 py-4 bg-paper/60">
+            <div className="flex items-center justify-between border-b border-ink/10 px-6 py-4 bg-[#F5F4F1]/60">
               <div className="flex items-center gap-2.5">
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-amber-400 text-base">
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#E3B25A] text-base">
                   💳
                 </span>
                 <div>
@@ -320,7 +320,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   <p className="font-body text-[11px] text-slate-500 flex items-center gap-1.5">
                     <span>{fulfilment === 'delivery' ? '🛵 Home Delivery' : '🛍️ Store Pick Up'}</span>
                     <span>&bull;</span>
-                    <span className={isScheduled ? 'text-amber-800 font-bold bg-amber-100 px-2 py-0.5 rounded-full' : 'text-slate-600'}>
+                    <span className={isScheduled ? 'text-[#7E4A19] font-bold bg-[#F2EADB] px-2 py-0.5 rounded-full' : 'text-slate-600'}>
                       {isScheduled ? `📅 ${formattedScheduledTime}` : '⚡ Instant ASAP'}
                     </span>
                   </p>
@@ -339,14 +339,14 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               
               {/* SECTION 1: Customer Contact & Delivery Info */}
-              <div className="rounded-2xl border border-ink/10 bg-paper/40 p-4 space-y-3">
+              <div className="rounded-2xl border border-ink/10 bg-[#F5F4F1]/40 p-4 space-y-3">
                 {!currentUser && (
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-400/40 bg-amber-500/10 p-3.5 font-body text-xs text-ink shadow-sm">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E3B25A]/40 bg-[#C59A45]/10 p-3.5 font-body text-xs text-ink shadow-sm">
                     <div className="flex items-center gap-2.5">
                       <span className="text-xl">🥔</span>
                       <div className="flex flex-col">
-                        <span className="font-bold text-amber-900">Have an account?</span>
-                        <span className="text-[11px] text-amber-800">Sign in for faster checkout</span>
+                        <span className="font-bold text-[#5E3A14]">Have an account?</span>
+                        <span className="text-[11px] text-[#7E4A19]">Sign in for faster checkout</span>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -398,7 +398,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                       'shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-body text-[10px] font-bold flex items-center gap-1 border',
                       allDetailsVerified
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                        : 'bg-amber-100/80 text-amber-900 border-amber-300',
+                        : 'bg-[#F2EADB]/80 text-[#5E3A14] border-[#DDC08A]',
                     )}
                   >
                     <span>{allDetailsVerified ? '✓' : '🛡️'}</span>
@@ -433,7 +433,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                           ? nameCheck.valid
                             ? 'border-emerald-400 focus:border-emerald-500'
                             : 'border-red-400 focus:border-red-500'
-                          : 'border-ink/15 focus:border-amber-500',
+                          : 'border-ink/15 focus:border-[#C59A45]',
                       )}
                     />
                     {customer.name.trim() && !nameCheck.valid && (
@@ -447,7 +447,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         UK Mobile / Phone *
                       </label>
                       {customer.phone.trim() && (
-                        <span className={cx('font-body text-[10px] font-bold', phoneCheck.valid ? 'text-emerald-700' : 'text-amber-800')}>
+                        <span className={cx('font-body text-[10px] font-bold', phoneCheck.valid ? 'text-emerald-700' : 'text-[#7E4A19]')}>
                           {phoneCheck.valid
                             ? phoneCheck.lineType === 'mobile'
                               ? '✓ UK Mobile'
@@ -476,15 +476,15 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         customer.phone.trim()
                           ? phoneCheck.valid
                             ? 'border-emerald-400 focus:border-emerald-500'
-                            : 'border-amber-400 focus:border-amber-500'
-                          : 'border-ink/15 focus:border-amber-500',
+                            : 'border-[#E3B25A] focus:border-[#C59A45]'
+                          : 'border-ink/15 focus:border-[#C59A45]',
                       )}
                     />
                     {customer.phone.trim() && (
                       <p
                         className={cx(
                           'mt-1 font-body text-[10px] font-semibold',
-                          phoneCheck.valid ? 'text-emerald-700' : 'text-amber-800',
+                          phoneCheck.valid ? 'text-emerald-700' : 'text-[#7E4A19]',
                         )}
                       >
                         {phoneCheck.message}
@@ -518,7 +518,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                           ? emailCheck.valid
                             ? 'border-emerald-400 focus:border-emerald-500'
                             : 'border-red-400 focus:border-red-500'
-                          : 'border-ink/15 focus:border-amber-500',
+                          : 'border-ink/15 focus:border-[#C59A45]',
                       )}
                     />
                     {customer.email.trim() && !emailCheck.valid && (
@@ -543,7 +543,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                                   ? 'text-red-600'
                                   : postcodeValidation.canDeliver
                                   ? 'text-emerald-700'
-                                  : 'text-amber-800',
+                                  : 'text-[#7E4A19]',
                               )}
                             >
                               {postcodeBlocked
@@ -577,8 +577,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                                 ? 'border-red-400 focus:border-red-500'
                                 : postcodeValidation.canDeliver
                                 ? 'border-emerald-400 focus:border-emerald-500'
-                                : 'border-amber-400 focus:border-amber-500'
-                              : 'border-ink/15 focus:border-amber-500',
+                                : 'border-[#E3B25A] focus:border-[#C59A45]'
+                              : 'border-ink/15 focus:border-[#C59A45]',
                           )}
                         />
                       </div>
@@ -592,7 +592,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                             <span
                               className={cx(
                                 'font-body text-[10px] font-bold',
-                                streetCheck.valid ? 'text-emerald-700' : 'text-amber-800',
+                                streetCheck.valid ? 'text-emerald-700' : 'text-[#7E4A19]',
                               )}
                             >
                               {streetCheck.valid ? '✓ Door number & street' : 'Add Door No. & Street'}
@@ -613,8 +613,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                             customer.streetAddress?.trim()
                               ? streetCheck.valid
                                 ? 'border-emerald-400 focus:border-emerald-500'
-                                : 'border-amber-400 focus:border-amber-500'
-                              : 'border-ink/15 focus:border-amber-500',
+                                : 'border-[#E3B25A] focus:border-[#C59A45]'
+                              : 'border-ink/15 focus:border-[#C59A45]',
                           )}
                         />
                       </div>
@@ -652,7 +652,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                             ? 'bg-red-50 text-red-800 border border-red-200'
                             : postcodeValidation.canDeliver
                             ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                            : 'bg-amber-100 text-amber-900 border border-amber-300',
+                            : 'bg-[#F2EADB] text-[#5E3A14] border border-[#DDC08A]',
                         )}
                       >
                         <span>{postcodeBlocked ? '❌' : postcodeValidation.canDeliver ? '✓' : 'ℹ️'}</span>
@@ -665,7 +665,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     )}
 
                     {customer.streetAddress?.trim() && !streetCheck.valid && (
-                      <div className="rounded-xl bg-amber-100 border border-amber-300 p-2 text-[11px] font-body text-amber-900 flex items-start gap-1.5">
+                      <div className="rounded-xl bg-[#F2EADB] border border-[#DDC08A] p-2 text-[11px] font-body text-[#5E3A14] flex items-start gap-1.5">
                         <span>⚠️</span>
                         <span>{streetCheck.message}</span>
                       </div>
@@ -677,7 +677,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         value={customer.instructions || ''}
                         onChange={(e) => updateDeliveryField('instructions', e.target.value)}
                         placeholder="Driver note: e.g. Ring flat 2B buzzer, leave at front door"
-                        className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs text-ink placeholder:text-slate-400 focus:border-amber-500 focus:outline-none"
+                        className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs text-ink placeholder:text-slate-400 focus:border-[#C59A45] focus:outline-none"
                       />
                       <div className="flex flex-wrap gap-1.5 pt-0.5">
                         {['🚪 Leave at door', '🤝 Hand to me', '🔔 Ring buzzer', '📦 Leave in porch'].map((preset) => (
@@ -685,7 +685,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                             key={preset}
                             type="button"
                             onClick={() => updateDeliveryField('instructions', preset)}
-                            className="rounded-lg border border-ink/10 bg-white px-2 py-1 font-body text-[10px] font-medium text-slate-700 hover:bg-amber-100 hover:text-ink transition"
+                            className="rounded-lg border border-ink/10 bg-white px-2 py-1 font-body text-[10px] font-medium text-slate-700 hover:bg-[#F2EADB] hover:text-ink transition"
                           >
                             {preset}
                           </button>
@@ -694,7 +694,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-xl bg-amber-100/50 p-2.5 font-body text-xs text-amber-900 flex items-center gap-2">
+                  <div className="rounded-xl bg-[#F2EADB]/50 p-2.5 font-body text-xs text-[#5E3A14] flex items-center gap-2">
                     <span>📍</span>
                     <span>Pick up at <strong>{SITE.name}</strong>, Market Square, Aylesbury HP20 1SN (~15 mins)</span>
                   </div>
@@ -707,7 +707,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                       {fulfilment === 'delivery' ? '🛵 Delivery Time & Schedule' : '🛍️ Pick Up Time & Schedule'}
                     </label>
                     {isScheduled && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-300">
+                      <span className="rounded-full bg-[#F2EADB] px-2 py-0.5 text-[10px] font-bold text-[#5E3A14] border border-[#DDC08A]">
                         📅 {formattedScheduledTime}
                       </span>
                     )}
@@ -743,10 +743,10 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                       className={cx(
                         'flex flex-col items-center justify-center rounded-xl p-2.5 border text-center transition-all',
                         timingMode === 'asap' && !storeStatus.isKitchenPaused && !kitchenPause.isPaused
-                          ? 'border-amber-400 bg-amber-400/20 text-ink font-bold shadow-xs'
+                          ? 'border-[#E3B25A] bg-[#E3B25A]/20 text-ink font-bold shadow-xs'
                           : (storeStatus.isKitchenPaused || kitchenPause.isPaused)
                           ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
-                          : 'border-ink/10 bg-white text-slate-600 hover:bg-paper'
+                          : 'border-ink/10 bg-white text-slate-600 hover:bg-[#F5F4F1]'
                       )}
                     >
                       <span className="text-sm">⚡</span>
@@ -764,8 +764,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                       className={cx(
                         'flex flex-col items-center justify-center rounded-xl p-2.5 border text-center transition-all',
                         timingMode === 'scheduled' || storeStatus.isKitchenPaused || kitchenPause.isPaused
-                          ? 'border-amber-400 bg-amber-400 text-ink font-black shadow-xs'
-                          : 'border-ink/10 bg-white text-slate-600 hover:bg-paper'
+                          ? 'border-[#E3B25A] bg-[#E3B25A] text-ink font-black shadow-xs'
+                          : 'border-ink/10 bg-white text-slate-600 hover:bg-[#F5F4F1]'
                       )}
                     >
                       <span className="text-sm">📅</span>
@@ -776,7 +776,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
                   {/* Day & Time Slot Pickers when scheduled */}
                   {(timingMode === 'scheduled' || storeStatus.isKitchenPaused || kitchenPause.isPaused) && (
-                    <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-3 space-y-2.5">
+                    <div className="rounded-xl border border-[#DDC08A] bg-[#F8F4EC]/70 p-3 space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                           <label className="block font-body text-[10px] font-bold uppercase text-slate-600 mb-1">
@@ -785,7 +785,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                           <select
                             value={scheduleDate}
                             onChange={(e) => setScheduleDate(e.target.value)}
-                            className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs font-bold text-ink focus:border-amber-500 focus:outline-none shadow-xs"
+                            className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs font-bold text-ink focus:border-[#C59A45] focus:outline-none shadow-xs"
                           >
                             {getScheduleDates(fulfilment).map((d) => (
                               <option key={d} value={d}>
@@ -802,7 +802,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                           <select
                             value={scheduleTime}
                             onChange={(e) => setScheduleTime(e.target.value)}
-                            className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs font-bold text-ink focus:border-amber-500 focus:outline-none shadow-xs"
+                            className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs font-bold text-ink focus:border-[#C59A45] focus:outline-none shadow-xs"
                           >
                             {getScheduleTimes(scheduleDate, fulfilment).map((t) => (
                               <option key={t} value={t}>
@@ -812,7 +812,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                           </select>
                         </div>
                       </div>
-                      <p className="text-[11px] text-amber-950 font-medium">
+                      <p className="text-[11px] text-[#3D2610] font-medium">
                         🎯 Order will be freshly baked &amp; {fulfilment === 'delivery' ? 'delivered for' : 'ready for pickup at'} <strong>{formattedScheduledTime}</strong>.
                       </p>
                     </div>
@@ -827,10 +827,10 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   <span>2. Payment Details ({fulfilment === 'delivery' ? 'Pay on Delivery' : 'In-Store Counter Payment'})</span>
                 </span>
 
-                <div className="rounded-2xl border-2 border-amber-400/80 bg-gradient-to-br from-amber-500/10 via-amber-400/5 to-transparent p-4 sm:p-5 text-ink space-y-3.5 shadow-sm">
+                <div className="rounded-2xl border-2 border-[#E3B25A]/80 bg-gradient-to-br from-[#C59A45]/10 via-[#E3B25A]/5 to-transparent p-4 sm:p-5 text-ink space-y-3.5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <span className="grid h-10 w-10 place-items-center rounded-2xl bg-amber-400 text-xl shadow-glow shrink-0">
+                      <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#E3B25A] text-xl shadow-glow shrink-0">
                         {fulfilment === 'delivery' ? '📟' : '🛍️'}
                       </span>
                       <div>
@@ -842,7 +842,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         </p>
                       </div>
                     </div>
-                    <span className="rounded-full bg-amber-100 border border-amber-300 px-3 py-1 font-body text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-amber-900 shrink-0">
+                    <span className="rounded-full bg-[#F2EADB] border border-[#DDC08A] px-3 py-1 font-body text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-[#5E3A14] shrink-0">
                       {fulfilment === 'delivery' ? 'Pay at Door' : 'Pay on Collection'}
                     </span>
                   </div>
@@ -859,8 +859,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         className={cx(
                           'flex items-center justify-center gap-2 rounded-xl p-3 border text-center transition-all',
                           paymentPreference === 'device'
-                            ? 'border-amber-500 bg-amber-400 text-ink font-black shadow-sm'
-                            : 'border-ink/15 bg-white text-slate-700 hover:bg-paper'
+                            ? 'border-[#C59A45] bg-[#E3B25A] text-ink font-black shadow-sm'
+                            : 'border-ink/15 bg-white text-slate-700 hover:bg-[#F5F4F1]'
                         )}
                       >
                         <span className="text-lg">💳</span>
@@ -879,7 +879,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                           'flex items-center justify-center gap-2 rounded-xl p-3 border text-center transition-all',
                           paymentPreference === 'cash'
                             ? 'border-emerald-600 bg-emerald-600 text-white font-black shadow-sm'
-                            : 'border-ink/15 bg-white text-slate-700 hover:bg-paper'
+                            : 'border-ink/15 bg-white text-slate-700 hover:bg-[#F5F4F1]'
                         )}
                       >
                         <span className="text-lg">💵</span>
@@ -910,13 +910,13 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
               {/* SECTION 3: Driver / Staff Tip */}
               {fulfilment === 'delivery' && (
-                <div className="rounded-2xl border border-ink/10 bg-paper/40 p-4 space-y-2.5">
+                <div className="rounded-2xl border border-ink/10 bg-[#F5F4F1]/40 p-4 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="font-body text-[11px] font-bold uppercase tracking-wider text-ink flex items-center gap-1.5">
                       <span>🛵</span>
                       <span>3. Add Driver Tip (100% goes to courier)</span>
                     </span>
-                    <span className="font-body text-xs font-bold text-amber-700">{gbp(activeTip)}</span>
+                    <span className="font-body text-xs font-bold text-[#9A5B1E]">{gbp(activeTip)}</span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -930,8 +930,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                           className={cx(
                             'flex-1 rounded-xl py-2 font-body text-xs font-bold transition-all',
                             isSelected
-                              ? 'bg-amber-400 text-ink shadow-sm font-black'
-                              : 'bg-white text-slate-700 border border-ink/10 hover:bg-paper'
+                              ? 'bg-[#E3B25A] text-ink shadow-sm font-black'
+                              : 'bg-white text-slate-700 border border-ink/10 hover:bg-[#F5F4F1]'
                           )}
                         >
                           {tipAmount === 0 ? 'No Tip' : gbp(tipAmount)}
@@ -944,8 +944,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                       className={cx(
                         'flex-1 rounded-xl py-2 font-body text-xs font-bold transition-all',
                         isCustomTip
-                          ? 'bg-amber-400 text-ink shadow-sm font-black'
-                          : 'bg-white text-slate-700 border border-ink/10 hover:bg-paper'
+                          ? 'bg-[#E3B25A] text-ink shadow-sm font-black'
+                          : 'bg-white text-slate-700 border border-ink/10 hover:bg-[#F5F4F1]'
                       )}
                     >
                       Custom
@@ -962,7 +962,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         value={customTipInput}
                         onChange={(e) => setCustomTipInput(e.target.value)}
                         placeholder="Enter tip (e.g. 2.50)"
-                        className="flex-1 rounded-xl border border-ink/15 bg-white px-3 py-1.5 font-body text-xs text-ink focus:border-amber-500 focus:outline-none"
+                        className="flex-1 rounded-xl border border-ink/15 bg-white px-3 py-1.5 font-body text-xs text-ink focus:border-[#C59A45] focus:outline-none"
                       />
                     </div>
                   )}
@@ -998,7 +998,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 </div>
 
                 {activeTip > 0 && (
-                  <div className="flex justify-between text-amber-700 font-bold">
+                  <div className="flex justify-between text-[#9A5B1E] font-bold">
                     <span>Courier Tip</span>
                     <span>{gbp(activeTip)}</span>
                   </div>
@@ -1036,7 +1036,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 type="button"
                 onClick={handlePlaceOrder}
                 disabled={busy || !isOnlineOrderingEnabled}
-                className="flex-1 rounded-full bg-amber-400 py-3.5 px-6 font-body text-[12px] font-black uppercase tracking-[0.14em] text-ink shadow-glow transition-all hover:bg-amber-300 active:scale-95 disabled:opacity-60 flex items-center justify-between"
+                className="flex-1 rounded-full bg-[#E3B25A] py-3.5 px-6 font-body text-[12px] font-black uppercase tracking-[0.14em] text-ink shadow-glow transition-all hover:bg-[#DDC08A] active:scale-95 disabled:opacity-60 flex items-center justify-between"
               >
                 <span>
                   {!isOnlineOrderingEnabled

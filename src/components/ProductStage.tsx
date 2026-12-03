@@ -16,7 +16,7 @@ export default function ProductStage({
   parallax?: boolean
 }) {
   return (
-    <div className={`relative overflow-hidden rounded-[24px] shadow-[0_24px_54px_-20px_rgba(16,27,45,0.28)] ${className}`}>
+    <div className={`relative overflow-hidden rounded-[24px] shadow-[0_24px_54px_-20px_rgba(30, 30, 28,0.28)] ${className}`}>
       <SmartImage
         src={src}
         alt={alt}

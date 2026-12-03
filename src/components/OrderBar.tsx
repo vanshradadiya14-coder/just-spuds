@@ -36,13 +36,13 @@ export default function OrderBar() {
     <div className="hidden lg:block pointer-events-none fixed inset-x-0 bottom-0 z-30 px-6 pb-5">
       <div
         className={cx(
-          'pointer-events-auto mx-auto flex max-w-2xl items-center gap-4 rounded-full border border-white/15 bg-[#101B2D]/95 px-5 py-2.5 text-white shadow-[0_20px_50px_-14px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-all duration-500 ease-cine',
+          'pointer-events-auto mx-auto flex max-w-2xl items-center gap-4 rounded-full border border-white/15 bg-[#1E1E1C]/95 px-5 py-2.5 text-white shadow-[0_20px_50px_-14px_rgba(0,0,0,0.65)] backdrop-blur-xl transition-all duration-500 ease-cine',
           empty ? 'translate-y-[150%] opacity-0' : 'translate-y-0 opacity-100',
           pulse && 'scale-[1.02]',
         )}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-7 min-w-7 px-1.5 place-items-center rounded-full bg-[#F4B43A] font-body text-[11px] font-bold text-[#101B2D]">
+          <span className="grid h-7 min-w-7 px-1.5 place-items-center rounded-full bg-[#E3B25A] font-body text-[11px] font-bold text-[#1E1E1C]">
             {count}
           </span>
           <div className="leading-tight">
@@ -55,7 +55,7 @@ export default function OrderBar() {
           </div>
         </div>
 
-        <span className="ml-auto shrink-0 font-display text-lg text-[#F4B43A] tabular-nums">
+        <span className="ml-auto shrink-0 font-display text-lg text-[#E3B25A] tabular-nums">
           {gbp(finalTotal)}
         </span>
 
@@ -71,7 +71,7 @@ export default function OrderBar() {
         <button
           type="button"
           onClick={open}
-          className="shrink-0 rounded-full bg-[#F4B43A] px-6 py-2.5 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-[#101B2D] transition hover:bg-[#F4B43A] active:scale-95"
+          className="shrink-0 rounded-full bg-[#E3B25A] px-6 py-2.5 font-body text-[11px] font-bold uppercase tracking-[0.16em] text-[#1E1E1C] transition hover:bg-[#E3B25A] active:scale-95"
         >
           View Bag →
         </button>
