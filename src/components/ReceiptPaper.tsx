@@ -7,13 +7,15 @@ import type { ReceiptBlock } from '../services/receiptDoc'
  */
 export default function ReceiptPaper({ blocks, widthMm = 72 }: { blocks: ReceiptBlock[]; widthMm?: number }) {
   const narrow = widthMm < 60
+  // Slightly smaller type on the in-between widths of built-in till printers.
+  const mid = !narrow && widthMm < 70
   return (
     <div
       className="receipt-paper bg-white text-black"
       style={{
         width: `${widthMm}mm`,
         fontFamily: 'Arial, Helvetica, sans-serif',
-        fontSize: narrow ? '7.5pt' : '9pt',
+        fontSize: narrow ? '7.5pt' : mid ? '8.5pt' : '9pt',
         lineHeight: 1.3,
         padding: '1mm 0',
         color: '#000',

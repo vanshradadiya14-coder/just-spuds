@@ -13,7 +13,7 @@ import { getBusinessDetails } from './menuStore'
 import { isVatRegistered, orderVat } from './vat'
 import type { Order } from './orderStore'
 import type { EndOfDayReport } from './endOfDayReport'
-import { getPrinterPrefs, isDirectPrinterReady, paperWidthMm, restoreDirectPrinter, writeToPrinter } from './printerBridge'
+import { getPrinterPrefs, isDirectPrinterReady, paperWidthMm, receiptMarginMm, receiptWidthMm, restoreDirectPrinter, writeToPrinter } from './printerBridge'
 import { customerReceiptDoc, endOfDayDoc, kitchenTicketDoc, receiptEscPos, type CustomerReceiptOptions, type ReceiptBlock } from './receiptDoc'
 
 export interface PrintJob {
@@ -21,6 +21,7 @@ export interface PrintJob {
   title: string
   blocks: ReceiptBlock[]
   widthMm: number
+  marginMm: number
 }
 
 export interface PrintResult {
@@ -69,7 +70,7 @@ export async function printBlocks(blocks: ReceiptBlock[], opts: { title: string;
     }
   }
   if (typeof window === 'undefined') return { ok: false, via: 'browser', message: 'No printer here' }
-  currentJob = { id: ++jobSeq, title: opts.title, blocks, widthMm: paperWidthMm(prefs.cols) }
+  currentJob = { id: ++jobSeq, title: opts.title, blocks, widthMm: receiptWidthMm(prefs), marginMm: receiptMarginMm(prefs) }
   jobListeners.forEach((l) => l(currentJob))
   return {
     ok: jobListeners.size > 0,
@@ -100,4 +101,4 @@ export function printEndOfDayReport(report: EndOfDayReport): Promise<PrintResult
   return printBlocks(endOfDayDoc(report, business()), { title: report.kind === 'Z' ? 'End of day report' : 'X read' })
 }
 
-export { paperWidthMm }
+export { paperWidthMm, receiptWidthMm }

@@ -12,6 +12,8 @@ import {
   getPrinterPrefs,
   getPrinterStatus,
   kickCashDrawer,
+  receiptMarginMm,
+  receiptWidthMm,
   setPrinterPrefs,
   subscribePrinterStatus,
   type PrinterDeviceStatus,
@@ -30,22 +32,33 @@ const COLS_OPTIONS: { cols: PrinterPrefs['cols']; label: string }[] = [
   { cols: 32, label: '58 mm' },
 ]
 const BAUDS = [9600, 19200, 38400, 115200]
+/** Printed widths for the Windows / built-in printer route (mm). */
+const WIDTHS = [72, 68, 64, 58, 48]
+const MARGINS = [0, 2, 4, 6]
 
 function testSlip(prefs: PrinterPrefs): ReceiptBlock[] {
   const ruler = '1234567890'.repeat(5).slice(0, prefs.cols)
+  const browser = prefs.mode === 'browser'
   return [
     { t: 'title', text: 'PRINTER TEST' },
     { t: 'center', text: new Date().toLocaleString('en-GB') },
-    { t: 'rule' },
-    { t: 'text', text: ruler },
-    { t: 'row', left: 'Left edge', right: 'right edge' },
+    { t: 'rule', heavy: true },
+    // The two ends of the line must both be on the paper.
+    { t: 'row', left: '|< LEFT', right: 'RIGHT >|', bold: true, big: true },
+    { t: 'rule', heavy: true },
+    ...(browser ? [] : [{ t: 'text', text: ruler } as ReceiptBlock]),
     { t: 'row', left: '1 x Jacket potato', right: '4.45', bold: true },
     { t: 'row', left: '+ Cheese', right: '1.00', indent: 2 },
     { t: 'rule', heavy: true },
     { t: 'row', left: 'TOTAL', right: '£5.45', bold: true, big: true },
     { t: 'rule', heavy: true },
     { t: 'inverse', text: 'BOX / ALERT LINE' },
-    { t: 'center', text: `Set to ${prefs.cols} characters per line. If the numbers above wrap or are cut off, pick a smaller paper setting.` },
+    {
+      t: 'center',
+      text: browser
+        ? `Printed ${receiptWidthMm(prefs)} mm wide${receiptMarginMm(prefs) ? `, ${receiptMarginMm(prefs)} mm in from the left` : ''}. If "RIGHT >|" is cut off, choose a smaller width. If there is a big empty strip on the right, choose a bigger one.`
+        : `Set to ${prefs.cols} characters per line. If the numbers above wrap or are cut off, pick a smaller paper setting.`,
+    },
   ]
 }
 
@@ -176,7 +189,7 @@ function PrinterSetup({
           <button
             key={o.cols}
             type="button"
-            onClick={() => update({ cols: o.cols })}
+            onClick={() => update({ cols: o.cols, widthMm: undefined })}
             className={`rounded-lg px-2 py-1 text-[10px] font-bold ${prefs.cols === o.cols ? 'bg-amber-400 text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
           >
             {o.label}
@@ -194,6 +207,40 @@ function PrinterSetup({
           </button>
         ))}
       </div>
+
+      {prefs.mode === 'browser' && (
+        <div className="space-y-1.5 rounded-lg border border-white/10 bg-black/30 p-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-16 text-[10px] font-bold text-white/60">Width</span>
+            {WIDTHS.map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => update({ widthMm: w })}
+                className={`rounded-lg px-2 py-1 text-[10px] font-bold ${receiptWidthMm(prefs) === w ? 'bg-amber-400 text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
+              >
+                {w} mm
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="w-16 text-[10px] font-bold text-white/60">Left gap</span>
+            {MARGINS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => update({ marginMm: m })}
+                className={`rounded-lg px-2 py-1 text-[10px] font-bold ${receiptMarginMm(prefs) === m ? 'bg-amber-400 text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
+              >
+                {m} mm
+              </button>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-white/50">
+            Receipt cut off on the right? Choose a smaller width (built-in till printers are often 64–68 mm) and press Test print.
+          </p>
+        </div>
+      )}
 
       {prefs.mode === 'serial' && (
         <div className="flex flex-wrap items-center gap-1.5">

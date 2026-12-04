@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { getPrinterPrefs, paperWidthMm } from '../services/printerBridge'
+import { receiptMarginMm, receiptWidthMm } from '../services/printerBridge'
 
 /**
  * Renders a thermal slip straight under <body>, hidden on screen, so printing
@@ -11,7 +11,7 @@ import { getPrinterPrefs, paperWidthMm } from '../services/printerBridge'
  * `widthMm` is the printable width (72 mm on an 80 mm roll, 48 mm on 58 mm);
  * it defaults to this till's printer setting.
  */
-export default function PrintSlip({ id, children, widthMm }: { id: string; children: ReactNode; widthMm?: number }) {
+export default function PrintSlip({ id, children, widthMm, marginMm }: { id: string; children: ReactNode; widthMm?: number; marginMm?: number }) {
   const [host, setHost] = useState<HTMLElement | null>(null)
 
   useEffect(() => {
@@ -26,8 +26,9 @@ export default function PrintSlip({ id, children, widthMm }: { id: string; child
   }, [id])
 
   useEffect(() => {
-    host?.style.setProperty('--slip-w', `${widthMm ?? paperWidthMm(getPrinterPrefs().cols)}mm`)
-  }, [host, widthMm])
+    host?.style.setProperty('--slip-w', `${widthMm ?? receiptWidthMm()}mm`)
+    host?.style.setProperty('--slip-ml', `${marginMm ?? receiptMarginMm()}mm`)
+  }, [host, widthMm, marginMm])
 
   return host ? createPortal(children, host) : null
 }

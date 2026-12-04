@@ -238,6 +238,15 @@ export interface PrinterPrefs {
   cols: 48 | 42 | 32
   baud: number
   copies: 1 | 2
+  /**
+   * Printed width (mm) on the Windows-printer route. Printers differ: an 80 mm
+   * stand-alone printer prints about 72 mm, the printer built into an
+   * all-in-one till often only 64–68 mm, a 58 mm roll about 48 mm. Unset = from
+   * the paper choice. Too wide and the right side is cut off.
+   */
+  widthMm?: number
+  /** Gap on the left (mm), for printers whose print head starts in from the edge. */
+  marginMm?: number
 }
 
 const PREFS_KEY = 'just_spuds_printer_v1'
@@ -264,7 +273,14 @@ export function setPrinterPrefs(patch: Partial<PrinterPrefs>): PrinterPrefs {
 }
 
 /** Paper width in mm for the browser route, from the characters-per-line choice. */
-export const paperWidthMm = (cols: number) => (cols <= 32 ? 48 : 72)
+export const paperWidthMm = (cols: number) => (cols <= 32 ? 48 : cols <= 42 ? 64 : 72)
+
+/** The receipt width this till prints at (its own setting, else from the paper choice). */
+export const receiptWidthMm = (prefs: PrinterPrefs = getPrinterPrefs()) =>
+  typeof prefs.widthMm === 'number' && prefs.widthMm >= 40 && prefs.widthMm <= 80 ? prefs.widthMm : paperWidthMm(prefs.cols)
+
+export const receiptMarginMm = (prefs: PrinterPrefs = getPrinterPrefs()) =>
+  typeof prefs.marginMm === 'number' && prefs.marginMm >= 0 && prefs.marginMm <= 10 ? prefs.marginMm : 0
 
 let usbOutEndpoint = 1
 

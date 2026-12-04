@@ -39,5 +39,5 @@ export default function ReceiptPrintHost() {
     finishPrintJob(job.id)
   }, [job])
 
-  return <PrintSlip id="receipt-job" widthMm={job?.widthMm}>{job ? <ReceiptPaper blocks={job.blocks} widthMm={job.widthMm} /> : null}</PrintSlip>
+  return <PrintSlip id="receipt-job" widthMm={job?.widthMm} marginMm={job?.marginMm}>{job ? <ReceiptPaper blocks={job.blocks} widthMm={job.widthMm} /> : null}</PrintSlip>
 }

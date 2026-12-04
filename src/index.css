@@ -402,7 +402,9 @@ input, select, textarea { min-width: 0; }
     visibility: visible !important;
     position: static !important;
     width: var(--slip-w, 72mm);
-    margin: 0;
+    /* Till settings › Receipt printer: width and left gap per printer (built-in
+       till printers often print narrower than a stand-alone 80 mm one). */
+    margin: 0 0 0 var(--slip-ml, 0mm);
     padding: 0;
   }
   body.printing-slip .print-slip-root.print-active .receipt-paper {

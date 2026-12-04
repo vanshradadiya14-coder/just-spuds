@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Order } from '../services/orderStore'
 import { kitchenTicketDoc } from '../services/receiptDoc'
-import { paperWidthMm, printBlocks, receiptBlocks } from '../services/receiptPrinter'
+import { printBlocks, receiptBlocks, receiptWidthMm } from '../services/receiptPrinter'
 import { getPrinterPrefs } from '../services/printerBridge'
 import ReceiptPaper from './ReceiptPaper'
 
@@ -23,7 +23,7 @@ interface ThermalReceiptProps {
 export default function ThermalReceipt({ order, onClose, isModal = true, kind: initialKind = 'receipt', staff = false }: ThermalReceiptProps) {
   const [kind, setKind] = useState<'receipt' | 'kitchen'>(initialKind)
   const [status, setStatus] = useState<string | null>(null)
-  const widthMm = paperWidthMm(getPrinterPrefs().cols)
+  const widthMm = receiptWidthMm(getPrinterPrefs())
   const blocks = useMemo(() => (kind === 'kitchen' ? kitchenTicketDoc(order) : receiptBlocks(order)), [kind, order])
 
   const handlePrint = async () => {
