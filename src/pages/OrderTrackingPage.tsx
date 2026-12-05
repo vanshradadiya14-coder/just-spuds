@@ -520,7 +520,7 @@ export default function OrderTrackingPage() {
         )}
 
         {/* HERO STATUS CARD */}
-        <div className="relative overflow-hidden rounded-3xl border border-ink/10 bg-gradient-to-br from-ink to-slate-900 p-6 sm:p-8 text-white shadow-2xl mb-8">
+        <div className="relative overflow-hidden rounded-3xl border border-ink/10 bg-gradient-to-br from-ink to-[#0E291E] p-6 sm:p-8 text-white shadow-2xl mb-8">
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div>
               <div className="flex items-center gap-2.5 mb-2">
@@ -662,7 +662,7 @@ export default function OrderTrackingPage() {
                   href="https://www.google.com/maps/search/?api=1&query=Just+Spuds+Market+Square+Aylesbury+HP20+1SN"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 font-body text-xs font-bold text-white hover:bg-slate-800 transition shadow-sm active:scale-95"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 font-body text-xs font-bold text-white hover:bg-[#163829] transition shadow-sm active:scale-95"
                 >
                   <span>🗺️ Google Maps Directions</span>
                 </a>
@@ -738,7 +738,7 @@ export default function OrderTrackingPage() {
                 <div className="pt-2 flex items-center gap-3">
                   <Link
                     to="/menu"
-                    className="rounded-full bg-ink px-6 py-3 font-body text-xs font-bold uppercase tracking-wider text-white hover:bg-slate-800 transition shadow-md"
+                    className="rounded-full bg-ink px-6 py-3 font-body text-xs font-bold uppercase tracking-wider text-white hover:bg-[#163829] transition shadow-md"
                   >
                     Browse Other Spuds &rarr;
                   </Link>

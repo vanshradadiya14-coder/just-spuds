@@ -40,7 +40,7 @@ export default function TerminalAuthorityBanner({
   if (!masterInfo) {
     // No device has claimed master till role yet
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-400/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F5C044]/30 bg-[#D9A430]/10 px-3 py-1.5 text-xs text-[#EFE0B0]">
         <div className="flex items-center gap-2">
           <span>🛡️</span>
           <span className="font-bold">
@@ -52,7 +52,7 @@ export default function TerminalAuthorityBanner({
             <button
               type="button"
               onClick={onOpenSoftwareModal}
-              className="rounded-lg border border-amber-400/40 bg-amber-400/20 px-2.5 py-1 font-body text-[11px] font-bold text-amber-200 hover:bg-amber-400 hover:text-slate-950 transition"
+              className="rounded-lg border border-[#F5C044]/40 bg-[#F5C044]/20 px-2.5 py-1 font-body text-[11px] font-bold text-[#EFE0B0] hover:bg-[#F5C044] hover:text-slate-950 transition"
             >
               Till setup
             </button>
@@ -69,7 +69,7 @@ export default function TerminalAuthorityBanner({
                 },
               )
             }}
-            className="rounded-lg bg-amber-400 px-3 py-1 font-body text-[11px] font-black uppercase tracking-wider text-ink hover:bg-amber-300 shadow transition"
+            className="rounded-lg bg-[#F5C044] px-3 py-1 font-body text-[11px] font-black uppercase tracking-wider text-ink hover:bg-[#F7CC63] shadow transition"
           >
             Set as main till ✓
           </button>

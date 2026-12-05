@@ -244,12 +244,12 @@ export default function AdminProductModal({
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          className="relative w-full max-w-5xl rounded-3xl bg-slate-900 border border-amber-400/40 p-6 text-slate-100 shadow-2xl my-auto max-h-[94vh] flex flex-col font-body"
+          className="relative w-full max-w-5xl rounded-3xl bg-[#0E291E] border border-[#F5C044]/40 p-6 text-slate-100 shadow-2xl my-auto max-h-[94vh] flex flex-col font-body"
         >
           {/* Top Bar */}
           <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-4 shrink-0">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-amber-400 text-xl text-ink shadow-glow font-bold">
+              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#F5C044] text-xl text-ink shadow-glow font-bold">
                 {initialProduct ? '✏️' : '➕'}
               </span>
               <div>
@@ -280,7 +280,7 @@ export default function AdminProductModal({
                 {/* 1. Name & Category */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63] mb-1">
                       Dish / Food Name *
                     </label>
                     <input
@@ -289,13 +289,13 @@ export default function AdminProductModal({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Cheesy Truffle Jacket Spud"
-                      className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                      className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63]">
                         Menu Category *
                       </label>
                       {!isAddingCategory && (
@@ -335,7 +335,7 @@ export default function AdminProductModal({
                       <select
                         value={category}
                         onChange={(e) => setCategory(e.target.value as CategoryId)}
-                        className="w-full rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2 font-body text-xs text-white focus:border-amber-400 focus:outline-none"
+                        className="w-full rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2 font-body text-xs text-white focus:border-[#F5C044] focus:outline-none"
                       >
                         {activeCategories.map((cat) => (
                           <option key={cat.id} value={cat.id}>
@@ -350,11 +350,11 @@ export default function AdminProductModal({
                 {/* 2. Price, Variety/Portion Size, Description */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63] mb-1">
                       Website price (£) *
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3 top-2 font-bold text-amber-400 text-xs">£</span>
+                      <span className="absolute left-3 top-2 font-bold text-[#F5C044] text-xs">£</span>
                       <input
                         type="number"
                         step="0.01"
@@ -363,7 +363,7 @@ export default function AdminProductModal({
                         value={priceGbp}
                         onChange={(e) => setPriceGbp(e.target.value)}
                         placeholder="6.45"
-                        className="w-full rounded-xl border border-white/20 bg-white/10 pl-7 pr-3 py-2 font-mono text-xs text-white focus:border-amber-400 focus:outline-none font-bold"
+                        className="w-full rounded-xl border border-white/20 bg-white/10 pl-7 pr-3 py-2 font-mono text-xs text-white focus:border-[#F5C044] focus:outline-none font-bold"
                       />
                     </div>
                     {/* The till charges the website price unless the owner sets a counter price here. */}
@@ -408,7 +408,7 @@ export default function AdminProductModal({
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63] mb-1">
                       Variety / Portion Size
                     </label>
                     <input
@@ -416,12 +416,12 @@ export default function AdminProductModal({
                       value={size}
                       onChange={(e) => setSize(e.target.value)}
                       placeholder="e.g. Jumbo Loaded, Regular, Double"
-                      className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                      className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63] mb-1">
                       Menu Description
                     </label>
                     <input
@@ -429,7 +429,7 @@ export default function AdminProductModal({
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
                       placeholder="Crispy King Edward skin, steaming fluffy..."
-                      className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                      className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -462,7 +462,7 @@ export default function AdminProductModal({
                         Cost Price (£)
                       </label>
                       <div className="relative">
-                        <span className="absolute left-2.5 top-1.5 font-bold text-amber-400 text-xs">£</span>
+                        <span className="absolute left-2.5 top-1.5 font-bold text-[#F5C044] text-xs">£</span>
                         <input
                           type="number"
                           step="0.01"
@@ -481,7 +481,7 @@ export default function AdminProductModal({
                       <select
                         value={vatRate}
                         onChange={(e) => setVatRate(Number(e.target.value))}
-                        className="w-full rounded-xl border border-white/20 bg-slate-800 px-3 py-1.5 font-mono text-xs text-white focus:border-sky-400 focus:outline-none"
+                        className="w-full rounded-xl border border-white/20 bg-[#163829] px-3 py-1.5 font-mono text-xs text-white focus:border-sky-400 focus:outline-none"
                       >
                         <option value={20}>20% (Standard Hot Food)</option>
                         <option value={0}>0% (Zero-Rated / Cold Groceries)</option>
@@ -523,7 +523,7 @@ export default function AdminProductModal({
                       <select
                         value={channelVisibility}
                         onChange={(e) => setChannelVisibility(e.target.value as Product['channelVisibility'] & string)}
-                        className="w-full rounded-xl border border-white/20 bg-slate-800 px-2.5 py-1.5 text-xs text-white focus:border-sky-400 focus:outline-none font-medium"
+                        className="w-full rounded-xl border border-white/20 bg-[#163829] px-2.5 py-1.5 text-xs text-white focus:border-sky-400 focus:outline-none font-medium"
                       >
                         <option value="all">🌐 Online &amp; In-Store Till</option>
                         <option value="in_store_only">🖥️ In-Store Till Only (Counter Exclusive)</option>
@@ -534,21 +534,21 @@ export default function AdminProductModal({
                 </div>
 
                 {/* 3. Included Fillings & Base Toppings (Request 1: Fillings & Variety) */}
-                <div className="rounded-2xl bg-amber-500/10 border border-amber-500/30 p-3.5 space-y-2">
+                <div className="rounded-2xl bg-[#D9A430]/10 border border-[#D9A430]/30 p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63]">
                       🥔 Included Fillings &amp; Default Toppings (Comma Separated)
                     </label>
-                    <span className="text-[10px] text-amber-400 font-mono">Drives 3D Potato Build</span>
+                    <span className="text-[10px] text-[#F5C044] font-mono">Drives 3D Potato Build</span>
                   </div>
                   <input
                     type="text"
                     value={baseFillingsInput}
                     onChange={(e) => setBaseFillingsInput(e.target.value)}
                     placeholder="e.g. Mature British Cheddar, Heinz Baked Beanz, Garlic Mayo, Crispy Shallots"
-                    className="w-full rounded-xl border border-amber-400/40 bg-black/40 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-[#F5C044]/40 bg-black/40 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                   />
-                  <p className="text-[10px] text-amber-200/70">
+                  <p className="text-[10px] text-[#EFE0B0]/70">
                     List all toppings included by default on this dish. Customers can view these fillings and add extra toppings during checkout.
                   </p>
                 </div>
@@ -556,7 +556,7 @@ export default function AdminProductModal({
                 {/* 4. CUSTOM PHOTO SELECTION (Request 2: Custom Photo File Upload & URL) */}
                 <div className="rounded-2xl bg-white/5 border border-white/10 p-3.5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63]">
                       📸 Food Item Photo (Select Preset, Upload Custom File, or Paste URL)
                     </label>
                     {customImage && (
@@ -568,7 +568,7 @@ export default function AdminProductModal({
 
                   {/* Photo File Upload Button */}
                   <div className="flex items-center gap-3">
-                    <label className="cursor-pointer rounded-xl bg-amber-400 px-4 py-2 text-xs font-black uppercase text-ink shadow hover:bg-amber-300 transition flex items-center gap-1.5 shrink-0">
+                    <label className="cursor-pointer rounded-xl bg-[#F5C044] px-4 py-2 text-xs font-black uppercase text-ink shadow hover:bg-[#F7CC63] transition flex items-center gap-1.5 shrink-0">
                       <span>📁</span>
                       <span>Upload Custom Photo File</span>
                       <input
@@ -593,7 +593,7 @@ export default function AdminProductModal({
                         }}
                         className={`h-12 rounded-xl overflow-hidden border-2 transition ${
                           image === preset.url && !customImage
-                            ? 'border-amber-400 shadow-glow scale-105'
+                            ? 'border-[#F5C044] shadow-glow scale-105'
                             : 'border-white/10 opacity-60 hover:opacity-100'
                         }`}
                         title={preset.label}
@@ -612,13 +612,13 @@ export default function AdminProductModal({
                       if (e.target.value.trim()) setImage(e.target.value.trim())
                     }}
                     placeholder="Or paste custom photo URL (/assets/... or https://...)"
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-1.5 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-1.5 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
 
                 {/* 5. Allowed Extra Toppings Selection */}
                 <div className="rounded-2xl bg-white/5 border border-white/10 p-3 space-y-2">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#F7CC63]">
                     🧀 Available Extra Topping Customization Options
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -628,7 +628,7 @@ export default function AdminProductModal({
                           type="checkbox"
                           checked={selectedExtras.includes(extra.id)}
                           onChange={() => handleExtraToggle(extra.id)}
-                          className="rounded accent-amber-400"
+                          className="rounded accent-[#F5C044]"
                         />
                         <span className="text-white/80">{extra.label}</span>
                       </label>
@@ -639,7 +639,7 @@ export default function AdminProductModal({
                 {/* 6. Dietary Badges & Nutrition */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-2xl bg-white/5 border border-white/10 p-3 space-y-2">
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-[#F5C044]">
                       Dietary &amp; Meal Deal Badges
                     </span>
                     <div className="grid grid-cols-2 gap-2 text-xs">
@@ -648,7 +648,7 @@ export default function AdminProductModal({
                           type="checkbox"
                           checked={vegetarian}
                           onChange={(e) => setVegetarian(e.target.checked)}
-                          className="rounded accent-amber-400"
+                          className="rounded accent-[#F5C044]"
                         />
                         <span>🌱 Vegetarian</span>
                       </label>
@@ -657,7 +657,7 @@ export default function AdminProductModal({
                           type="checkbox"
                           checked={glutenFree}
                           onChange={(e) => setGlutenFree(e.target.checked)}
-                          className="rounded accent-amber-400"
+                          className="rounded accent-[#F5C044]"
                         />
                         <span>🌾 Gluten-Free</span>
                       </label>
@@ -666,7 +666,7 @@ export default function AdminProductModal({
                           type="checkbox"
                           checked={halalFriendly}
                           onChange={(e) => setHalalFriendly(e.target.checked)}
-                          className="rounded accent-amber-400"
+                          className="rounded accent-[#F5C044]"
                         />
                         <span>🌙 Halal</span>
                       </label>
@@ -675,7 +675,7 @@ export default function AdminProductModal({
                           type="checkbox"
                           checked={mealEligible}
                           onChange={(e) => setMealEligible(e.target.checked)}
-                          className="rounded accent-amber-400"
+                          className="rounded accent-[#F5C044]"
                         />
                         <span>🥤 Meal Deal</span>
                       </label>
@@ -754,10 +754,10 @@ export default function AdminProductModal({
               {/* Right Column: Live Storefront Card Preview */}
               <div className="md:col-span-5 flex flex-col justify-between space-y-4">
                 <div>
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-400 mb-2">
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-[#F5C044] mb-2">
                     Customer Menu Card Live Preview
                   </span>
-                  <div className="rounded-3xl border border-white/20 bg-gradient-to-b from-slate-800 to-slate-900 p-5 shadow-2xl space-y-3">
+                  <div className="rounded-3xl border border-white/20 bg-gradient-to-b from-[#163829] to-[#0E291E] p-5 shadow-2xl space-y-3">
                     <div className="aspect-[4/3] w-full rounded-2xl overflow-hidden bg-black/30 relative">
                       <SmartImage
                         src={customImage.trim() || image}
@@ -765,14 +765,14 @@ export default function AdminProductModal({
                         className="h-full w-full"
                         cover
                       />
-                      <span className="absolute top-2.5 right-2.5 rounded-full bg-amber-400 px-3 py-1 font-mono text-xs font-black text-ink shadow-md">
+                      <span className="absolute top-2.5 right-2.5 rounded-full bg-[#F5C044] px-3 py-1 font-mono text-xs font-black text-ink shadow-md">
                         {gbp(Math.round(parseFloat(priceGbp || '0') * 100))}
                       </span>
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider">
+                        <span className="text-[10px] font-bold text-[#F5C044] uppercase tracking-wider">
                           {category} &bull; {size}
                         </span>
                         <div className="flex items-center gap-1">
@@ -788,7 +788,7 @@ export default function AdminProductModal({
                       </p>
 
                       {baseFillingsInput.trim() && (
-                        <div className="mt-2.5 rounded-xl bg-amber-400/10 border border-amber-400/30 p-2 text-[11px] text-amber-300">
+                        <div className="mt-2.5 rounded-xl bg-[#F5C044]/10 border border-[#F5C044]/30 p-2 text-[11px] text-[#F7CC63]">
                           <strong>Fillings included:</strong> {baseFillingsInput}
                         </div>
                       )}
@@ -804,7 +804,7 @@ export default function AdminProductModal({
                 <div className="space-y-3 pt-2">
                   <button
                     type="submit"
-                    className="w-full rounded-2xl bg-amber-400 py-3.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-amber-300 transition"
+                    className="w-full rounded-2xl bg-[#F5C044] py-3.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition"
                   >
                     {initialProduct ? '✓ Save Product Changes' : '✨ Publish New Food Item to Menu'} →
                   </button>

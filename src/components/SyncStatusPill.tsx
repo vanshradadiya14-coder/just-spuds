@@ -33,9 +33,9 @@ export default function SyncStatusPill({ compact = false }: { compact?: boolean 
       ? { dot: 'bg-emerald-400', text: 'Synced', tone: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300', title: `All screens up to date (${ago(status.lastSyncAt)})` }
       : status.state === 'offline'
       ? {
-          dot: 'bg-amber-400 animate-pulse',
+          dot: 'bg-[#F5C044] animate-pulse',
           text: status.pending ? `Offline · ${status.pending} waiting` : 'Offline',
-          tone: 'border-amber-400/40 bg-amber-500/15 text-amber-300',
+          tone: 'border-[#F5C044]/40 bg-[#D9A430]/15 text-[#F7CC63]',
           title: status.lastError || 'Saved on this device — uploads automatically when the connection returns.',
         }
       : status.state === 'off'

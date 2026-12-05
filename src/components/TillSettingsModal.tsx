@@ -91,7 +91,7 @@ function CustomerDisplaySetup() {
           <span className="block text-xs font-bold text-white">📺 Customer display on the second screen</span>
           <span className="block text-[10px] text-white/50 mt-0.5">Opens by itself when the till opens (at the first tap, e.g. the PIN). Saved on this till only.</span>
         </span>
-        <span className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${auto ? 'bg-amber-400' : 'bg-white/20'}`} aria-hidden="true">
+        <span className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${auto ? 'bg-[#F5C044]' : 'bg-white/20'}`} aria-hidden="true">
           <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${auto ? 'translate-x-4' : 'translate-x-0.5'}`} />
         </span>
       </button>
@@ -102,7 +102,7 @@ function CustomerDisplaySetup() {
       >
         Open customer display now
       </button>
-      {message && <p className="text-[10px] font-bold text-amber-200">{message}</p>}
+      {message && <p className="text-[10px] font-bold text-[#EFE0B0]">{message}</p>}
       <p className="text-[10px] leading-snug text-white/50">
         {perm === 'granted'
           ? 'This till may place windows on the second screen. ✓'
@@ -158,7 +158,7 @@ function PrinterSetup({
       onClick={onClick}
       disabled={busy !== null}
       className={`rounded-lg border px-2 py-2 text-left transition disabled:opacity-50 ${
-        prefs.mode === mode ? 'border-amber-400 bg-amber-400/15' : 'border-white/15 bg-black/40 hover:bg-white/10'
+        prefs.mode === mode ? 'border-[#F5C044] bg-[#F5C044]/15' : 'border-white/15 bg-black/40 hover:bg-white/10'
       }`}
     >
       <span className="block text-[11px] font-black text-white">{label}</span>
@@ -190,7 +190,7 @@ function PrinterSetup({
             key={o.cols}
             type="button"
             onClick={() => update({ cols: o.cols, widthMm: undefined })}
-            className={`rounded-lg px-2 py-1 text-[10px] font-bold ${prefs.cols === o.cols ? 'bg-amber-400 text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
+            className={`rounded-lg px-2 py-1 text-[10px] font-bold ${prefs.cols === o.cols ? 'bg-[#F5C044] text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
           >
             {o.label}
           </button>
@@ -201,7 +201,7 @@ function PrinterSetup({
             key={n}
             type="button"
             onClick={() => update({ copies: n })}
-            className={`rounded-lg px-2 py-1 text-[10px] font-bold ${prefs.copies === n ? 'bg-amber-400 text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
+            className={`rounded-lg px-2 py-1 text-[10px] font-bold ${prefs.copies === n ? 'bg-[#F5C044] text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
           >
             {n}
           </button>
@@ -217,7 +217,7 @@ function PrinterSetup({
                 key={w}
                 type="button"
                 onClick={() => update({ widthMm: w })}
-                className={`rounded-lg px-2 py-1 text-[10px] font-bold ${receiptWidthMm(prefs) === w ? 'bg-amber-400 text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
+                className={`rounded-lg px-2 py-1 text-[10px] font-bold ${receiptWidthMm(prefs) === w ? 'bg-[#F5C044] text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
               >
                 {w} mm
               </button>
@@ -230,7 +230,7 @@ function PrinterSetup({
                 key={m}
                 type="button"
                 onClick={() => update({ marginMm: m })}
-                className={`rounded-lg px-2 py-1 text-[10px] font-bold ${receiptMarginMm(prefs) === m ? 'bg-amber-400 text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
+                className={`rounded-lg px-2 py-1 text-[10px] font-bold ${receiptMarginMm(prefs) === m ? 'bg-[#F5C044] text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
               >
                 {m} mm
               </button>
@@ -250,7 +250,7 @@ function PrinterSetup({
               key={b}
               type="button"
               onClick={() => update({ baud: b })}
-              className={`rounded-lg px-2 py-1 text-[10px] font-bold ${prefs.baud === b ? 'bg-amber-400 text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
+              className={`rounded-lg px-2 py-1 text-[10px] font-bold ${prefs.baud === b ? 'bg-[#F5C044] text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'}`}
             >
               {b}
             </button>
@@ -276,7 +276,7 @@ function PrinterSetup({
           {busy === 'drawer' ? 'Opening…' : 'Test drawer'}
         </button>
       </div>
-      {message && <p className="text-[10px] font-bold text-amber-200">{message}</p>}
+      {message && <p className="text-[10px] font-bold text-[#EFE0B0]">{message}</p>}
 
       {prefs.mode === 'browser' && (
         <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/5 p-2.5">
@@ -297,7 +297,7 @@ function PrinterSetup({
               <li>
                 Right-click the desktop › <b>New › Shortcut</b>, paste this, name it &quot;Just Spuds Till&quot;:
                 <div className="mt-1 flex items-start gap-1">
-                  <code className="min-w-0 flex-1 break-all rounded bg-black/60 p-1.5 font-mono text-[9px] text-amber-200">{edgeCmd}</code>
+                  <code className="min-w-0 flex-1 break-all rounded bg-black/60 p-1.5 font-mono text-[9px] text-[#EFE0B0]">{edgeCmd}</code>
                   <button
                     type="button"
                     onClick={() => {
@@ -382,7 +382,7 @@ export default function TillSettingsModal({ onClose, actor }: TillSettingsModalP
 
   return (
     <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md">
-      <div className="w-full max-w-md rounded-3xl border border-white/20 bg-slate-900 p-5 shadow-2xl space-y-4 text-white font-body max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-md rounded-3xl border border-white/20 bg-[#0E291E] p-5 shadow-2xl space-y-4 text-white font-body max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
           <h3 className="font-bold text-sm text-white">⚙️ Till Settings</h3>
           <button type="button" onClick={onClose} className="text-white/60 hover:text-white" aria-label="Close settings">
@@ -402,7 +402,7 @@ export default function TillSettingsModal({ onClose, actor }: TillSettingsModalP
             onChange={(e) => setTillNameInput(e.target.value)}
             onBlur={commitTillName}
             onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            className="w-28 shrink-0 rounded-lg border border-white/10 bg-black/50 px-2 py-1 text-right text-sm text-white focus:border-amber-400 focus:outline-none"
+            className="w-28 shrink-0 rounded-lg border border-white/10 bg-black/50 px-2 py-1 text-right text-sm text-white focus:border-[#F5C044] focus:outline-none"
           />
         </label>
 
@@ -423,7 +423,7 @@ export default function TillSettingsModal({ onClose, actor }: TillSettingsModalP
                     <span className="block text-[10px] text-white/50 mt-0.5">{hint}</span>
                   </span>
                   <span
-                    className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-amber-400' : 'bg-white/20'}`}
+                    className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${on ? 'bg-[#F5C044]' : 'bg-white/20'}`}
                     aria-hidden="true"
                   >
                     <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-4' : 'translate-x-0.5'}`} />
@@ -437,7 +437,7 @@ export default function TillSettingsModal({ onClose, actor }: TillSettingsModalP
         <button
           type="button"
           onClick={() => setIsSoundOpen(true)}
-          className="w-full flex items-center justify-between gap-3 rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-left hover:bg-amber-500/20 transition"
+          className="w-full flex items-center justify-between gap-3 rounded-xl border border-[#F5C044]/30 bg-[#D9A430]/10 p-3 text-left hover:bg-[#D9A430]/20 transition"
         >
           <span>
             <span className="block text-xs font-bold text-white">🔔 New order alert sound…</span>
@@ -456,7 +456,7 @@ export default function TillSettingsModal({ onClose, actor }: TillSettingsModalP
                 type="button"
                 onClick={() => updateTillSettings({ autoLockMinutes: m }, actor)}
                 className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                  settings.autoLockMinutes === m ? 'bg-amber-400 text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'
+                  settings.autoLockMinutes === m ? 'bg-[#F5C044] text-ink' : 'border border-white/15 bg-black/40 text-white/70 hover:bg-white/10'
                 }`}
               >
                 {m === 0 ? 'Never' : `${m} min`}
@@ -481,7 +481,7 @@ export default function TillSettingsModal({ onClose, actor }: TillSettingsModalP
               onChange={(e) => setFloatInput(e.target.value)}
               onBlur={commitFloat}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              className="w-24 rounded-lg border border-white/10 bg-black/50 px-2 py-1 text-right text-white focus:border-amber-400 focus:outline-none"
+              className="w-24 rounded-lg border border-white/10 bg-black/50 px-2 py-1 text-right text-white focus:border-[#F5C044] focus:outline-none"
             />
           </span>
         </label>

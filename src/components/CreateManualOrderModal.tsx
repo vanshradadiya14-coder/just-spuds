@@ -136,7 +136,7 @@ export default function CreateManualOrderModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-3xl border border-white/20 bg-slate-900 p-6 sm:p-8 shadow-2xl space-y-6 text-white my-8 font-body">
+      <div className="w-full max-w-2xl rounded-3xl border border-white/20 bg-[#0E291E] p-6 sm:p-8 shadow-2xl space-y-6 text-white my-8 font-body">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-white/10 pb-4">
           <div>
@@ -180,7 +180,7 @@ export default function CreateManualOrderModal({
                   className={cx(
                     'rounded-xl py-2.5 px-3 font-bold text-center border transition flex items-center justify-center gap-1.5',
                     source === 'PHONE'
-                      ? 'bg-amber-400 text-ink border-amber-300 font-black shadow'
+                      ? 'bg-[#F5C044] text-ink border-[#F7CC63] font-black shadow'
                       : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
                   )}
                 >
@@ -232,7 +232,7 @@ export default function CreateManualOrderModal({
                   className={cx(
                     'rounded-xl py-2.5 px-3 font-bold text-center border transition flex items-center justify-center gap-1.5',
                     fulfilment === 'delivery'
-                      ? 'bg-amber-400 text-ink border-amber-300 font-black shadow'
+                      ? 'bg-[#F5C044] text-ink border-[#F7CC63] font-black shadow'
                       : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
                   )}
                 >
@@ -254,7 +254,7 @@ export default function CreateManualOrderModal({
                 placeholder="e.g. Sarah Jenkins"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
-                className="w-full rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
               />
             </div>
             <div>
@@ -267,16 +267,16 @@ export default function CreateManualOrderModal({
                 placeholder="07700 900123"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
-                className="w-full rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
               />
             </div>
           </div>
 
           {/* DELIVERY ADDRESS IF DELIVERY */}
           {fulfilment === 'delivery' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-2xl border border-[#F5C044]/20 bg-[#F5C044]/5 p-4">
               <div className="sm:col-span-2">
-                <label className="block text-[11px] uppercase tracking-wider font-bold text-amber-300 mb-1">
+                <label className="block text-[11px] uppercase tracking-wider font-bold text-[#F7CC63] mb-1">
                   Street Address &amp; House Number
                 </label>
                 <input
@@ -285,11 +285,11 @@ export default function CreateManualOrderModal({
                   placeholder="e.g. 14 High Street, Flat 2"
                   value={streetAddress}
                   onChange={(e) => setStreetAddress(e.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="block text-[11px] uppercase tracking-wider font-bold text-amber-300 mb-1">
+                <label className="block text-[11px] uppercase tracking-wider font-bold text-[#F7CC63] mb-1">
                   Postcode
                 </label>
                 <input
@@ -298,7 +298,7 @@ export default function CreateManualOrderModal({
                   placeholder="HP20 1SN"
                   value={postcode}
                   onChange={(e) => setPostcode(e.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2.5 text-xs font-mono uppercase text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2.5 text-xs font-mono uppercase text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                 />
               </div>
             </div>
@@ -319,7 +319,7 @@ export default function CreateManualOrderModal({
                   setSelectedSauces([])
                   setIsMealDeal(false)
                 }}
-                className="flex-1 rounded-xl border border-white/20 bg-slate-800 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
+                className="flex-1 rounded-xl border border-white/20 bg-[#163829] px-3 py-2 text-xs text-white focus:border-[#F5C044] focus:outline-none"
               >
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -335,7 +335,7 @@ export default function CreateManualOrderModal({
                   max={20}
                   value={selectedQty}
                   onChange={(e) => setSelectedQty(Math.max(1, parseInt(e.target.value) || 1))}
-                  className="w-16 rounded-xl border border-white/20 bg-slate-800 px-2 py-2 text-xs text-center font-bold text-white focus:border-amber-400 focus:outline-none"
+                  className="w-16 rounded-xl border border-white/20 bg-[#163829] px-2 py-2 text-xs text-center font-bold text-white focus:border-[#F5C044] focus:outline-none"
                 />
                 {activeProd?.mealEligible && (
                   <label className="flex items-center gap-1.5 text-white/80 text-[11px] cursor-pointer whitespace-nowrap font-bold">
@@ -351,7 +351,7 @@ export default function CreateManualOrderModal({
                 <button
                   type="button"
                   onClick={handleAddLine}
-                  className="rounded-xl bg-amber-400 px-4 py-2 font-black uppercase text-ink hover:bg-amber-300 transition whitespace-nowrap"
+                  className="rounded-xl bg-[#F5C044] px-4 py-2 font-black uppercase text-ink hover:bg-[#F7CC63] transition whitespace-nowrap"
                 >
                   + Add
                 </button>
@@ -372,7 +372,7 @@ export default function CreateManualOrderModal({
                         onClick={() => setSelectedExtras((prev) => toggleItem(prev, ext.id))}
                         className={cx(
                           'rounded-lg border px-2 py-1 text-[10px] font-bold transition',
-                          active ? 'border-amber-300 bg-amber-400 text-ink font-black' : 'border-white/10 bg-white/5 text-white/70 hover:text-white'
+                          active ? 'border-[#F7CC63] bg-[#F5C044] text-ink font-black' : 'border-white/10 bg-white/5 text-white/70 hover:text-white'
                         )}
                       >
                         {active ? '✓ ' : '+ '}{ext.label} ({gbp(ext.price)})
@@ -409,7 +409,7 @@ export default function CreateManualOrderModal({
 
             {availableSauces.length > 0 && (
               <div className="space-y-1">
-                <span className="text-[10px] font-bold uppercase text-amber-200/70">🥫 Free Sauces:</span>
+                <span className="text-[10px] font-bold uppercase text-[#EFE0B0]/70">🥫 Free Sauces:</span>
                 <div className="flex flex-wrap gap-1.5">
                   {availableSauces.map((sau) => {
                     const active = selectedSauces.includes(sau.id)
@@ -420,7 +420,7 @@ export default function CreateManualOrderModal({
                         onClick={() => setSelectedSauces((prev) => toggleItem(prev, sau.id))}
                         className={cx(
                           'rounded-lg border px-2 py-1 text-[10px] font-bold transition',
-                          active ? 'border-amber-300 bg-amber-400 text-ink font-black' : 'border-white/10 bg-white/5 text-white/70 hover:text-white'
+                          active ? 'border-[#F7CC63] bg-[#F5C044] text-ink font-black' : 'border-white/10 bg-white/5 text-white/70 hover:text-white'
                         )}
                       >
                         {active ? '✓ ' : '+ '}{sau.label}
@@ -436,7 +436,7 @@ export default function CreateManualOrderModal({
                 <select
                   value={mealDrink}
                   onChange={(e) => setMealDrink(e.target.value)}
-                  className="rounded-xl border border-amber-400/40 bg-slate-800 px-3 py-1.5 text-[11px] text-white"
+                  className="rounded-xl border border-[#F5C044]/40 bg-[#163829] px-3 py-1.5 text-[11px] text-white"
                 >
                   {MEAL_DEAL.drinkOptions.map((d) => (
                     <option key={d.id} value={d.id}>🥤 {d.name}</option>
@@ -445,7 +445,7 @@ export default function CreateManualOrderModal({
                 <select
                   value={mealSnack}
                   onChange={(e) => setMealSnack(e.target.value)}
-                  className="rounded-xl border border-amber-400/40 bg-slate-800 px-3 py-1.5 text-[11px] text-white"
+                  className="rounded-xl border border-[#F5C044]/40 bg-[#163829] px-3 py-1.5 text-[11px] text-white"
                 >
                   {MEAL_DEAL.snackOptions.map((s) => (
                     <option key={s.id} value={s.id}>🥨 {s.name}</option>
@@ -461,13 +461,13 @@ export default function CreateManualOrderModal({
                   <div key={idx} className="py-2 flex items-start justify-between gap-2">
                     <div>
                       <span className="font-bold text-white">{line.qty}x {line.name}</span>
-                      {line.meal && <span className="text-amber-400 font-bold ml-1.5">(Meal: {mealText(line)})</span>}
-                      {line.extras.length > 0 && <p className="text-[10px] text-amber-200">+ {extrasText(line)}</p>}
+                      {line.meal && <span className="text-[#F5C044] font-bold ml-1.5">(Meal: {mealText(line)})</span>}
+                      {line.extras.length > 0 && <p className="text-[10px] text-[#EFE0B0]">+ {extrasText(line)}</p>}
                       {line.salads && line.salads.length > 0 && <p className="text-[10px] text-emerald-300">🥗 {saladsText(line)}</p>}
                       {line.sauces.length > 0 && <p className="text-[10px] text-white/60">🥫 {saucesText(line)}</p>}
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="font-mono font-bold text-amber-300">{gbp(getLineTotal(line))}</span>
+                      <span className="font-mono font-bold text-[#F7CC63]">{gbp(getLineTotal(line))}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveLine(idx)}
@@ -495,7 +495,7 @@ export default function CreateManualOrderModal({
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="w-full rounded-xl border border-white/20 bg-slate-800 px-3 py-2.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl border border-white/20 bg-[#163829] px-3 py-2.5 text-xs text-white focus:border-[#F5C044] focus:outline-none"
               >
                 <option value="in_store">In-Store Counter Card Machine</option>
                 <option value="driver_device">Driver Mobile Card Terminal Device</option>
@@ -528,7 +528,7 @@ export default function CreateManualOrderModal({
                   className={cx(
                     'rounded-xl py-2 px-3 font-bold text-center border transition',
                     paymentStatus !== 'paid'
-                      ? 'bg-amber-400 text-ink border-amber-300 font-black'
+                      ? 'bg-[#F5C044] text-ink border-[#F7CC63] font-black'
                       : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
                   )}
                 >
@@ -548,7 +548,7 @@ export default function CreateManualOrderModal({
               placeholder="e.g. Extra hot, no butter, call on arrival"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
             />
           </div>
 
@@ -556,7 +556,7 @@ export default function CreateManualOrderModal({
           <div className="flex items-center justify-between border-t border-white/10 pt-4">
             <div>
               <p className="text-xs text-white/60">Estimated Total:</p>
-              <p className="text-xl font-bold font-mono text-amber-400">{gbp(total)}</p>
+              <p className="text-xl font-bold font-mono text-[#F5C044]">{gbp(total)}</p>
             </div>
 
             <div className="flex gap-3">
@@ -569,7 +569,7 @@ export default function CreateManualOrderModal({
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-amber-400 px-6 py-2.5 font-black uppercase text-ink hover:bg-amber-300 transition shadow-lg active:scale-95"
+                className="rounded-xl bg-[#F5C044] px-6 py-2.5 font-black uppercase text-ink hover:bg-[#F7CC63] transition shadow-lg active:scale-95"
               >
                 🚀 Send to Kitchen KDS
               </button>

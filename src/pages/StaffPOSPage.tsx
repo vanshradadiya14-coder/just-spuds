@@ -115,7 +115,7 @@ const hasOptions = (p: Product) => DISH_CATEGORIES.has(p.category) || extrasFor(
 /** EPOS-style home tiles: one colour per category. */
 const CATEGORY_TILE: Record<string, string> = {
   [OFFER_CATEGORY]: 'from-red-600/60 to-red-700/30 border-red-400/80 text-white ring-2 ring-red-500/40',
-  SPUDS: 'from-amber-500/35 to-amber-600/15 border-amber-400/50 text-amber-100',
+  SPUDS: 'from-[#D9A430]/35 to-[#B8892A]/15 border-[#F5C044]/50 text-[#F2EFE8]',
   BAGUETTES: 'from-orange-500/35 to-orange-600/15 border-orange-400/50 text-orange-100',
   PANINIS: 'from-red-500/30 to-red-600/10 border-red-400/50 text-red-100',
   WRAPS: 'from-emerald-500/30 to-emerald-600/10 border-emerald-400/50 text-emerald-100',
@@ -1190,7 +1190,7 @@ export default function StaffPOSPage() {
 
   const managerAuthModal = isManagerAuthModalOpen ? (
     <div className="fixed inset-0 z-[80] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Manager approval">
-      <div className="w-full max-w-sm rounded-3xl border border-amber-400/50 bg-slate-900 p-6 shadow-2xl space-y-4 text-white font-body text-center">
+      <div className="w-full max-w-sm rounded-3xl border border-[#F5C044]/50 bg-[#0E291E] p-6 shadow-2xl space-y-4 text-white font-body text-center">
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <div className="flex items-center gap-2 text-left">
             <span className="text-xl">🛡️</span>
@@ -1203,7 +1203,7 @@ export default function StaffPOSPage() {
             ✕
           </button>
         </div>
-        <p className="text-xs text-amber-300 font-bold">Supervisor or manager PIN</p>
+        <p className="text-xs text-[#F7CC63] font-bold">Supervisor or manager PIN</p>
         <input
           type="password"
           maxLength={8}
@@ -1211,7 +1211,7 @@ export default function StaffPOSPage() {
           onChange={(e) => setManagerPinInput(e.target.value)}
           placeholder="••••"
           autoFocus
-          className="w-full rounded-2xl border border-white/20 bg-black/60 py-3 text-center font-mono text-3xl tracking-[0.5em] text-white focus:border-amber-400 focus:outline-none"
+          className="w-full rounded-2xl border border-white/20 bg-black/60 py-3 text-center font-mono text-3xl tracking-[0.5em] text-white focus:border-[#F5C044] focus:outline-none"
         />
         {managerPinError && <p className="rounded-xl bg-red-950/50 border border-red-500/40 p-2 text-xs text-red-300">{managerPinError}</p>}
         <div className="grid grid-cols-3 gap-1.5 pt-1">
@@ -1261,7 +1261,7 @@ export default function StaffPOSPage() {
                 setManagerPinError(check.message || 'That PIN is not a supervisor or manager PIN.')
               }
             }}
-            className="flex-[2] rounded-xl bg-amber-400 py-3 text-xs font-black uppercase text-ink hover:bg-amber-300 shadow-glow"
+            className="flex-[2] rounded-xl bg-[#F5C044] py-3 text-xs font-black uppercase text-ink hover:bg-[#F7CC63] shadow-glow"
           >
             Approve →
           </button>
@@ -1306,31 +1306,31 @@ export default function StaffPOSPage() {
     return (
       <div className="relative min-h-screen bg-portal-dark text-slate-100 flex flex-col items-center justify-center p-3 sm:p-4 select-none overflow-hidden">
         <FixedAmbientBackdrop variant="portal" />
-        <div className="pointer-events-none absolute h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-amber-500/20 via-emerald-500/10 to-transparent blur-[120px]" />
+        <div className="pointer-events-none absolute h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-[#D9A430]/20 via-emerald-500/10 to-transparent blur-[120px]" />
 
-        <div className="relative z-10 w-full max-w-md rounded-3xl border border-amber-400/40 bg-slate-900/90 backdrop-blur-xl p-5 sm:p-6 shadow-2xl text-center space-y-4 ring-1 ring-amber-400/20">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-400/20 border border-amber-400/40 text-3xl">
+        <div className="relative z-10 w-full max-w-md rounded-3xl border border-[#F5C044]/40 bg-[#0E291E]/90 backdrop-blur-xl p-5 sm:p-6 shadow-2xl text-center space-y-4 ring-1 ring-[#F5C044]/20">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F5C044]/20 border border-[#F5C044]/40 text-3xl">
             {userIsMgr ? '👑' : '🔒'}
           </div>
           <div>
             <h1 className="display text-2xl font-black text-white tracking-wide">Open Till Shift &amp; Float</h1>
             <p className="font-body text-xs text-white/60 mt-0.5">
-              <strong className="text-amber-400">{tillName}</strong> &bull; Signed in as{' '}
+              <strong className="text-[#F5C044]">{tillName}</strong> &bull; Signed in as{' '}
               <span className="font-bold text-white">{user?.name}</span> ({(user?.role || '').replace(/_/g, ' ').toLowerCase()})
             </p>
             {!userIsMgr && (
-              <p className="mt-1 inline-block rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-300">
+              <p className="mt-1 inline-block rounded-lg border border-[#F5C044]/40 bg-[#D9A430]/10 px-2.5 py-1 text-[11px] font-bold text-[#F7CC63]">
                 🛡️ Manager or Supervisor PIN will be requested to confirm the opening float
               </p>
             )}
           </div>
 
           <div className="space-y-2.5 text-left bg-black/50 border border-white/10 rounded-2xl p-3.5">
-            <label className="block text-xs font-black uppercase tracking-wider text-amber-300" htmlFor="opening-float">
+            <label className="block text-xs font-black uppercase tracking-wider text-[#F7CC63]" htmlFor="opening-float">
               Opening float (cash in the drawer)
             </label>
             <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-2xl font-black text-amber-400">£</span>
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-2xl font-black text-[#F5C044]">£</span>
               <input
                 id="opening-float"
                 type="text"
@@ -1344,7 +1344,7 @@ export default function StaffPOSPage() {
                   }
                 }}
                 placeholder="0.00"
-                className="w-full rounded-xl border-2 border-amber-400/50 bg-white/10 pl-9 pr-3 py-2 font-mono text-2xl font-black text-white focus:border-amber-400 focus:outline-none text-right"
+                className="w-full rounded-xl border-2 border-[#F5C044]/50 bg-white/10 pl-9 pr-3 py-2 font-mono text-2xl font-black text-white focus:border-[#F5C044] focus:outline-none text-right"
               />
             </div>
             <div className="grid grid-cols-5 gap-1.5">
@@ -1353,7 +1353,7 @@ export default function StaffPOSPage() {
                   key={preset}
                   type="button"
                   onClick={() => handleFloatSetPreset(preset)}
-                  className={`rounded-xl py-1.5 font-mono text-xs font-bold border transition ${floatVal === preset ? 'bg-amber-400 text-ink border-amber-400 font-black' : 'bg-white/5 text-white/70 border-white/10 hover:bg-white/15'}`}
+                  className={`rounded-xl py-1.5 font-mono text-xs font-bold border transition ${floatVal === preset ? 'bg-[#F5C044] text-ink border-[#F5C044] font-black' : 'bg-white/5 text-white/70 border-white/10 hover:bg-white/15'}`}
                 >
                   £{preset}
                 </button>
@@ -1374,19 +1374,19 @@ export default function StaffPOSPage() {
           <button
             type="button"
             onClick={handleOpenShift}
-            className="w-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 py-3.5 font-body text-sm font-black uppercase tracking-wider text-ink shadow-glow hover:from-amber-300 hover:to-amber-400 transition active:scale-95"
+            className="w-full rounded-full bg-gradient-to-r from-[#F5C044] to-[#D9A430] py-3.5 font-body text-sm font-black uppercase tracking-wider text-ink shadow-glow hover:from-[#F7CC63] hover:to-[#F5C044] transition active:scale-95"
           >
             🔓 {floatVal === 0 ? 'Open Shift with £0.00 Float' : `Open Shift with £${floatVal.toFixed(2)} Float`}
           </button>
 
           <div className="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-white/10 text-xs">
-            <button type="button" onClick={() => setIsHistoryOpen(true)} className="text-amber-300 hover:underline font-bold">
+            <button type="button" onClick={() => setIsHistoryOpen(true)} className="text-[#F7CC63] hover:underline font-bold">
               🗂️ Past end-of-day reports
             </button>
-            <Link to="/staff" className="text-amber-300 hover:underline font-bold">
+            <Link to="/staff" className="text-[#F7CC63] hover:underline font-bold">
               👨‍🍳 Kitchen screen →
             </Link>
-            <button type="button" onClick={refreshScreen} className="text-amber-300 hover:underline font-bold">
+            <button type="button" onClick={refreshScreen} className="text-[#F7CC63] hover:underline font-bold">
               ⟳ Refresh
             </button>
             <button
@@ -1409,7 +1409,7 @@ export default function StaffPOSPage() {
 
   const ticketPanel = (
     <aside
-      className={`${isTicketSheetOpen ? 'flex' : 'hidden'} lg:flex fixed inset-0 z-40 lg:static lg:inset-auto lg:z-auto w-full lg:w-96 xl:w-[420px] bg-slate-900 lg:border-l border-white/10 flex-col shrink-0 shadow-2xl overflow-y-auto overscroll-contain`}
+      className={`${isTicketSheetOpen ? 'flex' : 'hidden'} lg:flex fixed inset-0 z-40 lg:static lg:inset-auto lg:z-auto w-full lg:w-96 xl:w-[420px] bg-[#0E291E] lg:border-l border-white/10 flex-col shrink-0 shadow-2xl overflow-y-auto overscroll-contain`}
       aria-label="Till ticket"
     >
       <div className="lg:hidden flex items-center justify-between border-b border-white/10 bg-black/60 px-3 py-2 shrink-0">
@@ -1432,7 +1432,7 @@ export default function StaffPOSPage() {
               type="button"
               disabled={paying !== null}
               onClick={() => setOrderType(id)}
-              className={`flex-1 px-2 py-1.5 rounded-lg font-black whitespace-nowrap transition disabled:opacity-60 ${orderType === id ? 'bg-amber-400 text-ink' : 'text-white/60 hover:text-white'}`}
+              className={`flex-1 px-2 py-1.5 rounded-lg font-black whitespace-nowrap transition disabled:opacity-60 ${orderType === id ? 'bg-[#F5C044] text-ink' : 'text-white/60 hover:text-white'}`}
             >
               {label}
             </button>
@@ -1444,7 +1444,7 @@ export default function StaffPOSPage() {
             value={buzzerNumber}
             onChange={(e) => setBuzzerNumber(e.target.value)}
             placeholder="🔔 Buzzer"
-            className="col-span-3 rounded-xl border border-white/10 bg-black/60 px-2 py-1.5 font-mono text-xs font-black text-amber-300 placeholder-white/30 focus:border-amber-400 focus:outline-none"
+            className="col-span-3 rounded-xl border border-white/10 bg-black/60 px-2 py-1.5 font-mono text-xs font-black text-[#F7CC63] placeholder-white/30 focus:border-[#F5C044] focus:outline-none"
             aria-label="Buzzer number"
           />
           <input
@@ -1461,7 +1461,7 @@ export default function StaffPOSPage() {
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Customer name"
-              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/60 px-2.5 py-1.5 text-xs text-white placeholder-white/30 focus:border-amber-400 focus:outline-none"
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/60 px-2.5 py-1.5 text-xs text-white placeholder-white/30 focus:border-[#F5C044] focus:outline-none"
               aria-label="Customer name"
             />
             <button
@@ -1486,8 +1486,8 @@ export default function StaffPOSPage() {
           </div>
         )}
         {settlingOrder && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px]">
-            <span className="text-amber-200">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#F5C044]/40 bg-[#D9A430]/10 px-2.5 py-1.5 text-[11px]">
+            <span className="text-[#EFE0B0]">
               Paying for <span className="font-mono font-black">#{settlingOrder.shortId}</span>
               {settlingOrder.source === 'WEBSITE' ? ' (website order)' : ''} — taking a sent item off needs a void reason.
             </span>
@@ -1516,14 +1516,14 @@ export default function StaffPOSPage() {
               <div
                 key={line.lineId}
                 onClick={() => setSelectedLineId(isSelected ? null : line.lineId)}
-                className={`rounded-xl border p-2 text-xs transition cursor-pointer ${isSelected ? 'border-amber-400 bg-amber-400/10 shadow' : 'border-white/10 bg-black/40 hover:border-white/20'}`}
+                className={`rounded-xl border p-2 text-xs transition cursor-pointer ${isSelected ? 'border-[#F5C044] bg-[#F5C044]/10 shadow' : 'border-white/10 bg-black/40 hover:border-white/20'}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="font-black text-white text-[13px] leading-tight">
                     {line.qty}× {line.name}
                     {sent && <span className="ml-1.5 rounded bg-white/10 px-1 py-0.5 align-middle text-[9px] font-bold text-white/50">SENT</span>}
                   </div>
-                  <span className="font-mono font-bold text-amber-300 shrink-0">{gbp(lineUnitPrice(line) * line.qty)}</span>
+                  <span className="font-mono font-bold text-[#F7CC63] shrink-0">{gbp(lineUnitPrice(line) * line.qty)}</span>
                 </div>
                 {line.conversationalModifiers && line.conversationalModifiers.length > 0 && (
                   <div className="pl-3 flex flex-wrap gap-1 mt-1">
@@ -1544,7 +1544,7 @@ export default function StaffPOSPage() {
                   </p>
                 ))}
                 {line.salads && line.salads.length > 0 && <p className="pl-3 text-[11px] text-emerald-300/90">🥗 Salad: {saladsText(line)}</p>}
-                {line.sauces.length > 0 && <p className="pl-3 text-[11px] text-amber-200/80">Sauce: {saucesText(line)}</p>}
+                {line.sauces.length > 0 && <p className="pl-3 text-[11px] text-[#EFE0B0]/80">Sauce: {saucesText(line)}</p>}
                 {line.meal && (
                   <p className="pl-3 text-[11px] font-bold text-emerald-300 flex justify-between gap-2">
                     <span>+ Meal: {mealText(line)}</span>
@@ -1604,7 +1604,7 @@ export default function StaffPOSPage() {
           <span className="font-mono font-bold">{gbp(subtotalPence)}</span>
         </div>
         {discountPence > 0 && (
-          <div className="flex justify-between font-bold text-amber-300 text-[11px] gap-2">
+          <div className="flex justify-between font-bold text-[#F7CC63] text-[11px] gap-2">
             <span className="truncate">Discount{discountReason ? ` (${discountReason})` : ''}</span>
             <span className="font-mono shrink-0">
               −{gbp(discountPence)}
@@ -1637,12 +1637,12 @@ export default function StaffPOSPage() {
         )}
         <div className="flex justify-between items-baseline pt-1 border-t border-white/15">
           <span className="font-black text-sm text-white uppercase tracking-wider">Total</span>
-          <span className="font-mono text-2xl font-black text-amber-400">{gbp(totalDuePence)}</span>
+          <span className="font-mono text-2xl font-black text-[#F5C044]">{gbp(totalDuePence)}</span>
         </div>
       </div>
 
       {/* EPOS function keys + Delete / Order / Pay */}
-      <div className="p-2 border-t border-white/10 bg-slate-950 space-y-1.5 shrink-0">
+      <div className="p-2 border-t border-white/10 bg-[#081A12] space-y-1.5 shrink-0">
         {!paying && (
           <div className="grid grid-cols-4 gap-1.5 text-[10px] font-bold uppercase tracking-wide">
             {(
@@ -1695,14 +1695,14 @@ export default function StaffPOSPage() {
             type="button"
             disabled={cartLines.length === 0 || paying !== null}
             onClick={() => openPayment('payment')}
-            className="rounded-xl bg-blue-500 py-3.5 text-sm font-black uppercase tracking-wider text-white shadow-glow hover:bg-blue-400 disabled:opacity-30"
+            className="rounded-xl bg-[#F5C044] py-3.5 text-sm font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] disabled:opacity-30"
             title="Take payment (F4)"
           >
             Pay {cartLines.length > 0 ? gbp(totalDuePence) : ''}
           </button>
         </div>
         {lastOrder && !paying && (
-          <button type="button" onClick={() => reprintReceipt(lastOrder)} className="w-full pt-0.5 text-center text-[11px] font-bold text-amber-300/90 hover:underline">
+          <button type="button" onClick={() => reprintReceipt(lastOrder)} className="w-full pt-0.5 text-center text-[11px] font-bold text-[#F7CC63]/90 hover:underline">
             🖨️ Reprint last receipt (#{lastOrder.shortId})
           </button>
         )}
@@ -1716,7 +1716,7 @@ export default function StaffPOSPage() {
       <FixedAmbientBackdrop variant="portal" />
 
       {/* Top bar: menu, till, status, mode toggle, orders */}
-      <header className="h-14 border-b border-white/10 bg-slate-900 px-2 sm:px-3 flex items-center justify-between gap-2 shrink-0 z-20">
+      <header className="h-14 border-b border-white/10 bg-[#0E291E] px-2 sm:px-3 flex items-center justify-between gap-2 shrink-0 z-20">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
@@ -1747,7 +1747,7 @@ export default function StaffPOSPage() {
               }}
               className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-black transition ${
                 terminalMode === 'till'
-                  ? 'bg-amber-400 text-ink shadow'
+                  ? 'bg-[#F5C044] text-ink shadow'
                   : 'text-white/70 hover:text-white hover:bg-white/5'
               }`}
               title="Switch to Counter Till (F1)"
@@ -1755,7 +1755,7 @@ export default function StaffPOSPage() {
               <span>🥔</span>
               <span className="hidden sm:inline">Till</span>
               {cartLines.length > 0 && (
-                <span className="grid h-4 min-w-4 place-items-center rounded-full bg-blue-600 px-1 font-mono text-[9px] font-black text-white">
+                <span className="grid h-4 min-w-4 place-items-center rounded-full bg-[#0E291E] px-1 font-mono text-[9px] font-black text-[#F5C044]">
                   {cartLines.reduce((n, l) => n + l.qty, 0)}
                 </span>
               )}
@@ -1768,7 +1768,7 @@ export default function StaffPOSPage() {
               }}
               className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-black transition ${
                 terminalMode === 'kitchen'
-                  ? 'bg-amber-400 text-ink shadow'
+                  ? 'bg-[#F5C044] text-ink shadow'
                   : 'text-white/70 hover:text-white hover:bg-white/5'
               }`}
               title="Switch to Live Kitchen Display Flow (F1)"
@@ -1804,7 +1804,7 @@ export default function StaffPOSPage() {
                 setFlash(nextEnabled ? 'Order alarms active' : 'Order alarms muted')
               }}
               className={`px-2 py-1.5 text-xs font-bold transition hover:bg-white/10 ${
-                !tillSettings.soundAlerts ? 'text-amber-400 bg-amber-400/10' : 'text-emerald-400'
+                !tillSettings.soundAlerts ? 'text-[#F5C044] bg-[#F5C044]/10' : 'text-emerald-400'
               }`}
               title={!tillSettings.soundAlerts ? 'Alarms muted — tap to enable sound' : 'Alarms active — tap to mute'}
               aria-label="Alarm mute toggle"
@@ -1826,7 +1826,7 @@ export default function StaffPOSPage() {
             type="button"
             onClick={() => setIsTimeclockOpen(true)}
             className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold transition flex items-center gap-1 ${
-              myClock ? (isOnBreak(myClock) ? 'border-amber-400/40 bg-amber-500/10 text-amber-300' : 'border-emerald-400/40 bg-emerald-500/10 text-emerald-300') : 'border-white/20 bg-white/10 text-white/70 hover:bg-white/20'
+              myClock ? (isOnBreak(myClock) ? 'border-[#F5C044]/40 bg-[#D9A430]/10 text-[#F7CC63]' : 'border-emerald-400/40 bg-emerald-500/10 text-emerald-300') : 'border-white/20 bg-white/10 text-white/70 hover:bg-white/20'
             }`}
             title="Time clock"
             aria-label="Time clock"
@@ -1851,20 +1851,20 @@ export default function StaffPOSPage() {
           <button
             type="button"
             onClick={() => setOrdersTab(openChecksCount > 0 ? 'open' : heldTickets.length > 0 ? 'held' : 'complete')}
-            className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${openChecksCount + heldTickets.length > 0 ? 'border-amber-400/60 bg-amber-500/15 text-amber-200' : 'border-white/20 bg-white/10 text-white/80 hover:bg-white/20'}`}
+            className={`rounded-xl border px-2.5 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${openChecksCount + heldTickets.length > 0 ? 'border-[#F5C044]/60 bg-[#D9A430]/15 text-[#EFE0B0]' : 'border-white/20 bg-white/10 text-white/80 hover:bg-white/20'}`}
             title="Held, open and completed orders — receipts and refunds"
           >
             <span>📋</span>
             <span>Orders</span>
             {openChecksCount + heldTickets.length > 0 && (
-              <span className="grid h-4 min-w-4 place-items-center rounded-full bg-amber-400 px-1 font-mono text-[10px] font-black text-ink">{openChecksCount + heldTickets.length}</span>
+              <span className="grid h-4 min-w-4 place-items-center rounded-full bg-[#F5C044] px-1 font-mono text-[10px] font-black text-ink">{openChecksCount + heldTickets.length}</span>
             )}
           </button>
 
           <button
             type="button"
             onClick={() => setShowSoftwareModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-2.5 py-1.5 font-body text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-slate-950 transition shadow-sm"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5C044]/40 bg-[#F5C044]/15 px-2.5 py-1.5 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044] hover:text-slate-950 transition shadow-sm"
             title="Terminal Hardware Station, Standalone Software & Offline Launchers"
           >
             <span>🛡️</span>
@@ -1910,7 +1910,7 @@ export default function StaffPOSPage() {
           <FullscreenButton />
 
           {/* Subway POS Operator Capsule + 1-Tap Switch / Sign Off (F12) */}
-          <div className="flex items-center rounded-xl border border-amber-400/40 bg-black/50 p-0.5 pl-2 gap-1.5">
+          <div className="flex items-center rounded-xl border border-[#F5C044]/40 bg-black/50 p-0.5 pl-2 gap-1.5">
             <div className="hidden sm:flex items-center gap-1 text-xs font-bold text-white pr-0.5">
               <span>{isManagerOrAdmin(user?.role) ? '👑' : '👤'}</span>
               <span className="max-w-[90px] truncate">{user?.name}</span>
@@ -1939,16 +1939,16 @@ export default function StaffPOSPage() {
       <div className="flex-1 flex overflow-hidden">
         {terminalMode === 'kitchen' ? (
           /* ================= UNIFIED KITCHEN DISPLAY VIEW ================= */
-          <div className="flex-1 flex flex-col min-w-0 bg-slate-950 overflow-hidden">
+          <div className="flex-1 flex flex-col min-w-0 bg-[#081A12] overflow-hidden">
             {/* Kitchen Header Control Bar */}
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-900/80 px-3 py-2">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0E291E]/80 px-3 py-2">
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
                   <h2 className="text-sm font-black uppercase tracking-wider text-white">Live Kitchen Display &amp; Expediter</h2>
                 </div>
                 <div className="hidden sm:flex items-center gap-1.5 text-xs text-white/60">
-                  <span className="rounded-md bg-amber-400/20 px-2 py-0.5 font-bold text-amber-300">
+                  <span className="rounded-md bg-[#F5C044]/20 px-2 py-0.5 font-bold text-[#F7CC63]">
                     {newOrders.length} New
                   </span>
                   <span className="rounded-md bg-orange-400/20 px-2 py-0.5 font-bold text-orange-300">
@@ -1969,7 +1969,7 @@ export default function StaffPOSPage() {
                       onClick={() => setKdsStationFilter(st.id)}
                       className={`rounded-lg border px-2 py-1 text-[11px] font-bold transition flex items-center gap-1 ${
                         kdsStationFilter === st.id
-                          ? 'border-amber-400 bg-amber-400 text-ink font-black'
+                          ? 'border-[#F5C044] bg-[#F5C044] text-ink font-black'
                           : 'border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white'
                       }`}
                     >
@@ -1997,7 +1997,7 @@ export default function StaffPOSPage() {
                     value={kdsSearchQuery}
                     onChange={(e) => setKdsSearchQuery(e.target.value)}
                     placeholder="Search kitchen orders..."
-                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-1.5 text-xs text-white placeholder-white/40 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-1.5 text-xs text-white placeholder-white/40 focus:border-[#F5C044] focus:outline-none"
                   />
                   {kdsSearchQuery && (
                     <button
@@ -2034,11 +2034,11 @@ export default function StaffPOSPage() {
                 {/* Column 1: New / Pending */}
                 <div className="flex flex-col min-h-0 rounded-2xl border border-white/10 bg-black/30 p-2.5">
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
-                    <h3 className="font-black text-xs uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                    <h3 className="font-black text-xs uppercase tracking-wider text-[#F7CC63] flex items-center gap-1.5">
                       <span>📝</span>
                       <span>New &amp; Pending</span>
                     </h3>
-                    <span className="rounded-full bg-amber-400/20 px-2 py-0.5 font-mono text-[11px] font-black text-amber-300">
+                    <span className="rounded-full bg-[#F5C044]/20 px-2 py-0.5 font-mono text-[11px] font-black text-[#F7CC63]">
                       {newOrders.length}
                     </span>
                   </div>
@@ -2172,9 +2172,9 @@ export default function StaffPOSPage() {
             onClose={() => setPaying(null)}
           />
         ) : (
-          <section className="flex-1 flex flex-col min-w-0 bg-slate-950">
+          <section className="flex-1 flex flex-col min-w-0 bg-[#081A12]">
             {/* Live Kitchen Status Stream Bar inside Till mode */}
-            <div className="flex items-center justify-between border-b border-white/10 bg-slate-900/90 px-3 py-1.5 text-xs shrink-0">
+            <div className="flex items-center justify-between border-b border-white/10 bg-[#0E291E]/90 px-3 py-1.5 text-xs shrink-0">
               <div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
                 <span className="font-bold text-white/60 uppercase tracking-wider text-[10px]">Kitchen status:</span>
                 <button
@@ -2184,7 +2184,7 @@ export default function StaffPOSPage() {
                     setTerminalMode('kitchen')
                   }}
                   className={`flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold transition ${
-                    newOrders.length > 0 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse' : 'bg-white/5 text-white/60'
+                    newOrders.length > 0 ? 'bg-[#D9A430]/20 text-[#F7CC63] border border-[#D9A430]/30 animate-pulse' : 'bg-white/5 text-white/60'
                   }`}
                   title="View pending online and counter orders in kitchen"
                 >
@@ -2226,14 +2226,14 @@ export default function StaffPOSPage() {
                   playPOSTouchTone('tap')
                   setTerminalMode('kitchen')
                 }}
-                className="hidden sm:flex items-center gap-1 text-[11px] font-bold text-amber-300 hover:text-amber-200 transition shrink-0 ml-2"
+                className="hidden sm:flex items-center gap-1 text-[11px] font-bold text-[#F7CC63] hover:text-[#EFE0B0] transition shrink-0 ml-2"
               >
                 <span>Kitchen Flow →</span>
               </button>
             </div>
 
             {/* Breadcrumb + search (EPOS: HOME › JUST SPUDS) */}
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 bg-slate-900/60 px-2.5 py-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/10 bg-[#0E291E]/60 px-2.5 py-2">
               <nav className="flex min-w-0 items-center gap-1.5 text-xs font-black uppercase tracking-wider" aria-label="Menu path">
                 <button
                   type="button"
@@ -2250,7 +2250,7 @@ export default function StaffPOSPage() {
                     <span className="text-white/30" aria-hidden>
                       ›
                     </span>
-                    <span className="truncate text-amber-300">{searchQuery ? `“${searchQuery}”` : browseLabel}</span>
+                    <span className="truncate text-[#F7CC63]">{searchQuery ? `“${searchQuery}”` : browseLabel}</span>
                   </>
                 )}
               </nav>
@@ -2260,7 +2260,7 @@ export default function StaffPOSPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="🔍 Search the menu"
-                  className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white placeholder-white/40 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white placeholder-white/40 focus:border-[#F5C044] focus:outline-none"
                   aria-label="Search the menu"
                 />
                 <button type="button" onClick={() => setIsBarcodeModalOpen(true)} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/5 text-sm hover:bg-white/15" title="Barcode / SKU" aria-label="Barcode or SKU">
@@ -2281,7 +2281,7 @@ export default function StaffPOSPage() {
                     setSearchQuery('')
                   }}
                   className={`rounded-full border px-3 py-1.5 text-[11px] font-black uppercase tracking-wider transition ${
-                    browse === c.id && !searchQuery ? 'border-amber-300 bg-amber-400 text-ink' : 'border-white/10 bg-white/5 text-white/75 hover:bg-white/10'
+                    browse === c.id && !searchQuery ? 'border-[#F7CC63] bg-[#F5C044] text-ink' : 'border-white/10 bg-white/5 text-white/75 hover:bg-white/10'
                   }`}
                 >
                   {c.label}
@@ -2336,16 +2336,16 @@ export default function StaffPOSPage() {
                         disabled={soldOut}
                         onClick={() => handleItemClick(prod)}
                         className={`relative flex min-h-[96px] flex-col justify-between rounded-2xl border p-3 text-left shadow-md transition ${
-                          soldOut ? 'cursor-not-allowed border-red-500/20 bg-slate-900/40 opacity-55' : 'border-white/15 bg-slate-900 hover:border-amber-400 hover:bg-slate-800 active:scale-95'
+                          soldOut ? 'cursor-not-allowed border-red-500/20 bg-[#0E291E]/40 opacity-55' : 'border-white/15 bg-[#0E291E] hover:border-[#F5C044] hover:bg-[#163829] active:scale-95'
                         }`}
                       >
                         <span className={`line-clamp-2 text-[13px] font-black leading-tight ${soldOut ? 'text-white/50' : 'text-white'}`}>{prod.name}</span>
                         <span className="mt-2 flex items-end justify-between gap-1">
-                          <span className="font-mono text-sm font-black text-amber-300">{gbp(sellPrice(prod, 'store'))}</span>
+                          <span className="font-mono text-sm font-black text-[#F7CC63]">{gbp(sellPrice(prod, 'store'))}</span>
                           {soldOut ? (
                             <span className="rounded bg-red-950/90 border border-red-500/60 px-1.5 text-[9px] font-black text-red-300">SOLD OUT</span>
                           ) : low ? (
-                            <span className="rounded bg-amber-500/20 border border-amber-400/50 px-1.5 text-[9px] font-bold text-amber-300">{prod.stockQuantity} left</span>
+                            <span className="rounded bg-[#D9A430]/20 border border-[#F5C044]/50 px-1.5 text-[9px] font-bold text-[#F7CC63]">{prod.stockQuantity} left</span>
                           ) : null}
                         </span>
                       </button>
@@ -2359,15 +2359,15 @@ export default function StaffPOSPage() {
 
         {/* Tablet / phone: total bar that opens the ticket sheet */}
         {terminalMode === 'till' && !isTicketSheetOpen && !paying && (
-          <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-slate-900/95 backdrop-blur px-3 py-2 flex items-center gap-2 shadow-2xl">
+          <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#0E291E]/95 backdrop-blur px-3 py-2 flex items-center gap-2 shadow-2xl">
             <button type="button" onClick={() => setIsTicketSheetOpen(true)} className="flex-1 flex items-center justify-between rounded-xl border border-white/15 bg-white/5 px-3 py-2.5 text-left" aria-label="View ticket">
               <span className="text-xs font-bold text-white">
                 🧾 {itemCount} item{itemCount === 1 ? '' : 's'}
-                {settlingOrder && <span className="ml-1 text-amber-300">• #{settlingOrder.shortId}</span>}
+                {settlingOrder && <span className="ml-1 text-[#F7CC63]">• #{settlingOrder.shortId}</span>}
               </span>
-              <span className="font-mono text-lg font-black text-amber-300">{gbp(totalDuePence)}</span>
+              <span className="font-mono text-lg font-black text-[#F7CC63]">{gbp(totalDuePence)}</span>
             </button>
-            <button type="button" onClick={() => openPayment('payment')} disabled={cartLines.length === 0} className="rounded-xl bg-blue-500 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white shadow-glow disabled:opacity-40">
+            <button type="button" onClick={() => openPayment('payment')} disabled={cartLines.length === 0} className="rounded-xl bg-[#F5C044] px-4 py-2.5 text-xs font-black uppercase tracking-wider text-ink shadow-glow disabled:opacity-40">
               Pay
             </button>
           </div>
@@ -2377,7 +2377,7 @@ export default function StaffPOSPage() {
       </div>
 
       {flash && (
-        <div className="pointer-events-none fixed bottom-20 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-emerald-400/40 bg-slate-900/95 px-4 py-2 text-center text-xs font-bold text-emerald-300 shadow-2xl backdrop-blur lg:bottom-5" role="status">
+        <div className="pointer-events-none fixed bottom-20 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-emerald-400/40 bg-[#0E291E]/95 px-4 py-2 text-center text-xs font-bold text-emerald-300 shadow-2xl backdrop-blur lg:bottom-5" role="status">
           {flash}
         </div>
       )}
@@ -2449,7 +2449,7 @@ export default function StaffPOSPage() {
               ['Esc', 'Back / close'],
             ].map(([k, v]) => (
               <li key={k} className="flex justify-between gap-3">
-                <span className="font-mono text-amber-300">{k}</span>
+                <span className="font-mono text-[#F7CC63]">{k}</span>
                 <span className="text-white/75 text-right">{v}</span>
               </li>
             ))}
@@ -2481,7 +2481,7 @@ export default function StaffPOSPage() {
                   setIsNoSaleModalOpen(false)
                   setFlash(`Drawer opened — ${reason}`)
                 }}
-                className="w-full rounded-xl border border-white/10 bg-white/5 p-3 text-left text-xs font-bold text-white hover:bg-amber-400 hover:text-ink transition"
+                className="w-full rounded-xl border border-white/10 bg-white/5 p-3 text-left text-xs font-bold text-white hover:bg-[#F5C044] hover:text-ink transition"
               >
                 {reason}
               </button>
@@ -2523,7 +2523,7 @@ export default function StaffPOSPage() {
               e.preventDefault()
               handleApplyPriceOverride()
             }}
-            className="w-full max-w-xs rounded-3xl border border-sky-400/40 bg-slate-900 p-5 shadow-2xl space-y-3 text-white font-body"
+            className="w-full max-w-xs rounded-3xl border border-sky-400/40 bg-[#0E291E] p-5 shadow-2xl space-y-3 text-white font-body"
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-2">
               <h3 className="font-bold text-sm">£ Change price</h3>
@@ -2594,7 +2594,7 @@ export default function StaffPOSPage() {
 
       {rejectingOrder && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Decline order">
-          <div className="w-full max-w-md rounded-3xl border border-rose-500/50 bg-slate-900 p-6 shadow-2xl space-y-4 text-white font-body">
+          <div className="w-full max-w-md rounded-3xl border border-rose-500/50 bg-[#0E291E] p-6 shadow-2xl space-y-4 text-white font-body">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div>
                 <h3 className="font-black text-sm text-rose-300">Decline Order #{rejectingOrder.shortId || rejectingOrder.id.slice(-4)}</h3>
@@ -2672,7 +2672,7 @@ export default function StaffPOSPage() {
 
       {isFastSearchOpen && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto pt-16 px-4 bg-black/85 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Find an item" onKeyDown={(e) => e.key === 'Escape' && setIsFastSearchOpen(false)}>
-          <div className="w-full max-w-xl rounded-3xl border border-amber-400/50 bg-slate-900 p-5 shadow-2xl space-y-4 text-white font-body">
+          <div className="w-full max-w-xl rounded-3xl border border-[#F5C044]/50 bg-[#0E291E] p-5 shadow-2xl space-y-4 text-white font-body">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h3 className="font-black text-sm text-white">🔍 Find an item</h3>
               <button type="button" onClick={() => setIsFastSearchOpen(false)} className="text-white/60 hover:text-white" aria-label="Close">
@@ -2685,7 +2685,7 @@ export default function StaffPOSPage() {
               value={fastSearchInput}
               onChange={(e) => setFastSearchInput(e.target.value)}
               placeholder="Type spud, coke, tuna…"
-              className="w-full rounded-2xl border border-amber-400/40 bg-black/50 px-4 py-3 text-sm font-bold text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className="w-full rounded-2xl border border-[#F5C044]/40 bg-black/50 px-4 py-3 text-sm font-bold text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-[#F5C044]"
             />
             <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
               {storeProducts
@@ -2704,7 +2704,7 @@ export default function StaffPOSPage() {
                       setIsFastSearchOpen(false)
                       setFastSearchInput('')
                     }}
-                    className="w-full flex items-center justify-between gap-2 p-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-amber-400 hover:text-ink transition text-left disabled:opacity-40"
+                    className="w-full flex items-center justify-between gap-2 p-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-[#F5C044] hover:text-ink transition text-left disabled:opacity-40"
                   >
                     <span className="text-xs font-black">{product.name}</span>
                     <span className="font-mono text-xs font-black">{isSoldOut(product) ? 'Sold out' : gbp(sellPrice(product, 'store'))}</span>
@@ -2770,7 +2770,7 @@ function SimpleDialog({ title, onClose, children, wide = false }: { title: strin
   }, [onClose])
   return (
     <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md" role="dialog" aria-modal="true" aria-label={title}>
-      <div className={`w-full ${wide ? 'max-w-lg' : 'max-w-sm'} rounded-3xl border border-white/15 bg-slate-900 p-5 shadow-2xl text-white font-body`}>
+      <div className={`w-full ${wide ? 'max-w-lg' : 'max-w-sm'} rounded-3xl border border-white/15 bg-[#0E291E] p-5 shadow-2xl text-white font-body`}>
         <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-2">
           <h3 className="font-bold text-sm text-white">{title}</h3>
           <button type="button" onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-white/60 hover:bg-white/10 hover:text-white" aria-label="Close">
@@ -2790,7 +2790,7 @@ function TipDialog({ current, onClose, onSet }: { current: number; onClose: () =
       <p className="text-xs text-white/60">Tips are kept apart from sales on the end-of-day report.</p>
       <div className="mt-3 grid grid-cols-4 gap-2">
         {[0, 50, 100, 200].map((t) => (
-          <button key={t} type="button" onClick={() => onSet(t)} className={`rounded-xl py-3 text-sm font-black transition ${current === t ? 'bg-amber-400 text-ink' : 'bg-white/5 text-white hover:bg-white/10'}`}>
+          <button key={t} type="button" onClick={() => onSet(t)} className={`rounded-xl py-3 text-sm font-black transition ${current === t ? 'bg-[#F5C044] text-ink' : 'bg-white/5 text-white hover:bg-white/10'}`}>
             {t === 0 ? 'None' : gbp(t)}
           </button>
         ))}
@@ -2809,9 +2809,9 @@ function TipDialog({ current, onClose, onSet }: { current: number; onClose: () =
           value={custom}
           onChange={(e) => /^\d*\.?\d{0,2}$/.test(e.target.value) && setCustom(e.target.value)}
           placeholder="Other amount"
-          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 font-mono text-sm text-white focus:border-amber-400 focus:outline-none"
+          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 font-mono text-sm text-white focus:border-[#F5C044] focus:outline-none"
         />
-        <button type="submit" className="rounded-xl bg-amber-400 px-4 text-xs font-black uppercase text-ink hover:bg-amber-300">
+        <button type="submit" className="rounded-xl bg-[#F5C044] px-4 text-xs font-black uppercase text-ink hover:bg-[#F7CC63]">
           Set
         </button>
       </form>
@@ -2862,8 +2862,8 @@ function CustomItemModal({ onClose, onAddCustomItem }: { onClose: () => void; on
             </button>
           ))}
         </div>
-        <div className="flex items-center justify-between rounded-xl border-2 border-amber-400/40 bg-black/50 px-3 py-2">
-          <span className="text-2xl font-black text-amber-400">£</span>
+        <div className="flex items-center justify-between rounded-xl border-2 border-[#F5C044]/40 bg-black/50 px-3 py-2">
+          <span className="text-2xl font-black text-[#F5C044]">£</span>
           <span className="font-mono text-2xl font-black text-white">{priceString || '0.00'}</span>
         </div>
         <div className="grid grid-cols-3 gap-1.5">
@@ -2879,12 +2879,12 @@ function CustomItemModal({ onClose, onAddCustomItem }: { onClose: () => void; on
             ['grill', '🔥 Grill'],
             ['drinks', '🥤 Front'],
           ] as ['spuds' | 'grill' | 'drinks', string][]).map(([id, label]) => (
-            <button key={id} type="button" onClick={() => setStation(id)} className={`py-2 rounded-xl text-[11px] font-bold border transition ${station === id ? 'bg-amber-400 text-ink border-amber-400 font-black' : 'bg-white/5 border-white/10 text-white/70'}`}>
+            <button key={id} type="button" onClick={() => setStation(id)} className={`py-2 rounded-xl text-[11px] font-bold border transition ${station === id ? 'bg-[#F5C044] text-ink border-[#F5C044] font-black' : 'bg-white/5 border-white/10 text-white/70'}`}>
               {label}
             </button>
           ))}
         </div>
-        <button type="submit" disabled={parsed <= 0} className="w-full rounded-full bg-amber-400 py-3 font-body text-xs font-black uppercase tracking-wider text-ink hover:bg-amber-300 transition disabled:opacity-40">
+        <button type="submit" disabled={parsed <= 0} className="w-full rounded-full bg-[#F5C044] py-3 font-body text-xs font-black uppercase tracking-wider text-ink hover:bg-[#F7CC63] transition disabled:opacity-40">
           Add {parsed > 0 ? `£${parsed.toFixed(2)}` : ''} to the bill
         </button>
       </form>
@@ -2901,7 +2901,7 @@ function LineNoteModal({ onClose, initialNote, onSave }: { onClose: () => void; 
         value={noteText}
         onChange={(e) => setNoteText(e.target.value)}
         placeholder="e.g. allergy, well done, cut in half"
-        className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400"
+        className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-[#F5C044]"
         autoFocus
       />
       <div className="mt-2 flex flex-wrap gap-1">
@@ -2911,7 +2911,7 @@ function LineNoteModal({ onClose, initialNote, onSave }: { onClose: () => void; 
           </button>
         ))}
       </div>
-      <button type="button" onClick={() => onSave(noteText.trim())} className="mt-3 w-full rounded-full bg-amber-400 py-2.5 text-xs font-black uppercase text-ink hover:bg-amber-300">
+      <button type="button" onClick={() => onSave(noteText.trim())} className="mt-3 w-full rounded-full bg-[#F5C044] py-2.5 text-xs font-black uppercase text-ink hover:bg-[#F7CC63]">
         Save note
       </button>
     </SimpleDialog>

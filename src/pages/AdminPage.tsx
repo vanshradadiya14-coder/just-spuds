@@ -871,7 +871,7 @@ export default function AdminPage() {
       <div className="relative min-h-screen bg-portal-dark text-slate-100 flex flex-col items-center justify-center p-4 overflow-hidden">
         {/* Dynamic High-Tech Portal Ambient Engine */}
         <FixedAmbientBackdrop variant="portal" />
-        <div className="pointer-events-none absolute h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-amber-500/20 via-emerald-500/10 to-transparent blur-[120px]" />
+        <div className="pointer-events-none absolute h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-[#D9A430]/20 via-emerald-500/10 to-transparent blur-[120px]" />
 
         <div className="relative z-10 mb-6 flex items-center gap-3">
           <Link
@@ -883,21 +883,21 @@ export default function AdminPage() {
           </Link>
           <Link
             to="/staff"
-            className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-2 font-body text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-ink transition backdrop-blur-md"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C044]/40 bg-[#F5C044]/10 px-4 py-2 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044] hover:text-ink transition backdrop-blur-md"
           >
             <span>👨‍🍳</span>
             <span>Staff KDS</span>
           </Link>
         </div>
 
-        <div className="relative z-10 w-full max-w-sm rounded-3xl border border-amber-400/40 bg-slate-900/90 backdrop-blur-xl p-8 shadow-2xl text-center ring-1 ring-amber-400/20">
-          <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-amber-400 text-3xl text-ink shadow-glow">
+        <div className="relative z-10 w-full max-w-sm rounded-3xl border border-[#F5C044]/40 bg-[#0E291E]/90 backdrop-blur-xl p-8 shadow-2xl text-center ring-1 ring-[#F5C044]/20">
+          <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-[#F5C044] text-3xl text-ink shadow-glow">
             🔒
           </div>
           <h1 className="display text-2xl text-white font-bold">Admin Management Gate</h1>
           
           {user && !hasRole(user, ADMIN_CONSOLE_ROLES) && user.role !== 'CUSTOMER' ? (
-            <p className="rounded-xl border border-amber-400/40 bg-amber-950/40 p-2.5 font-body text-xs text-amber-300 mt-2 mb-4 text-left">
+            <p className="rounded-xl border border-[#F5C044]/40 bg-[#0A1F17]/40 p-2.5 font-body text-xs text-[#F7CC63] mt-2 mb-4 text-left">
               ⚠️ <strong>Restricted Account:</strong> Non-admin staff accounts do not have permission to view revenue, audit logs, or edit menu pricing. Only the Store Admin / Owner PIN can unlock this console.
             </p>
           ) : (
@@ -914,7 +914,7 @@ export default function AdminPage() {
               onChange={(e) => setAdminPin(e.target.value)}
               placeholder="••••"
               autoFocus
-              className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-center font-mono text-3xl tracking-[0.5em] text-white focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-center font-mono text-3xl tracking-[0.5em] text-white focus:border-[#F5C044] focus:outline-none"
             />
 
             <div className="grid grid-cols-3 gap-2 pt-2">
@@ -959,14 +959,14 @@ export default function AdminPage() {
 
             <button
               type="submit"
-              className="w-full rounded-full bg-amber-400 py-3.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-amber-300 transition"
+              className="w-full rounded-full bg-[#F5C044] py-3.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition"
             >
               Authenticate as Admin →
             </button>
           </form>
 
           <p className="mt-6 text-[11px] text-white/40">
-            Supervisors, managers and the owner only &bull; Kitchen screen: <Link to="/staff" className="text-amber-300 underline">/staff</Link>
+            Supervisors, managers and the owner only &bull; Kitchen screen: <Link to="/staff" className="text-[#F7CC63] underline">/staff</Link>
           </p>
         </div>
       </div>
@@ -983,7 +983,7 @@ export default function AdminPage() {
         {/* TOP EXECUTIVE BAR */}
         <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 border-b border-white/10 pb-4 mb-5 sm:mb-6">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-amber-400 text-xl text-ink shadow-glow sm:h-12 sm:w-12 sm:text-2xl">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#F5C044] text-xl text-ink shadow-glow sm:h-12 sm:w-12 sm:text-2xl">
               🥔
             </span>
             <div className="min-w-0">
@@ -991,7 +991,7 @@ export default function AdminPage() {
                 <h1 className="display text-lg sm:text-2xl text-white font-bold tracking-wide">
                   <span className="hidden sm:inline">JUST SPUDS &bull; </span>ADMIN
                 </h1>
-                <span className="rounded-full bg-amber-400/20 border border-amber-400/40 px-2.5 py-0.5 text-[10px] font-black uppercase text-amber-300">
+                <span className="rounded-full bg-[#F5C044]/20 border border-[#F5C044]/40 px-2.5 py-0.5 text-[10px] font-black uppercase text-[#F7CC63]">
                   {(user?.role || 'SUPER ADMIN').replace(/_/g, ' ')}
                 </span>
               </div>
@@ -1003,7 +1003,7 @@ export default function AdminPage() {
 
           {/* Quick Actions — everyday ones visible, the rest under "More" */}
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 [&>*]:shrink-0">
-            <div className="hidden sm:block rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs font-bold text-amber-300">
+            <div className="hidden sm:block rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs font-bold text-[#F7CC63]">
               🕒 {currentTime.toLocaleTimeString()}
             </div>
 
@@ -1054,7 +1054,7 @@ export default function AdminPage() {
                 'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 font-body text-xs font-black uppercase tracking-wider transition shadow',
                 deliverySettings.isOnlineOrderingEnabled
                   ? 'bg-emerald-500 text-ink hover:bg-emerald-400'
-                  : 'bg-amber-500/20 text-amber-300 border border-amber-400/50 hover:bg-amber-500/30'
+                  : 'bg-[#D9A430]/20 text-[#F7CC63] border border-[#F5C044]/50 hover:bg-[#D9A430]/30'
               )}
               title="Turn online ordering (delivery & pick-up) on or off for the whole website"
               aria-pressed={deliverySettings.isOnlineOrderingEnabled}
@@ -1065,7 +1065,7 @@ export default function AdminPage() {
             <button
               type="button"
               onClick={handleOpenZReport}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-amber-300 transition"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5C044] px-3 py-1.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-[#F7CC63] transition"
             >
               <span>🧾</span>
               <span>Z-Report</span>
@@ -1082,7 +1082,7 @@ export default function AdminPage() {
 
             <Link
               to="/staff"
-              className="hidden 2xl:inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 font-body text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-ink transition"
+              className="hidden 2xl:inline-flex items-center gap-1.5 rounded-xl border border-[#F5C044]/40 bg-[#F5C044]/10 px-3 py-1.5 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044] hover:text-ink transition"
             >
               <span>👨‍🍳</span>
               <span>KDS</span>
@@ -1096,7 +1096,7 @@ export default function AdminPage() {
               <div className="flex items-center gap-2 pl-1 border-l border-white/10">
                 <div className="hidden 2xl:block text-right leading-tight">
                   <p className="font-body text-xs font-bold text-white truncate max-w-[120px]">{currentUser.name}</p>
-                  <p className="font-body text-[10px] text-amber-400 font-semibold">{currentUser.role.replace('_', ' ')}</p>
+                  <p className="font-body text-[10px] text-[#F5C044] font-semibold">{currentUser.role.replace('_', ' ')}</p>
                 </div>
                 <button
                   type="button"
@@ -1120,7 +1120,7 @@ export default function AdminPage() {
                 onClick={() => setIsHeaderMoreOpen((v) => !v)}
                 className={cx(
                   'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-body text-xs font-bold transition',
-                  isHeaderMoreOpen ? 'border-amber-400 bg-amber-400 text-ink' : 'border-white/20 bg-white/5 text-white hover:bg-white/15',
+                  isHeaderMoreOpen ? 'border-[#F5C044] bg-[#F5C044] text-ink' : 'border-white/20 bg-white/5 text-white hover:bg-white/15',
                 )}
                 aria-haspopup="menu"
                 aria-expanded={isHeaderMoreOpen}
@@ -1178,7 +1178,7 @@ export default function AdminPage() {
 
         {/* NEW ONLINE ORDERS WAITING FOR ACCEPTANCE */}
         {newOrderAlerts.length > 0 && (
-          <div className="mb-6 rounded-2xl border-2 border-rose-500/70 bg-gradient-to-r from-rose-950/70 via-slate-900 to-slate-900 p-4 shadow-2xl animate-alarm">
+          <div className="mb-6 rounded-2xl border-2 border-rose-500/70 bg-gradient-to-r from-rose-950/70 via-[#0E291E] to-[#0E291E] p-4 shadow-2xl animate-alarm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className="grid h-11 w-11 place-items-center rounded-2xl bg-rose-500 text-2xl shadow-glow animate-bell">🔔</span>
@@ -1190,7 +1190,7 @@ export default function AdminPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Link to="/staff" className="rounded-xl bg-amber-400 px-3.5 py-2 font-body text-xs font-black text-ink shadow hover:bg-amber-300">
+                <Link to="/staff" className="rounded-xl bg-[#F5C044] px-3.5 py-2 font-body text-xs font-black text-ink shadow hover:bg-[#F7CC63]">
                   👨‍🍳 Open KDS
                 </Link>
                 <button
@@ -1211,7 +1211,7 @@ export default function AdminPage() {
                   <li key={a.orderId} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/40 px-3 py-2">
                     <div className="min-w-0">
                       <p className="truncate font-body text-xs font-bold text-white">
-                        <span className="font-mono text-amber-300">#{a.shortId}</span> &bull; {a.customerName} &bull; {gbp(a.total)}
+                        <span className="font-mono text-[#F7CC63]">#{a.shortId}</span> &bull; {a.customerName} &bull; {gbp(a.total)}
                         {a.fulfilment && <span className="ml-1 text-white/50">{a.fulfilment === 'delivery' ? '🛵' : '🛍️'}</span>}
                       </p>
                       <p className="truncate font-body text-[11px] text-white/50">{a.itemsSummary}</p>
@@ -1237,7 +1237,7 @@ export default function AdminPage() {
             <select
               value={activeTab}
               onChange={(e) => setActiveTab(e.target.value as AdminTab)}
-              className="w-full rounded-xl border border-amber-400/40 bg-slate-900 px-3 py-2.5 font-body text-sm font-bold text-white focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-xl border border-[#F5C044]/40 bg-[#0E291E] px-3 py-2.5 font-body text-sm font-bold text-white focus:border-[#F5C044] focus:outline-none"
             >
               {(
                 [
@@ -1268,7 +1268,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('golive')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'golive' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'golive' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>🚀</span>
@@ -1280,7 +1280,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('overview')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'overview' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'overview' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>📊</span>
@@ -1292,7 +1292,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('reports')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'reports' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'reports' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>📈</span>
@@ -1304,7 +1304,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('inventory')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'inventory' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'inventory' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>📦</span>
@@ -1321,7 +1321,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('orders')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'orders' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'orders' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>📋</span>
@@ -1331,7 +1331,7 @@ export default function AdminPage() {
                   {newOrderAlerts.length} new
                 </span>
               ) : analytics.activeCount > 0 ? (
-                <span className="rounded-full bg-amber-500 px-1.5 py-0.2 text-[10px] font-black text-ink">
+                <span className="rounded-full bg-[#D9A430] px-1.5 py-0.2 text-[10px] font-black text-ink">
                   {analytics.activeCount}
                 </span>
               ) : null}
@@ -1342,7 +1342,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('products')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'products' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'products' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>🥔</span>
@@ -1357,7 +1357,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('toppings')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'toppings' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'toppings' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>🧀</span>
@@ -1369,7 +1369,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('promos')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'promos' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'promos' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>🎟️</span>
@@ -1381,7 +1381,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('crm')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'crm' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'crm' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>👥</span>
@@ -1393,7 +1393,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('delivery')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'delivery' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'delivery' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>⚙️</span>
@@ -1405,7 +1405,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('staff')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'staff' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'staff' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>👨‍🍳</span>
@@ -1417,7 +1417,7 @@ export default function AdminPage() {
               onClick={() => setActiveTab('audit')}
               className={cx(
                 'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'audit' ? 'bg-amber-400 text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                activeTab === 'audit' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
               )}
             >
               <span>🛡️</span>
@@ -1443,7 +1443,7 @@ export default function AdminPage() {
                   className={cx(
                     'rounded-xl px-3 py-1.5 font-body text-xs font-bold transition',
                     timeframe === t.key
-                      ? 'bg-amber-400 text-ink font-black shadow'
+                      ? 'bg-[#F5C044] text-ink font-black shadow'
                       : 'text-white/60 hover:text-white'
                   )}
                 >
@@ -1464,11 +1464,11 @@ export default function AdminPage() {
         {activeTab === 'overview' && (
           <div className="space-y-8">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
-              <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-amber-950/20 via-slate-900 to-slate-900 p-5 shadow-lg">
-                <span className="font-body text-[10px] font-bold uppercase tracking-wider text-amber-300/80">
+              <div className="rounded-3xl border border-[#F5C044]/30 bg-gradient-to-br from-[#0A1F17]/20 via-[#0E291E] to-[#0E291E] p-5 shadow-lg">
+                <span className="font-body text-[10px] font-bold uppercase tracking-wider text-[#F7CC63]/80">
                   Gross Revenue
                 </span>
-                <p className="display text-3xl text-amber-400 font-bold mt-1">
+                <p className="display text-3xl text-[#F5C044] font-bold mt-1">
                   {gbp(analytics.grossRevenue)}
                 </p>
                 <div className="mt-2 flex items-center justify-between text-[10px] text-white/60">
@@ -1485,7 +1485,7 @@ export default function AdminPage() {
                   {analytics.completedCount}
                 </p>
                 <div className="mt-2 flex items-center gap-2 text-[10px]">
-                  <span className="text-amber-300 font-bold">🛵 {analytics.deliveryPercent}% Del.</span>
+                  <span className="text-[#F7CC63] font-bold">🛵 {analytics.deliveryPercent}% Del.</span>
                   <span className="text-slate-400">&bull;</span>
                   <span className="text-emerald-400 font-bold">🛍️ {analytics.pickupPercent}% Pick.</span>
                 </div>
@@ -1507,7 +1507,7 @@ export default function AdminPage() {
                 <span className="font-body text-[10px] font-bold uppercase tracking-wider text-white/50">
                   Avg Prep Time
                 </span>
-                <p className="display text-3xl text-amber-300 font-bold mt-1">
+                <p className="display text-3xl text-[#F7CC63] font-bold mt-1">
                   {analytics.avgPrepTimeMins === null ? '—' : `${analytics.avgPrepTimeMins}m`}
                 </p>
                 <span
@@ -1536,7 +1536,7 @@ export default function AdminPage() {
                 </span>
               </div>
 
-              <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/30 via-slate-900 to-slate-900 p-5 shadow-lg">
+              <div className="rounded-3xl border border-emerald-500/30 bg-gradient-to-br from-emerald-950/30 via-[#0E291E] to-[#0E291E] p-5 shadow-lg">
                 <span className="font-body text-[10px] font-bold uppercase tracking-wider text-emerald-300">
                   Aggregator Savings
                 </span>
@@ -1564,7 +1564,7 @@ export default function AdminPage() {
                   {(() => {
                     const busiest = analytics.hourlyRush.reduce((best, s) => (s.count > best.count ? s : best), analytics.hourlyRush[0])
                     return busiest && busiest.count > 0 ? (
-                      <span className="text-[10px] text-amber-400 font-bold">● Busiest: {busiest.label} ({busiest.count} order{busiest.count === 1 ? '' : 's'})</span>
+                      <span className="text-[10px] text-[#F5C044] font-bold">● Busiest: {busiest.label} ({busiest.count} order{busiest.count === 1 ? '' : 's'})</span>
                     ) : (
                       <span className="text-[10px] text-white/40 font-bold">No orders in this period yet</span>
                     )
@@ -1587,7 +1587,7 @@ export default function AdminPage() {
                             style={{ height: `${heightPercent}%` }}
                             className={cx(
                               'w-full rounded-t-xl transition-all duration-500 group-hover:brightness-125 cursor-pointer relative',
-                              isPeak ? 'bg-gradient-to-t from-amber-500 to-amber-300 shadow-glow' : 'bg-white/20'
+                              isPeak ? 'bg-gradient-to-t from-[#D9A430] to-[#F7CC63] shadow-glow' : 'bg-white/20'
                             )}
                             title={`${slot.label}: ${slot.count} orders (${gbp(slot.revenue)})`}
                           />
@@ -1610,7 +1610,7 @@ export default function AdminPage() {
                   <h2 className="display text-lg text-white font-bold">
                     7-Day Revenue Trend
                   </h2>
-                  <span className="text-xs font-mono font-bold text-amber-400">
+                  <span className="text-xs font-mono font-bold text-[#F5C044]">
                     {gbp(analytics.dailyRevenue.reduce((s, d) => s + d.revenue, 0))}
                   </span>
                 </div>
@@ -1630,7 +1630,7 @@ export default function AdminPage() {
                         <div className="flex-1 h-3 rounded-full bg-white/10 overflow-hidden">
                           <div
                             style={{ width: `${barPercent}%` }}
-                            className="h-full rounded-full bg-gradient-to-r from-amber-500 to-amber-300 transition-all duration-700"
+                            className="h-full rounded-full bg-gradient-to-r from-[#D9A430] to-[#F7CC63] transition-all duration-700"
                           />
                         </div>
                         <span className="font-mono font-bold text-white text-[11px] w-16 text-right shrink-0">
@@ -1651,7 +1651,7 @@ export default function AdminPage() {
         {activeTab === 'reports' && (
           <div className="space-y-6">
             {/* Header & Export Bar */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/60 p-5 rounded-3xl border border-white/10 shadow-xl backdrop-blur-md">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0E291E]/60 p-5 rounded-3xl border border-white/10 shadow-xl backdrop-blur-md">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-2xl">📈</span>
@@ -1678,37 +1678,37 @@ export default function AdminPage() {
 
             {/* Financial Overview KPI Cards */}
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Gross Revenue</div>
                 <div className="font-mono text-2xl font-black text-white mt-1">{gbp(reportMetrics.grossRevenuePence)}</div>
                 <div className="font-body text-[10px] text-white/40 mt-0.5">{reportMetrics.validOrdersCount} Paid Orders</div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Net Sales (Ex VAT)</div>
-                <div className="font-mono text-2xl font-black text-amber-400 mt-1">{gbp(reportMetrics.netRevenuePence)}</div>
+                <div className="font-mono text-2xl font-black text-[#F5C044] mt-1">{gbp(reportMetrics.netRevenuePence)}</div>
                 <div className="font-body text-[10px] text-white/40 mt-0.5">Excluding Tax</div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">VAT (product rates)</div>
                 <div className="font-mono text-2xl font-black text-teal-400 mt-1">{gbp(reportMetrics.vatPence)}</div>
                 <div className="font-body text-[10px] text-white/40 mt-0.5">Standard UK Rate</div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Discounts &amp; Promos</div>
                 <div className="font-mono text-2xl font-black text-purple-400 mt-1">{gbp(reportMetrics.totalDiscountsPence)}</div>
                 <div className="font-body text-[10px] text-white/40 mt-0.5">Vouchers &amp; Overrides</div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Total Refunds</div>
                 <div className="font-mono text-2xl font-black text-rose-400 mt-1">{gbp(reportMetrics.totalRefundsPence)}</div>
                 <div className="font-body text-[10px] text-white/40 mt-0.5">{reportMetrics.refundedOrders.length} Voided / Returned</div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Avg Order Value</div>
                 <div className="font-mono text-2xl font-black text-cyan-400 mt-1">
                   {gbp(reportMetrics.validOrdersCount > 0 ? Math.round(reportMetrics.grossRevenuePence / reportMetrics.validOrdersCount) : 0)}
@@ -1720,7 +1720,7 @@ export default function AdminPage() {
             {/* Middle Grid: Channel Performance & Tender Distribution */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Sales by Source Channel */}
-              <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-5 space-y-4">
+              <div className="rounded-3xl border border-white/10 bg-[#0E291E]/70 p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-body text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
                     <span>📡</span> Sales by Channel / Source
@@ -1736,13 +1736,13 @@ export default function AdminPage() {
                         <div className="flex items-center justify-between">
                           <span className="font-body text-xs font-bold text-white">{data.label}</span>
                           <div className="text-right">
-                            <span className="font-mono text-sm font-black text-amber-400">{gbp(data.revenue)}</span>
+                            <span className="font-mono text-sm font-black text-[#F5C044]">{gbp(data.revenue)}</span>
                             <span className="font-body text-[11px] text-white/50 ml-2">({data.count} orders • {pct}%)</span>
                           </div>
                         </div>
                         <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-gradient-to-r from-amber-500 to-amber-300 rounded-full transition-all duration-500"
+                            className="h-full bg-gradient-to-r from-[#D9A430] to-[#F7CC63] rounded-full transition-all duration-500"
                             style={{ width: `${pct}%` }}
                           />
                         </div>
@@ -1753,7 +1753,7 @@ export default function AdminPage() {
               </div>
 
               {/* Payment Tender Distribution */}
-              <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-5 space-y-4">
+              <div className="rounded-3xl border border-white/10 bg-[#0E291E]/70 p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-body text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
                     <span>💳</span> Payment Tender Reconciliation
@@ -1787,7 +1787,7 @@ export default function AdminPage() {
             </div>
 
             {/* Product Profitability & Performance Table */}
-            <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-5 space-y-4">
+            <div className="rounded-3xl border border-white/10 bg-[#0E291E]/70 p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-body text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
@@ -1824,14 +1824,14 @@ export default function AdminPage() {
                         <tr key={idx} className="hover:bg-white/5 transition">
                           <td className="p-3 font-bold text-white">{p.name}</td>
                           <td className="p-3 text-center font-mono font-bold">{p.qty}</td>
-                          <td className="p-3 text-right font-mono font-bold text-amber-400">{gbp(p.revenue)}</td>
+                          <td className="p-3 text-right font-mono font-bold text-[#F5C044]">{gbp(p.revenue)}</td>
                           <td className="p-3 text-right font-mono text-white/60">{gbp(p.cost)}</td>
                           <td className="p-3 text-right font-mono font-black text-emerald-400">{gbp(p.profit)}</td>
                           <td className="p-3 text-right font-mono">
                             <span className={cx(
                               'px-2 py-0.5 rounded-full text-[10px] font-black',
                               p.marginPct >= 65 ? 'bg-emerald-500/20 text-emerald-300' :
-                              p.marginPct >= 50 ? 'bg-amber-500/20 text-amber-300' :
+                              p.marginPct >= 50 ? 'bg-[#D9A430]/20 text-[#F7CC63]' :
                               'bg-rose-500/20 text-rose-300'
                             )}>
                               {p.marginPct}%
@@ -1848,7 +1848,7 @@ export default function AdminPage() {
             {/* Bottom Grid: Staff Performance & Refund Void Log */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Staff Cashier Performance */}
-              <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-5 space-y-4">
+              <div className="rounded-3xl border border-white/10 bg-[#0E291E]/70 p-5 space-y-4">
                 <h3 className="font-body text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
                   <span>👨‍🍳</span> Cashier &amp; Staff Terminal Activity
                 </h3>
@@ -1866,7 +1866,7 @@ export default function AdminPage() {
                         <tr key={idx} className="hover:bg-white/5 transition">
                           <td className="p-3 font-bold text-white">{s.name}</td>
                           <td className="p-3 text-center font-mono font-bold">{s.count}</td>
-                          <td className="p-3 text-right font-mono font-black text-amber-400">{gbp(s.total)}</td>
+                          <td className="p-3 text-right font-mono font-black text-[#F5C044]">{gbp(s.total)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1875,7 +1875,7 @@ export default function AdminPage() {
               </div>
 
               {/* Refund & Void Audit Trail */}
-              <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-5 space-y-4">
+              <div className="rounded-3xl border border-white/10 bg-[#0E291E]/70 p-5 space-y-4">
                 <h3 className="font-body text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
                   <span>🛡️</span> Refund &amp; Void Exceptions Log
                 </h3>
@@ -1920,7 +1920,7 @@ export default function AdminPage() {
         {activeTab === 'inventory' && (
           <div className="space-y-6">
             {/* Header with Search and Actions */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/60 p-5 rounded-3xl border border-white/10 shadow-xl backdrop-blur-md">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0E291E]/60 p-5 rounded-3xl border border-white/10 shadow-xl backdrop-blur-md">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-2xl">📦</span>
@@ -1940,7 +1940,7 @@ export default function AdminPage() {
                     setEditingProduct(null)
                     setIsProductModalOpen(true)
                   }}
-                  className="rounded-2xl bg-amber-400 px-4 py-2.5 font-body text-xs font-black text-slate-950 hover:bg-amber-300 shadow-lg shadow-amber-400/20 transition flex items-center gap-2"
+                  className="rounded-2xl bg-[#F5C044] px-4 py-2.5 font-body text-xs font-black text-slate-950 hover:bg-[#F7CC63] shadow-lg shadow-[#F5C044]/20 transition flex items-center gap-2"
                 >
                   <span>➕</span>
                   <span>Add New Product</span>
@@ -1950,13 +1950,13 @@ export default function AdminPage() {
 
             {/* Inventory KPI Summary Cards */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Total Catalog Items</div>
                 <div className="font-mono text-2xl font-black text-white mt-1">{products.length}</div>
                 <div className="font-body text-[10px] text-white/40 mt-0.5">Dishes, Sides &amp; Drinks</div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Total Stock On Hand</div>
                 <div className="font-mono text-2xl font-black text-teal-400 mt-1">
                   {products.reduce((acc, p) => acc + (p.stockQuantity ?? 45), 0)} units
@@ -1964,13 +1964,13 @@ export default function AdminPage() {
                 <div className="font-body text-[10px] text-white/40 mt-0.5">Across All Categories</div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Low-Stock Warnings</div>
-                <div className="font-mono text-2xl font-black text-amber-400 mt-1">{lowStockProducts.length}</div>
+                <div className="font-mono text-2xl font-black text-[#F5C044] mt-1">{lowStockProducts.length}</div>
                 <div className="font-body text-[10px] text-white/40 mt-0.5">Below Minimum Threshold</div>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-slate-900/80 p-4">
+              <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Out of Stock (OOS)</div>
                 <div className="font-mono text-2xl font-black text-rose-400 mt-1">
                   {products.filter((p) => (p.stockQuantity ?? 45) <= 0).length}
@@ -1988,7 +1988,7 @@ export default function AdminPage() {
                   placeholder="Search by product name, category, or barcode / SKU..."
                   value={inventorySearch}
                   onChange={(e) => setInventorySearch(e.target.value)}
-                  className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 font-body text-xs text-white placeholder-white/40 focus:outline-none focus:border-amber-400"
+                  className="w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 font-body text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#F5C044]"
                 />
               </div>
 
@@ -1998,7 +1998,7 @@ export default function AdminPage() {
                   onClick={() => setInventoryCategoryFilter('ALL')}
                   className={cx(
                     'px-3 py-1.5 rounded-xl font-body text-xs font-bold transition shrink-0',
-                    inventoryCategoryFilter === 'ALL' ? 'bg-amber-400 text-slate-950 font-black' : 'bg-white/5 text-white/70 hover:text-white'
+                    inventoryCategoryFilter === 'ALL' ? 'bg-[#F5C044] text-slate-950 font-black' : 'bg-white/5 text-white/70 hover:text-white'
                   )}
                 >
                   All Categories
@@ -2010,7 +2010,7 @@ export default function AdminPage() {
                     onClick={() => setInventoryCategoryFilter(c.id)}
                     className={cx(
                       'px-3 py-1.5 rounded-xl font-body text-xs font-bold transition shrink-0',
-                      inventoryCategoryFilter === c.id ? 'bg-amber-400 text-slate-950 font-black' : 'bg-white/5 text-white/70 hover:text-white'
+                      inventoryCategoryFilter === c.id ? 'bg-[#F5C044] text-slate-950 font-black' : 'bg-white/5 text-white/70 hover:text-white'
                     )}
                   >
                     {c.label}
@@ -2020,7 +2020,7 @@ export default function AdminPage() {
             </div>
 
             {/* Central Inventory Table */}
-            <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-5 space-y-4">
+            <div className="rounded-3xl border border-white/10 bg-[#0E291E]/70 p-5 space-y-4">
               <div className="overflow-x-auto rounded-2xl border border-white/10">
                 <table className="w-full text-left font-body text-xs">
                   <thead className="bg-white/5 text-[11px] font-black uppercase tracking-wider text-white/60 border-b border-white/10">
@@ -2077,14 +2077,14 @@ export default function AdminPage() {
                                   </span>
                                 )}
                                 {isLow && (
-                                  <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-black text-[9px] border border-amber-500/30">
+                                  <span className="px-1.5 py-0.2 rounded bg-[#D9A430]/20 text-[#F7CC63] font-black text-[9px] border border-[#D9A430]/30">
                                     LOW
                                   </span>
                                 )}
                               </div>
                             </td>
                             <td className="p-3 text-white/60 capitalize">{p.category}</td>
-                            <td className="p-3 text-right font-mono font-bold text-amber-400">
+                            <td className="p-3 text-right font-mono font-bold text-[#F5C044]">
                               {gbp(p.price)}
                               {hasSeparateStorePrice(p) && (
                                 <span className="block text-[10px] font-bold text-cyan-300" title="What the till charges">till {gbp(sellPrice(p, 'store'))}</span>
@@ -2095,7 +2095,7 @@ export default function AdminPage() {
                               <span className={cx(
                                 'px-2 py-0.5 rounded-full text-[10px] font-black',
                                 channel === 'all' ? 'bg-emerald-500/20 text-emerald-300' :
-                                channel === 'in_store_only' ? 'bg-amber-500/20 text-amber-300' :
+                                channel === 'in_store_only' ? 'bg-[#D9A430]/20 text-[#F7CC63]' :
                                 'bg-cyan-500/20 text-cyan-300'
                               )}>
                                 {channel === 'all' ? '🌐 Till & Web' : channel === 'in_store_only' ? '🏪 In-Store Only' : '💻 Online Only'}
@@ -2121,7 +2121,7 @@ export default function AdminPage() {
                                 </button>
                                 <span className={cx(
                                   'font-mono font-black text-sm px-2 min-w-[2.5rem] text-center',
-                                  isOos ? 'text-rose-400' : isLow ? 'text-amber-400' : 'text-emerald-400'
+                                  isOos ? 'text-rose-400' : isLow ? 'text-[#F5C044]' : 'text-emerald-400'
                                 )}>
                                   {stock}
                                 </span>
@@ -2230,7 +2230,7 @@ export default function AdminPage() {
                     setEditingProduct(null)
                     setIsProductModalOpen(true)
                   }}
-                  className="rounded-xl bg-amber-400 px-4 py-2 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-amber-300 transition flex items-center gap-1.5"
+                  className="rounded-xl bg-[#F5C044] px-4 py-2 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition flex items-center gap-1.5"
                 >
                   <span>➕</span>
                   <span>Add New Menu Item</span>
@@ -2239,11 +2239,11 @@ export default function AdminPage() {
             </div>
 
             {/* Quick Batch Price Adjuster Banner */}
-            <div className="rounded-2xl border border-amber-400/30 bg-amber-950/20 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-2xl border border-[#F5C044]/30 bg-[#0A1F17]/20 p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <span className="text-lg">🏷️</span>
                 <div>
-                  <p className="font-body text-xs font-bold text-amber-300">
+                  <p className="font-body text-xs font-bold text-[#F7CC63]">
                     Quick Batch Price Adjuster ({productCategoryFilter} items)
                   </p>
                   <p className="text-[11px] text-white/60">
@@ -2293,7 +2293,7 @@ export default function AdminPage() {
                   className={cx(
                     'rounded-xl px-3 py-1.5 font-body text-xs font-bold transition',
                     productCategoryFilter === 'ALL'
-                      ? 'bg-amber-400 text-ink font-black shadow'
+                      ? 'bg-[#F5C044] text-ink font-black shadow'
                       : 'bg-white/5 text-white/70 hover:text-white'
                   )}
                 >
@@ -2307,7 +2307,7 @@ export default function AdminPage() {
                     className={cx(
                       'rounded-xl px-3 py-1.5 font-body text-xs font-bold transition',
                       productCategoryFilter === c.id
-                        ? 'bg-amber-400 text-ink font-black shadow'
+                        ? 'bg-[#F5C044] text-ink font-black shadow'
                         : 'bg-white/5 text-white/70 hover:text-white'
                     )}
                   >
@@ -2321,7 +2321,7 @@ export default function AdminPage() {
                 value={productSearchQuery}
                 onChange={(e) => setProductSearchQuery(e.target.value)}
                 placeholder="Search products by title or description..."
-                className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none w-full sm:w-72"
+                className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none w-full sm:w-72"
               />
             </div>
 
@@ -2342,7 +2342,7 @@ export default function AdminPage() {
                     <div className="space-y-3">
                       <div className="aspect-[4/3] w-full rounded-2xl overflow-hidden bg-black/30 relative">
                         <SmartImage src={product.image} alt={product.name} className="h-full w-full" cover />
-                        <span className="absolute top-2.5 right-2.5 rounded-full bg-amber-400 px-2.5 py-0.5 font-mono text-xs font-black text-ink shadow">
+                        <span className="absolute top-2.5 right-2.5 rounded-full bg-[#F5C044] px-2.5 py-0.5 font-mono text-xs font-black text-ink shadow">
                           {gbp(product.price)}
                         </span>
                         {hasSeparateStorePrice(product) && (
@@ -2358,7 +2358,7 @@ export default function AdminPage() {
                       </div>
 
                       <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#F5C044]">
                           {product.category}
                         </span>
                         <h3 className="font-body text-sm font-bold text-white mt-0.5">{product.name}</h3>
@@ -2389,7 +2389,7 @@ export default function AdminPage() {
                             setEditingProduct(product)
                             setIsProductModalOpen(true)
                           }}
-                          className="rounded-xl border border-white/20 bg-white/5 py-1.5 font-body text-xs font-bold text-amber-300 hover:bg-white/15 transition"
+                          className="rounded-xl border border-white/20 bg-white/5 py-1.5 font-body text-xs font-bold text-[#F7CC63] hover:bg-white/15 transition"
                         >
                           ✏️ Edit Item
                         </button>
@@ -2438,10 +2438,10 @@ export default function AdminPage() {
                     value={newToppingName}
                     onChange={(e) => setNewToppingName(e.target.value)}
                     placeholder="New Topping (e.g. Crispy Chorizo)"
-                    className="flex-1 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                    className="flex-1 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                   />
                   <div className="w-20 shrink-0 relative sm:w-24">
-                    <span className="absolute left-2.5 top-2 text-xs font-bold text-amber-400">£</span>
+                    <span className="absolute left-2.5 top-2 text-xs font-bold text-[#F5C044]">£</span>
                     <input
                       type="number"
                       step="0.01"
@@ -2450,12 +2450,12 @@ export default function AdminPage() {
                       value={newToppingPrice}
                       onChange={(e) => setNewToppingPrice(e.target.value)}
                       placeholder="1.00"
-                      className="w-full rounded-xl border border-white/20 bg-white/10 pl-6 pr-2 py-2 font-mono text-xs text-white focus:border-amber-400 focus:outline-none font-bold"
+                      className="w-full rounded-xl border border-white/20 bg-white/10 pl-6 pr-2 py-2 font-mono text-xs text-white focus:border-[#F5C044] focus:outline-none font-bold"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="shrink-0 rounded-xl bg-amber-400 px-3 py-2 font-body text-xs font-black uppercase text-ink hover:bg-amber-300 transition sm:px-4"
+                    className="shrink-0 rounded-xl bg-[#F5C044] px-3 py-2 font-body text-xs font-black uppercase text-ink hover:bg-[#F7CC63] transition sm:px-4"
                   >
                     + Add
                   </button>
@@ -2467,7 +2467,7 @@ export default function AdminPage() {
                     <div key={extra.id} className="py-3 flex items-center justify-between">
                       <div>
                         <p className="font-body text-xs font-bold text-white">{extra.label}</p>
-                        <p className="font-mono text-[11px] text-amber-400">+{gbp(extra.price)}</p>
+                        <p className="font-mono text-[11px] text-[#F5C044]">+{gbp(extra.price)}</p>
                       </div>
                       <button
                         type="button"
@@ -2495,11 +2495,11 @@ export default function AdminPage() {
                     value={newSauceName}
                     onChange={(e) => setNewSauceName(e.target.value)}
                     placeholder="New Sauce (e.g. Smoky Sriracha Mayo)"
-                    className="flex-1 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                    className="flex-1 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="shrink-0 rounded-xl bg-amber-400 px-3 py-2 font-body text-xs font-black uppercase text-ink hover:bg-amber-300 transition sm:px-4"
+                    className="shrink-0 rounded-xl bg-[#F5C044] px-3 py-2 font-body text-xs font-black uppercase text-ink hover:bg-[#F7CC63] transition sm:px-4"
                   >
                     + Add Sauce
                   </button>
@@ -2554,7 +2554,7 @@ export default function AdminPage() {
                     value={newPromoCode}
                     onChange={(e) => setNewPromoCode(e.target.value.toUpperCase())}
                     placeholder="e.g. SPUD20"
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-mono text-xs text-white uppercase font-bold focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-mono text-xs text-white uppercase font-bold focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
 
@@ -2563,7 +2563,7 @@ export default function AdminPage() {
                   <select
                     value={newPromoType}
                     onChange={(e) => setNewPromoType(e.target.value as 'percent' | 'fixed')}
-                    className="w-full rounded-xl border border-white/20 bg-slate-800 px-3 py-2 font-body text-xs text-white focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-[#163829] px-3 py-2 font-body text-xs text-white focus:border-[#F5C044] focus:outline-none"
                   >
                     <option value="percent">Percentage (%) Off</option>
                     <option value="fixed">Fixed Amount (£) Off</option>
@@ -2581,7 +2581,7 @@ export default function AdminPage() {
                     value={newPromoDiscount}
                     onChange={(e) => setNewPromoDiscount(e.target.value)}
                     placeholder="10"
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-mono text-xs text-white font-bold focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-mono text-xs text-white font-bold focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
 
@@ -2593,14 +2593,14 @@ export default function AdminPage() {
                     value={newPromoMinOrder}
                     onChange={(e) => setNewPromoMinOrder(e.target.value)}
                     placeholder="10.00"
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-mono text-xs text-white focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-mono text-xs text-white focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
 
                 <div className="flex items-end">
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-amber-400 py-2.5 font-body text-xs font-black uppercase text-ink shadow hover:bg-amber-300 transition"
+                    className="w-full rounded-xl bg-[#F5C044] py-2.5 font-body text-xs font-black uppercase text-ink shadow hover:bg-[#F7CC63] transition"
                   >
                     + Create Voucher
                   </button>
@@ -2611,9 +2611,9 @@ export default function AdminPage() {
             {/* Active Promo Codes List */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {promos.map((p) => (
-                <div key={p.code} className="rounded-3xl border border-amber-400/30 bg-white/5 p-5 space-y-3">
+                <div key={p.code} className="rounded-3xl border border-[#F5C044]/30 bg-white/5 p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="rounded-xl bg-amber-400 px-3 py-1 font-mono text-xs font-black text-ink shadow">
+                    <span className="rounded-xl bg-[#F5C044] px-3 py-1 font-mono text-xs font-black text-ink shadow">
                       {p.code}
                     </span>
                     <button
@@ -2658,12 +2658,12 @@ export default function AdminPage() {
                   value={crmSearchQuery}
                   onChange={(e) => setCrmSearchQuery(e.target.value)}
                   placeholder="Search customer name, phone, email..."
-                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none w-full sm:w-72"
+                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none w-full sm:w-72"
                 />
                 <button
                   type="button"
                   onClick={() => exportCustomersCSV(filteredCrmCustomers)}
-                  className="rounded-xl bg-amber-400 px-4 py-2 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-amber-300 whitespace-nowrap flex items-center gap-1.5"
+                  className="rounded-xl bg-[#F5C044] px-4 py-2 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-[#F7CC63] whitespace-nowrap flex items-center gap-1.5"
                 >
                   <span>📥</span>
                   <span>Export CRM (CSV)</span>
@@ -2684,16 +2684,16 @@ export default function AdminPage() {
                     <th className="p-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/6">
+                <tbody className="divide-y divide-white/[0.06]">
                   {filteredCrmCustomers.map((cust, idx) => (
                     <tr key={cust.id} className="hover:bg-white/[0.02] transition">
                       <td className="p-4 flex items-center gap-3">
-                        <span className="grid h-8 w-8 place-items-center rounded-full bg-amber-400/20 font-bold text-amber-300 text-xs">
+                        <span className="grid h-8 w-8 place-items-center rounded-full bg-[#F5C044]/20 font-bold text-[#F7CC63] text-xs">
                           {cust.name.charAt(0)}
                         </span>
                         <div>
                           <p className="font-bold text-white">{cust.name}</p>
-                          <span className="text-[10px] text-amber-400 font-bold">
+                          <span className="text-[10px] text-[#F5C044] font-bold">
                             {idx === 0 ? '👑 Top Spud Fan' : idx < 3 ? '⭐ Regular' : 'Customer'}
                           </span>
                         </div>
@@ -2726,7 +2726,7 @@ export default function AdminPage() {
                         <button
                           type="button"
                           onClick={() => handleIssueCustomerVoucher(cust.name)}
-                          className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400 hover:text-ink transition"
+                          className="rounded-lg border border-[#F5C044]/40 bg-[#F5C044]/10 px-2.5 py-1 text-[11px] font-bold text-[#F7CC63] hover:bg-[#F5C044] hover:text-ink transition"
                           title="Generate a £5.00 courtesy voucher code for this customer"
                         >
                           🎁 Issue £5 Voucher
@@ -2778,14 +2778,14 @@ export default function AdminPage() {
                   placeholder="Telephone number to block (e.g. 07700 900123)"
                   value={newBlacklistPhoneInput}
                   onChange={(e) => setNewBlacklistPhoneInput(e.target.value)}
-                  className="rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-red-400 focus:outline-none flex-1"
+                  className="rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-red-400 focus:outline-none flex-1"
                 />
                 <input
                   type="text"
                   placeholder="Reason for block (e.g. Fake address / refused delivery)"
                   value={newBlacklistReasonInput}
                   onChange={(e) => setNewBlacklistReasonInput(e.target.value)}
-                  className="rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-red-400 focus:outline-none flex-1"
+                  className="rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-red-400 focus:outline-none flex-1"
                 />
                 <button
                   type="submit"
@@ -2850,11 +2850,11 @@ export default function AdminPage() {
             </div>
 
             {/* DYNAMIC DELIVERY FEE & COURIER PAYOUT CONFIGURATION CARD */}
-            <div className="rounded-3xl border-2 border-amber-400/40 bg-gradient-to-br from-slate-900 via-slate-900/90 to-amber-950/30 p-6 sm:p-8 shadow-2xl space-y-6">
+            <div className="rounded-3xl border-2 border-[#F5C044]/40 bg-gradient-to-br from-[#0E291E] via-[#0E291E]/90 to-[#0A1F17]/30 p-6 sm:p-8 shadow-2xl space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-400 text-lg text-ink font-bold shadow-glow">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#F5C044] text-lg text-ink font-bold shadow-glow">
                       🛵
                     </span>
                     <h3 className="display text-lg text-white font-bold">Delivery Charge &amp; Courier Earnings Control</h3>
@@ -2873,12 +2873,12 @@ export default function AdminPage() {
                   
                   {/* 1. Customer Delivery Charge (£) */}
                   <div className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-3.5">
-                    <label className="block font-body text-xs font-bold uppercase tracking-wider text-amber-300">
+                    <label className="block font-body text-xs font-bold uppercase tracking-wider text-[#F7CC63]">
                       💰 Customer Delivery Charge (£)
                     </label>
                     
                     <div className="flex items-center gap-3">
-                      <span className="font-mono text-2xl font-black text-amber-400">£</span>
+                      <span className="font-mono text-2xl font-black text-[#F5C044]">£</span>
                       <input
                         type="number"
                         step="0.10"
@@ -2889,7 +2889,7 @@ export default function AdminPage() {
                           const val = parseFloat(e.target.value) || 0
                           setDeliverySettingsState((s) => ({ ...s, deliveryFeePence: Math.round(val * 100) }))
                         }}
-                        className="w-full rounded-xl border border-amber-400/40 bg-black/50 px-4 py-3 font-mono text-2xl font-bold text-white focus:border-amber-400 focus:outline-none"
+                        className="w-full rounded-xl border border-[#F5C044]/40 bg-black/50 px-4 py-3 font-mono text-2xl font-bold text-white focus:border-[#F5C044] focus:outline-none"
                       />
                     </div>
 
@@ -2905,7 +2905,7 @@ export default function AdminPage() {
                             className={cx(
                               'rounded-xl px-3 py-1.5 font-mono text-xs font-bold transition-all',
                               deliverySettings.deliveryFeePence === feePence
-                                ? 'bg-amber-400 text-ink font-black shadow-glow scale-[1.03]'
+                                ? 'bg-[#F5C044] text-ink font-black shadow-glow scale-[1.03]'
                                 : 'bg-white/10 text-white/80 hover:bg-white/20'
                             )}
                           >
@@ -2918,12 +2918,12 @@ export default function AdminPage() {
 
                   {/* 2. Free Delivery Threshold (£) */}
                   <div className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-3.5">
-                    <label className="block font-body text-xs font-bold uppercase tracking-wider text-amber-300">
+                    <label className="block font-body text-xs font-bold uppercase tracking-wider text-[#F7CC63]">
                       🎁 Free Delivery Minimum Subtotal (£)
                     </label>
 
                     <div className="flex items-center gap-3">
-                      <span className="font-mono text-2xl font-black text-amber-400">£</span>
+                      <span className="font-mono text-2xl font-black text-[#F5C044]">£</span>
                       <input
                         type="number"
                         step="1"
@@ -2934,7 +2934,7 @@ export default function AdminPage() {
                           const val = parseFloat(e.target.value) || 0
                           setDeliverySettingsState((s) => ({ ...s, freeDeliveryThresholdPence: Math.round(val * 100) }))
                         }}
-                        className="w-full rounded-xl border border-amber-400/40 bg-black/50 px-4 py-3 font-mono text-2xl font-bold text-white focus:border-amber-400 focus:outline-none"
+                        className="w-full rounded-xl border border-[#F5C044]/40 bg-black/50 px-4 py-3 font-mono text-2xl font-bold text-white focus:border-[#F5C044] focus:outline-none"
                       />
                     </div>
 
@@ -2950,7 +2950,7 @@ export default function AdminPage() {
                             className={cx(
                               'rounded-xl px-3 py-1.5 font-mono text-xs font-bold transition-all',
                               deliverySettings.freeDeliveryThresholdPence === threshPence
-                                ? 'bg-amber-400 text-ink font-black shadow-glow scale-[1.03]'
+                                ? 'bg-[#F5C044] text-ink font-black shadow-glow scale-[1.03]'
                                 : 'bg-white/10 text-white/80 hover:bg-white/20'
                             )}
                           >
@@ -2980,7 +2980,7 @@ export default function AdminPage() {
                         setDeliverySettingsState((s) => ({ ...s, deliveryRadiusMetres: Math.max(500, Math.round(kmVal * 1000)) }))
                       }}
                       aria-label="Delivery radius in kilometres"
-                      className="w-32 rounded-xl border border-amber-400/40 bg-black/50 px-4 py-3 font-mono text-2xl font-bold text-white focus:border-amber-400 focus:outline-none"
+                      className="w-32 rounded-xl border border-[#F5C044]/40 bg-black/50 px-4 py-3 font-mono text-2xl font-bold text-white focus:border-[#F5C044] focus:outline-none"
                     />
                     {[3000, 5000, 8000, 12000].map((m) => (
                       <button
@@ -2989,7 +2989,7 @@ export default function AdminPage() {
                         onClick={() => setDeliverySettingsState((s) => ({ ...s, deliveryRadiusMetres: m }))}
                         className={cx(
                           'rounded-xl px-3 py-1.5 font-mono text-xs font-bold transition-all',
-                          deliverySettings.deliveryRadiusMetres === m ? 'bg-amber-400 text-ink font-black shadow-glow' : 'bg-white/10 text-white/80 hover:bg-white/20',
+                          deliverySettings.deliveryRadiusMetres === m ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'bg-white/10 text-white/80 hover:bg-white/20',
                         )}
                       >
                         {m / 1000} km
@@ -3015,7 +3015,7 @@ export default function AdminPage() {
                   </div>
                   <button
                     type="submit"
-                    className="rounded-xl bg-amber-400 px-5 py-2.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-amber-300 transition shrink-0 self-start sm:self-auto"
+                    className="rounded-xl bg-[#F5C044] px-5 py-2.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition shrink-0 self-start sm:self-auto"
                   >
                     ✓ Save &amp; Apply Delivery Fee
                   </button>
@@ -3045,7 +3045,7 @@ export default function AdminPage() {
                                   [day]: { ...(s.weeklyHours?.[day] || daily), isClosed: e.target.checked }
                                 }
                               }))}
-                              className="h-4 w-4 rounded bg-white/10 border-white/20 text-amber-500 focus:ring-amber-500/50 cursor-pointer"
+                              className="h-4 w-4 rounded bg-white/10 border-white/20 text-[#D9A430] focus:ring-[#D9A430]/50 cursor-pointer"
                             />
                             <span className="text-[10px] uppercase font-bold text-white/60">Closed</span>
                           </label>
@@ -3115,7 +3115,7 @@ export default function AdminPage() {
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  className="rounded-2xl bg-amber-400 px-6 py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-amber-300 transition"
+                  className="rounded-2xl bg-[#F5C044] px-6 py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition"
                 >
                   ✓ Save Store Parameters
                 </button>
@@ -3147,12 +3147,12 @@ export default function AdminPage() {
                   value={driverSearchQuery}
                   onChange={(e) => setDriverSearchQuery(e.target.value)}
                   placeholder="Search courier name, phone, plate..."
-                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none w-full sm:w-64"
+                  className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none w-full sm:w-64"
                 />
                 <button
                   type="button"
                   onClick={handleOpenAddDriver}
-                  className="rounded-xl bg-amber-400 px-4 py-2 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-amber-300 flex items-center gap-1.5 whitespace-nowrap"
+                  className="rounded-xl bg-[#F5C044] px-4 py-2 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-[#F7CC63] flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <span>+</span>
                   <span>Register Courier</span>
@@ -3172,10 +3172,10 @@ export default function AdminPage() {
                 <span className="display text-2xl text-emerald-400 font-bold">{onlineDriversCount} Active</span>
                 <span className="text-[11px] text-emerald-300/80 block">Ready to accept orders</span>
               </div>
-              <div className="rounded-3xl border border-amber-400/30 bg-amber-400/10 p-4 space-y-1">
-                <span className="text-[10px] uppercase font-bold text-amber-300 block">Live Deliveries</span>
-                <span className="display text-2xl text-amber-400 font-bold">{activeDeliveriesList.length} In Progress</span>
-                <span className="text-[11px] text-amber-300/80 block">En route or preparing</span>
+              <div className="rounded-3xl border border-[#F5C044]/30 bg-[#F5C044]/10 p-4 space-y-1">
+                <span className="text-[10px] uppercase font-bold text-[#F7CC63] block">Live Deliveries</span>
+                <span className="display text-2xl text-[#F5C044] font-bold">{activeDeliveriesList.length} In Progress</span>
+                <span className="text-[11px] text-[#F7CC63]/80 block">En route or preparing</span>
               </div>
               <div className="rounded-3xl border border-white/10 bg-white/5 p-4 space-y-1">
                 <span className="text-[10px] uppercase font-bold text-white/50 block">Fleet Completed</span>
@@ -3195,7 +3195,7 @@ export default function AdminPage() {
                     Live Dispatch &amp; Active Runs ({activeDeliveriesList.length})
                   </h3>
                 </div>
-                <span className="text-[11px] text-amber-400 font-mono">● Real-Time Feed</span>
+                <span className="text-[11px] text-[#F5C044] font-mono">● Real-Time Feed</span>
               </div>
 
               {activeDeliveriesList.length === 0 ? (
@@ -3215,10 +3215,10 @@ export default function AdminPage() {
                       <th className="p-3.5 text-right">Value</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/6">
+                  <tbody className="divide-y divide-white/[0.06]">
                     {activeDeliveriesList.map((ord) => (
                       <tr key={ord.id} className="hover:bg-white/[0.02] transition">
-                        <td className="p-3.5 font-mono font-bold text-amber-400">
+                        <td className="p-3.5 font-mono font-bold text-[#F5C044]">
                           #{ord.shortId}
                         </td>
                         <td className="p-3.5">
@@ -3233,7 +3233,7 @@ export default function AdminPage() {
                               </span>
                             </div>
                           ) : (
-                            <span className="rounded-full bg-amber-500/20 px-2 py-0.5 font-bold text-amber-300 text-[11px] animate-pulse">
+                            <span className="rounded-full bg-[#D9A430]/20 px-2 py-0.5 font-bold text-[#F7CC63] text-[11px] animate-pulse">
                               ⏳ Waiting for Courier Claim
                             </span>
                           )}
@@ -3243,7 +3243,7 @@ export default function AdminPage() {
                             {ord.status.replace(/_/g, ' ')}
                           </span>
                         </td>
-                        <td className="p-3.5 font-mono font-bold text-amber-300">
+                        <td className="p-3.5 font-mono font-bold text-[#F7CC63]">
                           {ord.deliveryDetails?.deliveryPin || '4821'}
                         </td>
                         <td className="p-3.5 text-right font-bold text-white">
@@ -3279,7 +3279,7 @@ export default function AdminPage() {
                     <th className="p-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/6">
+                <tbody className="divide-y divide-white/[0.06]">
                   {drivers
                     .filter((d) =>
                       d.name.toLowerCase().includes(driverSearchQuery.toLowerCase()) ||
@@ -3292,11 +3292,11 @@ export default function AdminPage() {
                           <img
                             src={drv.avatar}
                             alt={drv.name}
-                            className="h-9 w-9 rounded-xl border border-amber-400/40 object-cover"
+                            className="h-9 w-9 rounded-xl border border-[#F5C044]/40 object-cover"
                           />
                           <div>
                             <p className="font-bold text-white">{drv.name}</p>
-                            <span className="text-[10px] text-amber-300 font-mono">
+                            <span className="text-[10px] text-[#F7CC63] font-mono">
                               ★ {drv.rating} Rating
                             </span>
                           </div>
@@ -3304,7 +3304,7 @@ export default function AdminPage() {
 
                         <td className="p-4">
                           <p className="font-bold text-white">{drv.vehicleType}</p>
-                          <span className="font-mono text-[11px] text-amber-400 bg-black/40 px-1.5 py-0.5 rounded border border-white/10">
+                          <span className="font-mono text-[11px] text-[#F5C044] bg-black/40 px-1.5 py-0.5 rounded border border-white/10">
                             {drv.vehicleReg}
                           </span>
                         </td>
@@ -3319,7 +3319,7 @@ export default function AdminPage() {
                             !serverPeople[drv.id]?.hasPin ? (
                               <span className="text-red-300">No PIN yet ⚠</span>
                             ) : serverPeople[drv.id].mustChange ? (
-                              <span className="text-amber-300">Temporary PIN</span>
+                              <span className="text-[#F7CC63]">Temporary PIN</span>
                             ) : (
                               <span className="text-emerald-300">Own PIN ✓</span>
                             )
@@ -3416,12 +3416,12 @@ export default function AdminPage() {
                   className="rounded-xl border border-white/10 bg-white/[0.02] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-amber-400 font-bold">
+                    <span className="text-[#F5C044] font-bold">
                       [{new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}]
                     </span>
                     <strong className="text-white bg-white/10 px-2 py-0.5 rounded text-[11px]">{log.actor}</strong>
                     <span className="text-emerald-400 font-bold">➔ {log.action}</span>
-                    <span className="text-amber-300 font-bold font-mono">({log.target})</span>
+                    <span className="text-[#F7CC63] font-bold font-mono">({log.target})</span>
                     {log.details && (
                       <span className="text-white/60 text-[11px] truncate max-w-md">— {log.details}</span>
                     )}
@@ -3445,7 +3445,7 @@ export default function AdminPage() {
       {/* COURIER DRIVER ADD / EDIT MODAL */}
       {isDriverModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/80 backdrop-blur-md font-body">
-          <div className="w-full max-w-md rounded-3xl border border-white/20 bg-slate-900 p-6 sm:p-8 shadow-2xl space-y-5 text-white">
+          <div className="w-full max-w-md rounded-3xl border border-white/20 bg-[#0E291E] p-6 sm:p-8 shadow-2xl space-y-5 text-white">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
                 <span className="text-2xl">🛵</span>
@@ -3471,7 +3471,7 @@ export default function AdminPage() {
                   placeholder="e.g. Jordan Miller"
                   value={driverFormName}
                   onChange={(e) => setDriverFormName(e.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                 />
               </div>
 
@@ -3484,7 +3484,7 @@ export default function AdminPage() {
                     placeholder="07700 900..."
                     value={driverFormPhone}
                     onChange={(e) => setDriverFormPhone(e.target.value)}
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -3503,7 +3503,7 @@ export default function AdminPage() {
                       setDriverFormPin(e.target.value.replace(/\D/g, ''))
                       setDriverFormError(null)
                     }}
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-mono font-bold text-amber-300 text-center placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-mono font-bold text-[#F7CC63] text-center placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
               </div>
@@ -3519,7 +3519,7 @@ export default function AdminPage() {
                   placeholder="courier@justspuds.uk"
                   value={driverFormEmail}
                   onChange={(e) => setDriverFormEmail(e.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                 />
               </div>
 
@@ -3529,7 +3529,7 @@ export default function AdminPage() {
                   <select
                     value={driverFormVehicle}
                     onChange={(e) => setDriverFormVehicle(e.target.value as DriverProfile['vehicleType'])}
-                    className="w-full rounded-xl border border-white/20 bg-slate-800 px-3 py-2.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-[#163829] px-3 py-2.5 text-xs text-white focus:border-[#F5C044] focus:outline-none"
                   >
                     <option value="Electric Moped">Electric Moped</option>
                     <option value="Car">Car</option>
@@ -3545,7 +3545,7 @@ export default function AdminPage() {
                     placeholder="AY24 SPD"
                     value={driverFormReg}
                     onChange={(e) => setDriverFormReg(e.target.value)}
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-mono uppercase text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-mono uppercase text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
               </div>
@@ -3560,7 +3560,7 @@ export default function AdminPage() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-amber-400 py-3 text-xs font-black uppercase text-ink shadow hover:bg-amber-300 transition"
+                  className="flex-1 rounded-xl bg-[#F5C044] py-3 text-xs font-black uppercase text-ink shadow hover:bg-[#F7CC63] transition"
                 >
                   {editingDriver ? 'Save Changes' : 'Create Courier'} &rarr;
                 </button>

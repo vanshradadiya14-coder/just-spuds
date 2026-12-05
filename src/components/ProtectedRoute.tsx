@@ -114,7 +114,7 @@ export default function ProtectedRoute({
   if (requireStoreTerminal) {
     if (serverAuth && !devicePaired) {
       return (
-        <div className="relative min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 select-none overflow-hidden font-body">
+        <div className="relative min-h-screen bg-[#081A12] text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 select-none overflow-hidden font-body">
           <FixedAmbientBackdrop variant="portal" />
           <div className="relative z-10 w-full flex justify-center">
             <PairDeviceScreen
@@ -165,11 +165,11 @@ export default function ProtectedRoute({
       }
 
       return (
-        <div className="relative min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 select-none overflow-hidden font-body">
+        <div className="relative min-h-screen bg-[#081A12] text-slate-100 flex flex-col items-center justify-center p-4 sm:p-6 select-none overflow-hidden font-body">
           <FixedAmbientBackdrop variant="portal" />
-          <div className="relative z-10 w-full max-w-lg rounded-3xl border border-amber-500/40 bg-slate-900/95 backdrop-blur-xl p-6 sm:p-8 shadow-2xl space-y-5">
+          <div className="relative z-10 w-full max-w-lg rounded-3xl border border-[#D9A430]/40 bg-[#0E291E]/95 backdrop-blur-xl p-6 sm:p-8 shadow-2xl space-y-5">
             <div className="flex items-center gap-3.5 border-b border-white/10 pb-4">
-              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-amber-400 text-3xl text-slate-950 shadow-glow">
+              <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-[#F5C044] text-3xl text-slate-950 shadow-glow">
                 🏪
               </div>
               <div>
@@ -187,7 +187,7 @@ export default function ProtectedRoute({
 
             <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 text-xs text-slate-300 space-y-1.5">
               <p>
-                🔒 <strong>Why am I seeing this?</strong> This device (<code className="text-amber-300 font-mono">{getLocalDeviceId()}</code>) has not been enrolled as an in-store workstation. Staff PINs cannot open the till on personal phones or outside computers.
+                🔒 <strong>Why am I seeing this?</strong> This device (<code className="text-[#F7CC63] font-mono">{getLocalDeviceId()}</code>) has not been enrolled as an in-store workstation. Staff PINs cannot open the till on personal phones or outside computers.
               </p>
               <p className="text-slate-400">
                 If this is a physical store computer or kitchen screen in Aylesbury, the <strong>Store Admin</strong> can enroll it below once.
@@ -204,7 +204,7 @@ export default function ProtectedRoute({
                   value={stationName}
                   onChange={(e) => setStationName(e.target.value)}
                   placeholder="e.g. Front Counter Till #1"
-                  className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-[#F5C044] focus:outline-none"
                 />
               </div>
 
@@ -215,7 +215,7 @@ export default function ProtectedRoute({
                 <select
                   value={stationRole}
                   onChange={(e) => setStationRole(e.target.value as StationRole)}
-                  className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-[#F5C044] focus:outline-none"
                 >
                   <option value="master_till">🧾 Master Counter Till (Cash Drawer &amp; Payments)</option>
                   <option value="kds_display">👨‍🍳 Kitchen KDS Display Screen</option>
@@ -229,7 +229,7 @@ export default function ProtectedRoute({
                 </p>
               ) : (
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63] mb-1">
                     Store Admin PIN (Required to Enroll Hardware)
                   </label>
                   <input
@@ -239,14 +239,14 @@ export default function ProtectedRoute({
                     value={adminPin}
                     onChange={(e) => setAdminPin(e.target.value.replace(/\D/g, ''))}
                     placeholder="Enter Admin / Owner PIN"
-                    className="w-full rounded-xl border border-amber-400/40 bg-black/60 px-3 py-2.5 text-center font-mono text-xl tracking-[0.35em] text-white focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-[#F5C044]/40 bg-black/60 px-3 py-2.5 text-center font-mono text-xl tracking-[0.35em] text-white focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
               )}
 
               {needPasskey && !alreadyVerified && (
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63] mb-1">
                     Admin Master Passkey
                   </label>
                   <input
@@ -254,7 +254,7 @@ export default function ProtectedRoute({
                     value={adminPasskey}
                     onChange={(e) => setAdminPasskey(e.target.value)}
                     placeholder="Enter Admin Master Passkey"
-                    className="w-full rounded-xl border border-amber-400/40 bg-black/60 px-3 py-2 text-center font-mono text-sm text-white focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-[#F5C044]/40 bg-black/60 px-3 py-2 text-center font-mono text-sm text-white focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
               )}
@@ -268,7 +268,7 @@ export default function ProtectedRoute({
               <button
                 type="submit"
                 disabled={enrolling}
-                className="w-full rounded-2xl bg-amber-400 py-3 font-body text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:bg-amber-300 transition disabled:opacity-60"
+                className="w-full rounded-2xl bg-[#F5C044] py-3 font-body text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:bg-[#F7CC63] transition disabled:opacity-60"
               >
                 {enrolling ? 'Checking with the server…' : <>🛡️ Authorize &amp; Enroll Store Terminal &rarr;</>}
               </button>
@@ -298,7 +298,7 @@ export default function ProtectedRoute({
       return (
         <div className="relative min-h-screen bg-portal-dark text-slate-100 flex flex-col items-center justify-center p-6 select-none overflow-hidden">
           <FixedAmbientBackdrop variant="portal" />
-          <div className="relative z-10 w-full max-w-md rounded-3xl border border-red-500/40 bg-slate-900/95 backdrop-blur-xl p-8 shadow-2xl text-center">
+          <div className="relative z-10 w-full max-w-md rounded-3xl border border-red-500/40 bg-[#0E291E]/95 backdrop-blur-xl p-8 shadow-2xl text-center">
             <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-red-500/20 text-3xl border border-red-500/40 text-red-400">
               🚫
             </div>
@@ -338,7 +338,7 @@ export default function ProtectedRoute({
     return (
       <div className="relative min-h-screen bg-portal-dark text-slate-100 flex flex-col items-center justify-center p-6 select-none overflow-hidden">
         <FixedAmbientBackdrop variant="portal" />
-        <div className="relative z-10 w-full max-w-md rounded-3xl border border-red-500/40 bg-slate-900/95 backdrop-blur-xl p-8 shadow-2xl text-center">
+        <div className="relative z-10 w-full max-w-md rounded-3xl border border-red-500/40 bg-[#0E291E]/95 backdrop-blur-xl p-8 shadow-2xl text-center">
           <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-red-500/20 text-3xl border border-red-500/40 text-red-400">
             🚫
           </div>
@@ -370,13 +370,13 @@ export default function ProtectedRoute({
     return (
       <div className="relative min-h-screen bg-portal-dark text-slate-100 flex flex-col items-center justify-center p-6 select-none overflow-hidden">
         <FixedAmbientBackdrop variant="portal" />
-        <div className="relative z-10 w-full max-w-lg rounded-3xl border border-rose-500/40 bg-slate-900/95 backdrop-blur-xl p-8 shadow-2xl text-center">
+        <div className="relative z-10 w-full max-w-lg rounded-3xl border border-rose-500/40 bg-[#0E291E]/95 backdrop-blur-xl p-8 shadow-2xl text-center">
           <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-rose-500/20 text-3xl border border-rose-500/40 text-rose-400">
             🛡️
           </div>
           <h1 className="text-2xl font-bold text-white mb-2">Managers only</h1>
           <p className="text-sm text-slate-300 mb-4">
-            The <span className="font-bold text-amber-300">{portalName}</span> needs a manager or owner PIN.
+            The <span className="font-bold text-[#F7CC63]">{portalName}</span> needs a manager or owner PIN.
           </p>
           <div className="mb-6 rounded-2xl border border-white/10 bg-white/5 p-4 text-left text-xs space-y-1">
             <p className="text-slate-400">Signed in: <span className="font-semibold text-white">{user.name}</span></p>
@@ -386,7 +386,7 @@ export default function ProtectedRoute({
             <Link
               to={`/login?redirect=${redirectUrl}&tab=${loginTab}`}
               onClick={() => logout()}
-              className="flex-1 rounded-2xl bg-amber-400 px-4 py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-amber-300 transition flex items-center justify-center"
+              className="flex-1 rounded-2xl bg-[#F5C044] px-4 py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-[#F7CC63] transition flex items-center justify-center"
             >
               🔑 Sign in as a manager
             </Link>

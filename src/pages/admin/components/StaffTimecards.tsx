@@ -58,7 +58,7 @@ export default function StaffTimecards({ actor }: { actor: string }) {
               key={r}
               type="button"
               onClick={() => setRange(r)}
-              className={`px-3 py-1 rounded-lg font-bold capitalize transition ${range === r ? 'bg-amber-400 text-ink' : 'text-white/60 hover:text-white'}`}
+              className={`px-3 py-1 rounded-lg font-bold capitalize transition ${range === r ? 'bg-[#F5C044] text-ink' : 'text-white/60 hover:text-white'}`}
             >
               {r === 'week' ? 'This week' : r === 'month' ? 'This month' : 'Today'}
             </button>
@@ -82,7 +82,7 @@ export default function StaffTimecards({ actor }: { actor: string }) {
                   </p>
                   <p className="text-[10px] uppercase tracking-wider text-white/40">{p.role.replace(/_/g, ' ')} &bull; {p.shifts} {p.shifts === 1 ? 'shift' : 'shifts'}</p>
                 </div>
-                <span className="font-mono text-lg font-black text-amber-300 shrink-0">{formatDuration(p.ms)}</span>
+                <span className="font-mono text-lg font-black text-[#F7CC63] shrink-0">{formatDuration(p.ms)}</span>
               </li>
             ))}
           </ul>

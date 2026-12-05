@@ -51,7 +51,7 @@ export default function StaffPortalDock() {
         <button
           type="button"
           onClick={() => setCollapsed(false)}
-          className="flex items-center gap-2 rounded-full border border-amber-400/70 bg-slate-950/95 px-3.5 py-2 text-xs font-bold text-amber-300 shadow-glow backdrop-blur-xl hover:bg-slate-900 transition"
+          className="flex items-center gap-2 rounded-full border border-[#F5C044]/70 bg-[#081A12]/95 px-3.5 py-2 text-xs font-bold text-[#F7CC63] shadow-glow backdrop-blur-xl hover:bg-[#0E291E] transition"
           title="Expand Staff Portal Quick Dock"
         >
           <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -59,14 +59,14 @@ export default function StaffPortalDock() {
           <span className="text-white/60">◀</span>
         </button>
       ) : (
-        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl sm:rounded-full border border-amber-400/80 bg-slate-950/95 p-2 sm:px-4 sm:py-2 text-xs font-bold text-white shadow-2xl backdrop-blur-xl">
+        <div className="flex flex-wrap items-center gap-2.5 rounded-2xl sm:rounded-full border border-[#F5C044]/80 bg-[#081A12]/95 p-2 sm:px-4 sm:py-2 text-xs font-bold text-white shadow-2xl backdrop-blur-xl">
           <div className="flex items-center gap-2 pr-1">
             <span className="relative flex h-2.5 w-2.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
             </span>
             <div className="text-left leading-tight hidden sm:block">
-              <p className="text-[10px] uppercase tracking-wider text-amber-400 font-black">
+              <p className="text-[10px] uppercase tracking-wider text-[#F5C044] font-black">
                 {user.role.replace('_', ' ')} SESSION
               </p>
               <p className="text-[11px] text-white/90 truncate max-w-[140px] font-medium">
@@ -78,7 +78,7 @@ export default function StaffPortalDock() {
           <div className="flex items-center gap-1.5">
             <Link
               to={primary.path}
-              className="flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-ink shadow-glow hover:bg-amber-300 transition"
+              className="flex items-center gap-1.5 rounded-full bg-[#F5C044] px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition"
             >
               <span>{primary.icon}</span>
               <span>Back to {primary.label} →</span>

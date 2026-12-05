@@ -27,7 +27,7 @@ export default function TillShiftHistory() {
   const shortShifts = past.filter((s) => (s.discrepancy ?? 0) < -100).length
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-5 space-y-4">
+    <div className="rounded-3xl border border-white/10 bg-[#0E291E]/70 p-5 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h3 className="display text-lg text-white font-bold">🧾 Till Shifts &amp; Cash Reconciliation</h3>
@@ -108,7 +108,7 @@ export default function TillShiftHistory() {
 
 function ShiftRow({ shift: s, variance, isOpen, onToggle, onViewReport }: { shift: TillShift; variance: number; isOpen: boolean; onToggle: () => void; onViewReport: () => void }) {
   const closed = s.closedAt ? new Date(s.closedAt) : null
-  const varianceClass = variance < -100 ? 'text-rose-300' : variance > 100 ? 'text-amber-300' : 'text-emerald-300'
+  const varianceClass = variance < -100 ? 'text-rose-300' : variance > 100 ? 'text-[#F7CC63]' : 'text-emerald-300'
   const cashMovements = s.movements.filter((m) => m.type !== 'sale_cash' && m.type !== 'open_shift' && m.type !== 'close_shift')
   return (
     <>
@@ -117,7 +117,7 @@ function ShiftRow({ shift: s, variance, isOpen, onToggle, onViewReport }: { shif
         className="border-b border-white/5 text-white/85 hover:bg-white/5 cursor-pointer"
         aria-expanded={isOpen}
       >
-        <td className="py-2.5 pr-3 font-mono font-bold text-amber-300">#{s.shiftNumber}</td>
+        <td className="py-2.5 pr-3 font-mono font-bold text-[#F7CC63]">#{s.shiftNumber}</td>
         <td className="py-2.5 pr-3 whitespace-nowrap">
           {closed ? closed.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—'}
           <span className="text-white/40"> {closed ? closed.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span>
@@ -150,7 +150,7 @@ function ShiftRow({ shift: s, variance, isOpen, onToggle, onViewReport }: { shif
                     e.stopPropagation()
                     onViewReport()
                   }}
-                  className="mt-2 rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] font-black text-ink hover:bg-amber-300"
+                  className="mt-2 rounded-lg bg-[#F5C044] px-3 py-1.5 text-[11px] font-black text-ink hover:bg-[#F7CC63]"
                 >
                   📄 End-of-day report
                 </button>

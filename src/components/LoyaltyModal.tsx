@@ -97,7 +97,7 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Member Card */}
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-ink via-slate-900 to-[#163829] p-6 text-white shadow-xl border border-[#D9A430]/30">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-ink via-[#0E291E] to-[#163829] p-6 text-white shadow-xl border border-[#D9A430]/30">
             <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#F5C044]/15 blur-2xl" />
             
             <div className="flex items-center justify-between">
@@ -220,7 +220,7 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full bg-ink px-6 py-2 font-body text-xs font-bold uppercase tracking-wider text-white hover:bg-slate-800 transition"
+            className="rounded-full bg-ink px-6 py-2 font-body text-xs font-bold uppercase tracking-wider text-white hover:bg-[#163829] transition"
           >
             Close
           </button>

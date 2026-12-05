@@ -61,7 +61,7 @@ export default function AllDayBar({
         </span>
         {making.map(([name, qty]) => (
           <span key={name} className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 text-sm font-bold text-white">
-            <span className="mr-1 font-black text-amber-300">{qty}×</span>
+            <span className="mr-1 font-black text-[#F7CC63]">{qty}×</span>
             {name}
           </span>
         ))}

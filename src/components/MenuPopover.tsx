@@ -50,7 +50,7 @@ export default function MenuPopover({
         role="menu"
         aria-label={label}
         style={box ?? { visibility: 'hidden', top: 0, left: 0 }}
-        className="fixed z-50 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-slate-900 p-2 shadow-2xl"
+        className="fixed z-50 overflow-y-auto overscroll-contain rounded-2xl border border-white/15 bg-[#0E291E] p-2 shadow-2xl"
       >
         {children}
       </div>

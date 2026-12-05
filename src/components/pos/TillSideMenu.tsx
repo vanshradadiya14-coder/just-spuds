@@ -113,10 +113,10 @@ export default function TillSideMenu({
   return (
     <div className="fixed inset-0 z-[57] flex" role="dialog" aria-modal="true" aria-label="Till menu">
       <div className="absolute inset-0 bg-black/60" onClick={onClose} aria-hidden />
-      <nav className="relative flex h-full w-[min(20rem,88vw)] flex-col overflow-y-auto overscroll-contain border-r border-white/10 bg-slate-900 text-white shadow-2xl font-body">
+      <nav className="relative flex h-full w-[min(20rem,88vw)] flex-col overflow-y-auto overscroll-contain border-r border-white/10 bg-[#0E291E] text-white shadow-2xl font-body">
         <div className="flex items-start justify-between gap-2 border-b border-white/10 p-4">
           <div className="min-w-0">
-            <p className="font-mono text-xs font-black tracking-wider text-amber-300">{tillName.toUpperCase()}</p>
+            <p className="font-mono text-xs font-black tracking-wider text-[#F7CC63]">{tillName.toUpperCase()}</p>
             <p className="truncate text-sm font-bold">{userName}</p>
             <p className="text-[11px] text-white/50">
               Shift #{shiftNumber} • float {gbp(floatPence)}
@@ -182,7 +182,7 @@ export default function TillSideMenu({
               <span className="block text-[11px] text-white/45">Last sync {ago(sync?.lastSyncAt)}</span>
             </span>
           </button>
-          <button type="button" onClick={() => onAction('lock')} className="flex w-full flex-col items-center justify-center gap-0.5 rounded-xl border border-amber-400/40 bg-amber-500/15 py-2.5 text-amber-200 hover:bg-amber-500/25 transition">
+          <button type="button" onClick={() => onAction('lock')} className="flex w-full flex-col items-center justify-center gap-0.5 rounded-xl border border-[#F5C044]/40 bg-[#D9A430]/15 py-2.5 text-[#EFE0B0] hover:bg-[#D9A430]/25 transition">
             <span className="text-xs font-black uppercase tracking-wider">🔄 Switch Operator / Sign Off (F12)</span>
             <span className="text-[10px] text-white/60">Shift &amp; current sale stay open</span>
           </button>

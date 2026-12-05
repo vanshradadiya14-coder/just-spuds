@@ -78,13 +78,13 @@ export default function SaleCompleteModal({ order, changeDuePence, tenderLabel, 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/90 backdrop-blur-md" data-update-blocker="sale-complete">
-      <div className="w-full max-w-md rounded-3xl border border-emerald-400/40 bg-slate-900 p-6 shadow-2xl text-white font-body text-center space-y-5">
+      <div className="w-full max-w-md rounded-3xl border border-emerald-400/40 bg-[#0E291E] p-6 shadow-2xl text-white font-body text-center space-y-5">
         <div>
           <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-500 text-3xl text-ink shadow-glow">✓</div>
           <h3 className="mt-3 display text-2xl font-bold">Sale complete</h3>
           <p className="text-xs text-white/50 mt-0.5">
-            Order <span className="font-mono font-bold text-amber-300">#{order.shortId}</span>
-            {order.customer.buzzerNumber && <> &bull; Buzzer <span className="font-bold text-amber-300">{order.customer.buzzerNumber}</span></>}
+            Order <span className="font-mono font-bold text-[#F7CC63]">#{order.shortId}</span>
+            {order.customer.buzzerNumber && <> &bull; Buzzer <span className="font-bold text-[#F7CC63]">{order.customer.buzzerNumber}</span></>}
             {' '}&bull; {tenderLabel}
           </p>
         </div>
@@ -137,9 +137,9 @@ export default function SaleCompleteModal({ order, changeDuePence, tenderLabel, 
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="customer@email.com"
-                  className="flex-1 rounded-xl border border-white/10 bg-black/60 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                  className="flex-1 rounded-xl border border-white/10 bg-black/60 px-3 py-2 text-sm text-white focus:border-[#F5C044] focus:outline-none"
                 />
-                <button type="submit" className="rounded-xl bg-amber-400 px-4 text-xs font-black text-ink hover:bg-amber-300">
+                <button type="submit" className="rounded-xl bg-[#F5C044] px-4 text-xs font-black text-ink hover:bg-[#F7CC63]">
                   Send
                 </button>
               </form>

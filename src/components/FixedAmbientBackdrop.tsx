@@ -293,15 +293,15 @@ export default function FixedAmbientBackdrop({ variant = 'storefront' }: FixedAm
       <div
         className={`absolute -top-32 -left-32 h-[420px] w-[420px] rounded-full blur-[120px] pointer-events-none transition-opacity ${
           isPortal
-            ? 'bg-amber-500/10'
-            : 'bg-amber-400/12'
+            ? 'bg-[#D9A430]/10'
+            : 'bg-[#F5C044]/[0.12]'
         }`}
       />
       <div
         className={`absolute -bottom-32 -right-32 h-[460px] w-[460px] rounded-full blur-[130px] pointer-events-none transition-opacity ${
           isPortal
-            ? 'bg-amber-600/08'
-            : 'bg-amber-500/10'
+            ? 'bg-[#B8892A]/[0.08]'
+            : 'bg-[#D9A430]/10'
         }`}
       />
     </div>

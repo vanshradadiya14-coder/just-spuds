@@ -12,7 +12,7 @@ export default function FullscreenButton({ className, showLabel = false }: { cla
       onClick={toggle}
       className={cx(
         'inline-flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-1.5 font-body text-xs font-bold transition',
-        isFullscreen ? 'border-amber-400/60 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25' : 'border-white/20 bg-white/5 text-white hover:bg-white/15',
+        isFullscreen ? 'border-[#F5C044]/60 bg-[#F5C044]/15 text-[#EFE0B0] hover:bg-[#F5C044]/25' : 'border-white/20 bg-white/5 text-white hover:bg-white/15',
         className,
       )}
       title={`${label} (F11)`}

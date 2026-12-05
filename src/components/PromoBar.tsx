@@ -5,7 +5,7 @@ import { getStoreSettings, subscribeMenu, type StoreSettings } from '../services
 import { useCart } from '../hooks/useCart'
 
 const actionLink =
-  'shrink-0 rounded-full bg-[#E3B25A] px-3 py-0.5 font-body text-[10px] font-bold uppercase tracking-[0.14em] text-[#1E1E1C] transition hover:bg-[#EBC37A] active:scale-95'
+  'shrink-0 rounded-full bg-[#F5C044] px-3 py-0.5 font-body text-[10px] font-bold uppercase tracking-[0.14em] text-[#0E291E] transition hover:bg-[#F7CC63] active:scale-95'
 
 export default function PromoBar() {
   const [dismissed, setDismissed] = useState(false)
@@ -39,15 +39,15 @@ export default function PromoBar() {
   return (
     <aside
       aria-label="Announcement"
-      className="relative z-50 bg-[#1E1E1C] px-4 py-1.5 text-white short:hidden"
+      className="relative z-50 bg-[#0E291E] px-4 py-1.5 text-white short:hidden"
     >
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center justify-center gap-2.5 font-body text-[11px] tracking-[0.02em]">
           {!isOnlineOrderingEnabled ? (
             <>
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#E3B25A]" aria-hidden />
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F5C044]" aria-hidden />
               <span className="truncate text-white/85">
-                <strong className="font-semibold text-[#E3B25A]">{orderingPausedTitle}</strong>
+                <strong className="font-semibold text-[#F5C044]">{orderingPausedTitle}</strong>
                 <span className="mx-1.5 text-white/40">·</span>
                 <span>Visit us in Market Square · {hours}</span>
               </span>
@@ -57,7 +57,7 @@ export default function PromoBar() {
             </>
           ) : isClosed ? (
             <>
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#E3B25A]" aria-hidden />
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F5C044]" aria-hidden />
               <span className="truncate text-white/85">
                 Kitchen opens {storeStatus.opensTodayAt}
                 <span className="hidden sm:inline text-white/70"> · Pre-orders open for collection &amp; delivery</span>
@@ -68,12 +68,12 @@ export default function PromoBar() {
             </>
           ) : (
             <>
-              <span className="hidden sm:inline-block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#E3B25A] shrink-0">
+              <span className="hidden sm:inline-block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#F5C044] shrink-0">
                 First Visit
               </span>
               <span className="hidden sm:inline text-white/30" aria-hidden>|</span>
               <span className="truncate text-white/85 sm:hidden">
-                Free coffee or thick shake · code <strong className="text-[#E3B25A]">{SITE.offer.code}</strong>
+                Free coffee or thick shake · code <strong className="text-[#F5C044]">{SITE.offer.code}</strong>
               </span>
               <span className="hidden sm:inline truncate text-white/85">
                 {settings.announcementBanner.text || 'Complimentary barista coffee or thick shake with your first spud order'}

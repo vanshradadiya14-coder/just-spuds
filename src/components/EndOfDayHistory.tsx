@@ -36,7 +36,7 @@ export default function EndOfDayHistoryModal({ onClose }: { onClose: () => void 
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Past end-of-day reports">
-      <div className="flex w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900 text-white shadow-2xl font-body">
+      <div className="flex w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0E291E] text-white shadow-2xl font-body">
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/10 p-4">
           <div>
             <h3 className="text-base font-black">End-of-day reports</h3>
@@ -59,12 +59,12 @@ export default function EndOfDayHistoryModal({ onClose }: { onClose: () => void 
                     <button
                       type="button"
                       onClick={() => setViewing(reportForShift(s))}
-                      className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/30 p-3 text-left hover:border-amber-400/50 hover:bg-white/5"
+                      className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/30 p-3 text-left hover:border-[#F5C044]/50 hover:bg-white/5"
                     >
                       <span className="min-w-0">
                         <span className="block text-sm font-black">
                           {s.closedAt ? new Date(s.closedAt).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
-                          <span className="ml-2 font-mono text-[11px] font-bold text-amber-300">{s.tillName || 'Till 1'} • #{s.shiftNumber}</span>
+                          <span className="ml-2 font-mono text-[11px] font-bold text-[#F7CC63]">{s.tillName || 'Till 1'} • #{s.shiftNumber}</span>
                         </span>
                         <span className="block text-[11px] text-white/50">
                           {s.openedBy} {new Date(s.openedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} → {s.closedBy || '—'}{' '}
@@ -74,7 +74,7 @@ export default function EndOfDayHistoryModal({ onClose }: { onClose: () => void 
                       <span className="flex items-center gap-3 text-right">
                         <span>
                           <span className="block font-mono text-sm font-black">{gbp(taken)}</span>
-                          <span className={`block font-mono text-[11px] ${Math.abs(variance) < 100 ? 'text-emerald-300' : variance < 0 ? 'text-rose-300' : 'text-amber-300'}`}>
+                          <span className={`block font-mono text-[11px] ${Math.abs(variance) < 100 ? 'text-emerald-300' : variance < 0 ? 'text-rose-300' : 'text-[#F7CC63]'}`}>
                             {Math.abs(variance) < 1 ? 'balanced' : `${variance > 0 ? '+' : ''}${gbp(variance)}`}
                           </span>
                         </span>

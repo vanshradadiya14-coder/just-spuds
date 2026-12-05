@@ -91,7 +91,7 @@ function PinFields({
         onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
         placeholder="New PIN"
         aria-label="New PIN"
-        className="w-28 rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-sm text-white focus:border-amber-400 focus:outline-none"
+        className="w-28 rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-sm text-white focus:border-[#F5C044] focus:outline-none"
       />
       <input
         type="password"
@@ -102,9 +102,9 @@ function PinFields({
         onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ''))}
         placeholder="Repeat"
         aria-label="Repeat new PIN"
-        className="w-28 rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-sm text-white focus:border-amber-400 focus:outline-none"
+        className="w-28 rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-sm text-white focus:border-[#F5C044] focus:outline-none"
       />
-      <button type="submit" disabled={busy} className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-black text-ink hover:bg-amber-300 disabled:opacity-60">
+      <button type="submit" disabled={busy} className="rounded-lg bg-[#F5C044] px-3 py-1.5 text-xs font-black text-ink hover:bg-[#F7CC63] disabled:opacity-60">
         {busy ? 'Saving…' : submitLabel}
       </button>
       {error && <p className="basis-full text-[11px] font-bold text-red-300">{error}</p>}
@@ -185,7 +185,7 @@ function ServerDevicesPanel({ say }: { say: (msg: string) => void }) {
 
   const live = devices.filter((d) => !d.revoked)
   return (
-    <div className="rounded-2xl border border-amber-400/30 bg-black/30 p-4 space-y-3">
+    <div className="rounded-2xl border border-[#F5C044]/30 bg-black/30 p-4 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-white">🔗 Paired devices ({live.length})</p>
@@ -194,7 +194,7 @@ function ServerDevicesPanel({ say }: { say: (msg: string) => void }) {
             kitchen screen or phone, make a code here and type it on that device within 15 minutes.
           </p>
         </div>
-        <button type="button" onClick={makeCode} disabled={busy} className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-black text-ink hover:bg-amber-300 disabled:opacity-60">
+        <button type="button" onClick={makeCode} disabled={busy} className="rounded-xl bg-[#F5C044] px-3.5 py-2 text-xs font-black text-ink hover:bg-[#F7CC63] disabled:opacity-60">
           {busy ? 'Making a code…' : '+ Pair a new device'}
         </button>
       </div>
@@ -221,7 +221,7 @@ function ServerDevicesPanel({ say }: { say: (msg: string) => void }) {
                   {d.name}
                   {d.id === thisDevice && <span className="ml-2 rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300">This device</span>}
                   {d.blocked && <span className="ml-2 rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-300">Blocked — too many wrong PINs</span>}
-                  {!d.blocked && d.locked && <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-300">Locked for a moment</span>}
+                  {!d.blocked && d.locked && <span className="ml-2 rounded bg-[#D9A430]/20 px-1.5 py-0.5 text-[10px] text-[#F7CC63]">Locked for a moment</span>}
                 </p>
                 <p className="text-[11px] text-white/50">
                   Paired {when(d.pairedAt)}
@@ -244,7 +244,7 @@ function ServerDevicesPanel({ say }: { say: (msg: string) => void }) {
       )}
 
       <div>
-        <button type="button" onClick={() => setShowEvents((v) => !v)} className="text-[11px] font-bold text-amber-300 hover:text-amber-200">
+        <button type="button" onClick={() => setShowEvents((v) => !v)} className="text-[11px] font-bold text-[#F7CC63] hover:text-[#EFE0B0]">
           {showEvents ? '▾' : '▸'} Recent sign-ins and PIN changes
         </button>
         {showEvents && (
@@ -359,7 +359,7 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
           <button
             type="button"
             onClick={() => setAdding((v) => !v)}
-            className="rounded-xl bg-amber-400 px-3.5 py-2 font-body text-xs font-black text-ink hover:bg-amber-300"
+            className="rounded-xl bg-[#F5C044] px-3.5 py-2 font-body text-xs font-black text-ink hover:bg-[#F7CC63]"
           >
             {adding ? 'Close' : '+ Add staff'}
           </button>
@@ -378,7 +378,7 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
       )}
 
       {withoutPin.length > 0 && (
-        <div className="rounded-2xl border border-amber-400/50 bg-amber-950/30 p-3.5 font-body text-xs text-amber-100">
+        <div className="rounded-2xl border border-[#F5C044]/50 bg-[#0A1F17]/30 p-3.5 font-body text-xs text-[#F2EFE8]">
           <strong className="text-white">No PIN yet:</strong> {withoutPin.map((m) => m.name.split(' (')[0]).join(', ')}. They can't sign in until a manager sets a
           temporary PIN — they then choose their own the first time they sign in.
         </div>
@@ -387,20 +387,20 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
       {flash && <p className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 font-body text-xs font-bold text-emerald-300">{flash}</p>}
 
       {adding && canManage && (
-        <div className="rounded-2xl border border-amber-400/30 bg-amber-500/5 p-4 space-y-3 font-body">
+        <div className="rounded-2xl border border-[#F5C044]/30 bg-[#D9A430]/5 p-4 space-y-3 font-body">
           <div className="flex flex-wrap gap-2">
             <input
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Full name"
               aria-label="Full name"
-              className="flex-1 min-w-[10rem] rounded-lg border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+              className="flex-1 min-w-[10rem] rounded-lg border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-[#F5C044] focus:outline-none"
             />
             <select
               value={newRole}
               onChange={(e) => setNewRole(e.target.value as Role)}
               aria-label="Role"
-              className="rounded-lg border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+              className="rounded-lg border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-[#F5C044] focus:outline-none"
             >
               {ASSIGNABLE_ROLES.map((r) => (
                 <option key={r.role} value={r.role}>
@@ -452,13 +452,13 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
                 <div className="min-w-0">
                   <p className={cx('text-sm font-bold', m.status === 'ACTIVE' ? 'text-white' : 'text-white/40 line-through')}>
                     {m.name}
-                    {isMe && <span className="ml-2 text-[10px] font-bold text-amber-300">(you)</span>}
+                    {isMe && <span className="ml-2 text-[10px] font-bold text-[#F7CC63]">(you)</span>}
                   </p>
                   <p className="text-[11px] text-white/50">
                     {roleLabel(m.role)}
                     {state === 'starter' && <span className="ml-2 font-bold text-red-300">starter PIN ⚠</span>}
                     {state === 'none' && <span className="ml-2 font-bold text-red-300">no PIN yet</span>}
-                    {state === 'temporary' && <span className="ml-2 font-bold text-amber-300">temporary PIN — changes it at first sign-in</span>}
+                    {state === 'temporary' && <span className="ml-2 font-bold text-[#F7CC63]">temporary PIN — changes it at first sign-in</span>}
                     {state === 'own' && <span className="ml-2 text-emerald-300">own PIN ✓</span>}
                   </p>
                 </div>
@@ -542,7 +542,7 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
           </div>
 
           {/* 1. In-Store Hardware Lock Policy */}
-          <div className="rounded-2xl border border-amber-400/30 bg-black/30 p-4 space-y-3">
+          <div className="rounded-2xl border border-[#F5C044]/30 bg-black/30 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-white flex items-center gap-2">
@@ -557,7 +557,7 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
                   </span>
                 </p>
                 <p className="text-xs text-white/60 mt-0.5">
-                  When enforced, cashiers and kitchen staff can ONLY sign into <code className="text-amber-300">/pos</code> and <code className="text-amber-300">/staff</code> on physical store machines enrolled by the Admin below. Personal phones and home computers are blocked.
+                  When enforced, cashiers and kitchen staff can ONLY sign into <code className="text-[#F7CC63]">/pos</code> and <code className="text-[#F7CC63]">/staff</code> on physical store machines enrolled by the Admin below. Personal phones and home computers are blocked.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -568,7 +568,7 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
                       enrollAndClaimMasterTerminal(actor, getLocalDeviceName(), 'master_till')
                       say(`Enrolled "${getLocalDeviceName()}" as an official Store Terminal.`)
                     }}
-                    className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black text-ink hover:bg-amber-300"
+                    className="rounded-xl bg-[#F5C044] px-3 py-1.5 text-xs font-black text-ink hover:bg-[#F7CC63]"
                   >
                     + Enroll This Device as Store Till
                   </button>
@@ -622,7 +622,7 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
                 </ul>
               </div>
             ) : (
-              <p className="text-xs text-amber-300 pt-1">
+              <p className="text-xs text-[#F7CC63] pt-1">
                 ℹ️ No store terminals enrolled yet. Open <code className="font-mono">/pos</code> on your store counter computer and enter your Admin PIN to enroll it, or click <strong>+ Enroll This Device as Store Till</strong> above.
               </p>
             )}
@@ -644,7 +644,7 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
                   </span>
                 </p>
                 <p className="text-xs text-white/60 mt-0.5">
-                  Only accounts with role {ADMIN_CONSOLE_ROLES.join(', ')} can access <code className="text-amber-300">/admin</code>. Set an extra secret passkey below so even someone who sees your PIN cannot open the Admin Console.
+                  Only accounts with role {ADMIN_CONSOLE_ROLES.join(', ')} can access <code className="text-[#F7CC63]">/admin</code>. Set an extra secret passkey below so even someone who sees your PIN cannot open the Admin Console.
                 </p>
               </div>
               {passkeyActive && (
@@ -687,18 +687,18 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
                 value={newPasskey}
                 onChange={(e) => setNewPasskey(e.target.value)}
                 placeholder={passkeyActive ? 'New Master Passkey' : 'Set Master Passkey (min 4 chars)'}
-                className="w-52 rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                className="w-52 rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white focus:border-[#F5C044] focus:outline-none"
               />
               <input
                 type="password"
                 value={confirmPasskey}
                 onChange={(e) => setConfirmPasskey(e.target.value)}
                 placeholder="Confirm Passkey"
-                className="w-44 rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                className="w-44 rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white focus:border-[#F5C044] focus:outline-none"
               />
               <button
                 type="submit"
-                className="rounded-lg bg-amber-400 px-3.5 py-1.5 text-xs font-black text-ink hover:bg-amber-300"
+                className="rounded-lg bg-[#F5C044] px-3.5 py-1.5 text-xs font-black text-ink hover:bg-[#F7CC63]"
               >
                 {passkeyActive ? 'Update Passkey' : 'Enable Admin Passkey'}
               </button>

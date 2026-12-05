@@ -44,14 +44,14 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
   return (
     <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label={`Order ${order.shortId}`}>
       <button type="button" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} aria-label="Close order details" />
-      <aside className="absolute inset-y-0 right-0 flex w-full max-w-xl flex-col border-l border-white/10 bg-slate-950 text-white shadow-2xl font-body">
+      <aside className="absolute inset-y-0 right-0 flex w-full max-w-xl flex-col border-l border-white/10 bg-[#081A12] text-white shadow-2xl font-body">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 bg-slate-900 px-5 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-white/10 bg-[#0E291E] px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-2xl font-black text-amber-300">#{order.shortId}</span>
+              <span className="font-mono text-2xl font-black text-[#F7CC63]">#{order.shortId}</span>
               <span className={cx('rounded-lg border px-2 py-0.5 text-[10px] font-bold', src.tone)}>{src.label}</span>
-              <span className={cx('rounded-lg border px-2 py-0.5 text-[10px] font-black uppercase', isDelivery ? 'bg-amber-400/20 text-amber-300 border-amber-400/40' : 'bg-emerald-400/20 text-emerald-300 border-emerald-400/40')}>
+              <span className={cx('rounded-lg border px-2 py-0.5 text-[10px] font-black uppercase', isDelivery ? 'bg-[#F5C044]/20 text-[#F7CC63] border-[#F5C044]/40' : 'bg-emerald-400/20 text-emerald-300 border-emerald-400/40')}>
                 {isDelivery ? '🛵 Delivery' : '🛍️ Pick up'}
               </span>
               <span className={cx('rounded-md border px-2 py-0.5 text-[10px] font-black uppercase', statusTone(order.status))}>{order.status.replace(/_/g, ' ')}</span>
@@ -80,11 +80,11 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
                 </button>
               )}
               {blocker && (
-                <Link to="/pos" className="flex-1 rounded-xl border border-amber-400/50 bg-amber-500/10 py-3 text-center text-xs font-bold text-amber-300 hover:bg-amber-500/20">
+                <Link to="/pos" className="flex-1 rounded-xl border border-[#F5C044]/50 bg-[#D9A430]/10 py-3 text-center text-xs font-bold text-[#F7CC63] hover:bg-[#D9A430]/20">
                   💷 {blocker}
                 </Link>
               )}
-              <button type="button" onClick={() => onPrint(order)} className="rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-xs font-bold text-amber-300 hover:bg-white/15">
+              <button type="button" onClick={() => onPrint(order)} className="rounded-xl border border-white/20 bg-white/5 px-4 py-3 text-xs font-bold text-[#F7CC63] hover:bg-white/15">
                 🖨️ Ticket
               </button>
             </div>
@@ -93,7 +93,7 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
           {(() => {
             const offer = getFirstOrderOfferCheck(order)
             return offer.ok ? null : (
-              <div role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-950/60 p-3 text-xs font-bold text-amber-100">
+              <div role="alert" className="rounded-xl border-2 border-[#F5C044] bg-[#0A1F17]/60 p-3 text-xs font-bold text-[#F2EFE8]">
                 🎟️ {offer.message}
               </div>
             )
@@ -117,13 +117,13 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
             <p className="text-[10px] font-black uppercase tracking-wider text-white/50">Customer</p>
             <p className="text-sm font-bold text-white">{order.customer.name}</p>
             <p>
-              <a href={`tel:${order.customer.phone.replace(/\s+/g, '')}`} className="font-mono text-amber-300 hover:underline">
+              <a href={`tel:${order.customer.phone.replace(/\s+/g, '')}`} className="font-mono text-[#F7CC63] hover:underline">
                 📞 {order.customer.phone}
               </a>
               {order.customer.email && !order.customer.email.endsWith('@justspuds.uk') && <span className="ml-3 text-white/60">✉️ {order.customer.email}</span>}
             </p>
             {isDelivery && order.customer.streetAddress && (
-              <p className="text-amber-200">📍 {order.customer.streetAddress}, {order.customer.postcode}</p>
+              <p className="text-[#EFE0B0]">📍 {order.customer.streetAddress}, {order.customer.postcode}</p>
             )}
             {order.customer.instructions && <p className="text-white/70">📝 {order.customer.instructions}</p>}
             {(order.customer.buzzerNumber || order.customer.tableNumber) && (
@@ -140,7 +140,7 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
           {(notes.callouts.length > 0 || notes.meta.length > 0) && (
             <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
               {notes.callouts.map((c) => (
-                <span key={c} className="rounded-lg bg-amber-400 px-2 py-0.5 font-black uppercase tracking-wider text-ink">{c}</span>
+                <span key={c} className="rounded-lg bg-[#F5C044] px-2 py-0.5 font-black uppercase tracking-wider text-ink">{c}</span>
               ))}
               {notes.meta.map((m) => (
                 <span key={m} className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 font-bold uppercase tracking-wider text-white/50">{m}</span>
@@ -148,7 +148,7 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
             </div>
           )}
           {notes.note && (
-            <div className="rounded-xl border-2 border-amber-400 bg-amber-400 p-3 text-xs font-black uppercase text-ink">
+            <div className="rounded-xl border-2 border-[#F5C044] bg-[#F5C044] p-3 text-xs font-black uppercase text-ink">
               ⚠️ <span className="normal-case font-bold">{notes.note}</span>
             </div>
           )}
@@ -163,16 +163,16 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
                 <li key={l.lineId} className="flex items-start justify-between gap-3 px-4 py-2.5 text-xs">
                   <div>
                     <p className="text-sm font-bold text-white">
-                      <span className="mr-2 font-black text-amber-400">{l.qty}x</span>
+                      <span className="mr-2 font-black text-[#F5C044]">{l.qty}x</span>
                       {l.name}
                     </p>
                     {l.conversationalModifiers && l.conversationalModifiers.length > 0 && (
                       <p className="pl-7 font-bold text-rose-200">{l.conversationalModifiers.map(modifierText).join(' • ')}</p>
                     )}
-                    {l.extras.length > 0 && <p className="pl-7 text-amber-200">+ {extrasText(l)}</p>}
+                    {l.extras.length > 0 && <p className="pl-7 text-[#EFE0B0]">+ {extrasText(l)}</p>}
                     {l.salads && l.salads.length > 0 && <p className="pl-7 text-emerald-300">🥗 {saladsText(l)}</p>}
-                    {l.sauces.length > 0 && <p className="pl-7 text-amber-300">🥫 {saucesText(l)}</p>}
-                    {l.meal && <p className="pl-7 font-bold text-amber-300">🥤 Meal deal{mealText(l) ? `: ${mealText(l)}` : ''}</p>}
+                    {l.sauces.length > 0 && <p className="pl-7 text-[#F7CC63]">🥫 {saucesText(l)}</p>}
+                    {l.meal && <p className="pl-7 font-bold text-[#F7CC63]">🥤 Meal deal{mealText(l) ? `: ${mealText(l)}` : ''}</p>}
                     {l.notes && <p className="pl-7 font-bold text-red-200">⚠️ {l.notes}</p>}
                     {typeof l.priceOverridePence === 'number' && <p className="pl-7 text-[10px] text-purple-300">Price override: {l.priceOverrideReason || 'manager'}</p>}
                   </div>
@@ -190,13 +190,13 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
             {order.payment.deliveryFee > 0 && <div className="flex justify-between"><span className="text-white/60">Delivery</span><span className="font-mono">{money(order.payment.deliveryFee)}</span></div>}
             {order.payment.serviceFee > 0 && <div className="flex justify-between"><span className="text-white/60">Service</span><span className="font-mono">{money(order.payment.serviceFee)}</span></div>}
             {order.payment.tip > 0 && <div className="flex justify-between"><span className="text-white/60">Tip</span><span className="font-mono">{money(order.payment.tip)}</span></div>}
-            <div className="flex justify-between border-t border-white/10 pt-1 text-sm font-black"><span>Total</span><span className="font-mono text-amber-300">{money(order.payment.total)}</span></div>
+            <div className="flex justify-between border-t border-white/10 pt-1 text-sm font-black"><span>Total</span><span className="font-mono text-[#F7CC63]">{money(order.payment.total)}</span></div>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="text-white/60">
                 {order.payment.method.replace(/_/g, ' ')}
                 {order.payment.cardLast4 && <span className="ml-1 font-mono">•••• {order.payment.cardLast4}</span>}
               </span>
-              <span className={cx('rounded-md px-2 py-0.5 text-[10px] font-black uppercase', paid ? 'bg-emerald-500/20 text-emerald-300' : order.payment.status === 'refunded' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300')}>
+              <span className={cx('rounded-md px-2 py-0.5 text-[10px] font-black uppercase', paid ? 'bg-emerald-500/20 text-emerald-300' : order.payment.status === 'refunded' ? 'bg-red-500/20 text-red-300' : 'bg-[#D9A430]/20 text-[#F7CC63]')}>
                 {order.payment.status.replace(/_/g, ' ')}
               </span>
             </div>
@@ -216,7 +216,7 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
             <ol className="space-y-2 border-l border-white/10 pl-3">
               {order.timeline.map((t, i) => (
                 <li key={`${t.status}-${i}`} className="relative">
-                  <span className="absolute -left-[17px] top-1 h-2 w-2 rounded-full bg-amber-400" />
+                  <span className="absolute -left-[17px] top-1 h-2 w-2 rounded-full bg-[#F5C044]" />
                   <p className="font-bold text-white">
                     {t.title} <span className="ml-1 font-mono text-[10px] text-white/50">{t.timestamp}</span>
                   </p>
@@ -243,7 +243,7 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
         </div>
 
         {/* Footer actions */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-white/10 bg-slate-900 px-5 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-t border-white/10 bg-[#0E291E] px-5 py-3">
           {!isFinal && (
             <button
               type="button"
@@ -254,12 +254,12 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
             </button>
           )}
           {onFix && (
-            <button type="button" onClick={() => onFix(order)} className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[11px] font-bold text-amber-300 hover:bg-amber-400/25">
+            <button type="button" onClick={() => onFix(order)} className="rounded-lg border border-[#F5C044]/40 bg-[#F5C044]/10 px-3 py-2 text-[11px] font-bold text-[#F7CC63] hover:bg-[#F5C044]/25">
               🛠️ Manual fix
             </button>
           )}
           {isFinal && (
-            <button type="button" onClick={() => onPrint(order)} className="rounded-lg border border-white/20 px-3 py-2 text-[11px] font-bold text-amber-300 hover:bg-white/10">
+            <button type="button" onClick={() => onPrint(order)} className="rounded-lg border border-white/20 px-3 py-2 text-[11px] font-bold text-[#F7CC63] hover:bg-white/10">
               🖨️ Reprint
             </button>
           )}

@@ -26,7 +26,7 @@ export default function OnlineOrderingPausedModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={onClose}
-          className="absolute inset-0 bg-slate-950/80 backdrop-blur-md"
+          className="absolute inset-0 bg-[#081A12]/80 backdrop-blur-md"
         />
 
         {/* Modal Card */}

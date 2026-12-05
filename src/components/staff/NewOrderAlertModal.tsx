@@ -81,7 +81,7 @@ export default function NewOrderAlertModal({
   const soundBadge = !soundState.enabled
     ? { text: '🔇 Alarm sound is OFF', tone: 'text-white/60 border-white/20 bg-white/5' }
     : soundState.blocked
-    ? { text: '🔇 Tap anywhere to enable sound', tone: 'text-amber-300 border-amber-400/50 bg-amber-500/15 animate-pulse' }
+    ? { text: '🔇 Tap anywhere to enable sound', tone: 'text-[#F7CC63] border-[#F5C044]/50 bg-[#D9A430]/15 animate-pulse' }
     : soundState.deferredToOtherTab
     ? { text: '🔊 Sounding on another screen', tone: 'text-emerald-300 border-emerald-400/40 bg-emerald-500/10' }
     : soundState.sounding
@@ -95,7 +95,7 @@ export default function NewOrderAlertModal({
       aria-label={`New online order ${order.shortId}`}
       className="fixed inset-0 z-[70] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-3 sm:p-6 bg-black/90 backdrop-blur-md animate-alarm"
     >
-      <div className="w-full max-w-3xl max-h-[95vh] overflow-y-auto rounded-3xl border-2 border-rose-500/70 bg-gradient-to-b from-slate-900 via-slate-900 to-black shadow-2xl text-white font-body">
+      <div className="w-full max-w-3xl max-h-[95vh] overflow-y-auto rounded-3xl border-2 border-rose-500/70 bg-gradient-to-b from-[#0E291E] via-[#0E291E] to-black shadow-2xl text-white font-body">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-rose-600/20 px-5 py-4">
           <div className="flex items-center gap-3">
@@ -125,8 +125,8 @@ export default function NewOrderAlertModal({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="display text-4xl font-black tracking-tight text-amber-300">#{order.shortId}</span>
-                <span className={cx('rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider', isDelivery ? 'bg-amber-400 text-ink' : 'bg-emerald-400 text-ink')}>
+                <span className="display text-4xl font-black tracking-tight text-[#F7CC63]">#{order.shortId}</span>
+                <span className={cx('rounded-full px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider', isDelivery ? 'bg-[#F5C044] text-ink' : 'bg-emerald-400 text-ink')}>
                   {isDelivery ? '🛵 Delivery' : '🛍️ Collection'}
                 </span>
                 {order.isScheduled && (
@@ -139,12 +139,12 @@ export default function NewOrderAlertModal({
                 <strong className="text-white">{order.customer.name}</strong> &bull; {order.customer.phone}
               </p>
               {isDelivery && order.customer.streetAddress && (
-                <p className="text-xs text-amber-300 font-semibold">📍 {order.customer.streetAddress}, {order.customer.postcode}</p>
+                <p className="text-xs text-[#F7CC63] font-semibold">📍 {order.customer.streetAddress}, {order.customer.postcode}</p>
               )}
             </div>
             <div className="text-right">
               <p className="font-mono text-3xl font-black text-white">{gbp(order.payment.total)}</p>
-              <p className={cx('text-[11px] font-black uppercase tracking-wider', isPaid ? 'text-emerald-400' : 'text-amber-300')}>
+              <p className={cx('text-[11px] font-black uppercase tracking-wider', isPaid ? 'text-emerald-400' : 'text-[#F7CC63]')}>
                 {isPaid ? '✓ Paid online' : isDelivery ? 'Driver collects payment' : 'Pay at counter'}
               </p>
               <p className="text-[11px] text-white/50 mt-1">
@@ -156,7 +156,7 @@ export default function NewOrderAlertModal({
           {(() => {
             const offer = getFirstOrderOfferCheck(order)
             return offer.ok ? null : (
-              <div role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-950/70 p-3 text-xs font-bold text-amber-100">
+              <div role="alert" className="rounded-xl border-2 border-[#F5C044] bg-[#0A1F17]/70 p-3 text-xs font-bold text-[#F2EFE8]">
                 🎟️ {offer.message}
               </div>
             )
@@ -172,7 +172,7 @@ export default function NewOrderAlertModal({
           })()}
 
           {parseKitchenNotes(order.kitchenNotes).note && (
-            <div className="rounded-xl border-2 border-amber-400 bg-amber-400 p-3 text-xs font-black uppercase text-ink">
+            <div className="rounded-xl border-2 border-[#F5C044] bg-[#F5C044] p-3 text-xs font-black uppercase text-ink">
               ⚠️ Kitchen note: <span className="normal-case font-bold">{parseKitchenNotes(order.kitchenNotes).note}</span>
             </div>
           )}
@@ -182,14 +182,14 @@ export default function NewOrderAlertModal({
               <li key={l.lineId} className="flex items-start justify-between gap-3 p-3">
                 <div>
                   <p className="text-base font-bold text-white">
-                    <span className="mr-2 text-lg font-black text-amber-400">{l.qty}x</span>
+                    <span className="mr-2 text-lg font-black text-[#F5C044]">{l.qty}x</span>
                     {l.name}
                   </p>
-                  {l.extras.length > 0 && <p className="pl-8 text-xs font-semibold text-amber-200">+ {l.extras.join(', ')}</p>}
+                  {l.extras.length > 0 && <p className="pl-8 text-xs font-semibold text-[#EFE0B0]">+ {l.extras.join(', ')}</p>}
                   {l.salads && l.salads.length > 0 && <p className="pl-8 text-xs font-semibold text-emerald-300">🥗 {l.salads.join(', ')}</p>}
-                  {l.sauces.length > 0 && <p className="pl-8 text-xs font-semibold text-amber-300">🥫 {l.sauces.join(', ')}</p>}
+                  {l.sauces.length > 0 && <p className="pl-8 text-xs font-semibold text-[#F7CC63]">🥫 {l.sauces.join(', ')}</p>}
                   {l.meal && (
-                    <p className="pl-8 text-xs font-bold text-amber-300">
+                    <p className="pl-8 text-xs font-bold text-[#F7CC63]">
                       🥤 Meal deal{l.mealDrink ? `: ${l.mealDrink}` : ''}{l.mealSnack ? ` • ${l.mealSnack}` : ''}
                     </p>
                   )}
@@ -245,7 +245,7 @@ export default function NewOrderAlertModal({
               <div key={o.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold text-white">
-                    <span className="font-mono text-amber-300">#{o.shortId}</span> &bull; {o.customer.name} &bull; {gbp(o.payment.total)}
+                    <span className="font-mono text-[#F7CC63]">#{o.shortId}</span> &bull; {o.customer.name} &bull; {gbp(o.payment.total)}
                   </p>
                   <p className="truncate text-[11px] text-white/50">{o.lines.map((l) => `${l.qty}x ${l.name}`).join(', ')}</p>
                 </div>

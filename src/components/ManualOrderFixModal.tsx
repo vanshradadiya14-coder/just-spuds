@@ -143,7 +143,7 @@ export default function ManualOrderFixModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-      <div className="w-full max-w-2xl rounded-3xl border border-white/20 bg-slate-900 p-6 sm:p-8 shadow-2xl space-y-6 text-white my-8">
+      <div className="w-full max-w-2xl rounded-3xl border border-white/20 bg-[#0E291E] p-6 sm:p-8 shadow-2xl space-y-6 text-white my-8">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-white/10 pb-4">
           <div>
@@ -152,7 +152,7 @@ export default function ManualOrderFixModal({
               <h2 className="display text-xl text-white font-bold">
                 Manual Problem Fixer &amp; Override
               </h2>
-              <span className="font-mono font-bold text-amber-400 text-sm bg-amber-400/10 px-2.5 py-0.5 rounded-lg border border-amber-400/30">
+              <span className="font-mono font-bold text-[#F5C044] text-sm bg-[#F5C044]/10 px-2.5 py-0.5 rounded-lg border border-[#F5C044]/30">
                 #{order.shortId}
               </span>
             </div>
@@ -184,8 +184,8 @@ export default function ManualOrderFixModal({
 
         <form onSubmit={handleApplyFix} className="space-y-6 font-body text-xs">
           {/* Quick Problem Fix Presets */}
-          <div className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-4 space-y-2">
-            <span className="text-[11px] uppercase tracking-wider font-black text-amber-300">
+          <div className="rounded-2xl border border-[#F5C044]/20 bg-[#F5C044]/5 p-4 space-y-2">
+            <span className="text-[11px] uppercase tracking-wider font-black text-[#F7CC63]">
               ⚡ 1-Click Operational Quick Fixes:
             </span>
             <div className="flex flex-wrap gap-2 pt-1">
@@ -228,7 +228,7 @@ export default function ManualOrderFixModal({
                 <button
                   type="button"
                   onClick={handleUnassignDriverDirect}
-                  className="rounded-lg bg-amber-500/20 border border-amber-500/40 px-3 py-1.5 font-bold text-amber-300 hover:bg-amber-500/30"
+                  className="rounded-lg bg-[#D9A430]/20 border border-[#D9A430]/40 px-3 py-1.5 font-bold text-[#F7CC63] hover:bg-[#D9A430]/30"
                 >
                   🛵 Unassign Courier &amp; Return to Queue
                 </button>
@@ -245,7 +245,7 @@ export default function ManualOrderFixModal({
               <select
                 value={targetStatus}
                 onChange={(e) => setTargetStatus(e.target.value as OrderStatus)}
-                className="w-full rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2.5 text-xs text-white focus:border-[#F5C044] focus:outline-none"
               >
                 {ALL_STATUSES.map((s) => (
                   <option key={s.value} value={s.value}>
@@ -282,7 +282,7 @@ export default function ManualOrderFixModal({
                   className={cx(
                     'rounded-xl py-2.5 px-3 font-bold text-center border transition',
                     paymentStatus !== 'paid' && paymentStatus !== 'refunded'
-                      ? 'bg-amber-400 text-ink border-amber-300 font-black shadow'
+                      ? 'bg-[#F5C044] text-ink border-[#F7CC63] font-black shadow'
                       : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
                   )}
                 >
@@ -299,7 +299,7 @@ export default function ManualOrderFixModal({
               <select
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="w-full rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2.5 text-xs text-white focus:border-[#F5C044] focus:outline-none"
               >
                 <option value="in_store">In-Store Counter Card Machine</option>
                 <option value="driver_device">Driver Mobile Card Terminal Device</option>
@@ -321,14 +321,14 @@ export default function ManualOrderFixModal({
                 </span>
               </div>
               <div className="relative">
-                <span className="absolute left-3 top-2.5 font-bold text-amber-400">£</span>
+                <span className="absolute left-3 top-2.5 font-bold text-[#F5C044]">£</span>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
                   value={totalPounds}
                   onChange={(e) => setTotalPounds(e.target.value)}
-                  className="w-full rounded-xl border border-white/20 bg-slate-800 pl-7 pr-3 py-2.5 font-mono text-xs font-bold text-white focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/20 bg-[#163829] pl-7 pr-3 py-2.5 font-mono text-xs font-bold text-white focus:border-[#F5C044] focus:outline-none"
                 />
               </div>
               <div className="flex gap-2">
@@ -362,7 +362,7 @@ export default function ManualOrderFixModal({
                     setPaymentStatus('paid')
                     setReason('Order 100% comped / courtesy meal by management.')
                   }}
-                  className="rounded border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-amber-300 hover:text-amber-200"
+                  className="rounded border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-[#F7CC63] hover:text-[#EFE0B0]"
                 >
                   Make Free (£0.00)
                 </button>
@@ -379,7 +379,7 @@ export default function ManualOrderFixModal({
                     🛵 Doorstep Delivery Verification
                   </span>
                   <p className="text-[11px] text-white/60">
-                    Customer PIN: <strong className="font-mono text-amber-300 text-sm">{order.deliveryDetails?.deliveryPin || 'Not Generated'}</strong>
+                    Customer PIN: <strong className="font-mono text-[#F7CC63] text-sm">{order.deliveryDetails?.deliveryPin || 'Not Generated'}</strong>
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -402,7 +402,7 @@ export default function ManualOrderFixModal({
 
           {/* 6. MANDATORY REASON NOTE */}
           <div className="space-y-1.5">
-            <label className="block text-[11px] uppercase tracking-wider font-bold text-amber-300">
+            <label className="block text-[11px] uppercase tracking-wider font-bold text-[#F7CC63]">
               ✍️ Reason for Manual Fix (Required for Audit Trail)
             </label>
             <input
@@ -411,7 +411,7 @@ export default function ManualOrderFixModal({
               placeholder="e.g. Customer paid £12 cash at counter; changed from card to cash."
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2.5 text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
             />
           </div>
 
@@ -425,7 +425,7 @@ export default function ManualOrderFixModal({
               placeholder="Add any extra notes regarding customer phone call, allergy, or special arrangements..."
               value={internalNote}
               onChange={(e) => setInternalNote(e.target.value)}
-              className="w-full rounded-xl border border-white/20 bg-slate-800 px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-xl border border-white/20 bg-[#163829] px-3.5 py-2 text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
             />
           </div>
 
@@ -440,7 +440,7 @@ export default function ManualOrderFixModal({
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-amber-400 px-6 py-2.5 font-black uppercase text-ink hover:bg-amber-300 transition shadow-lg active:scale-95"
+              className="rounded-xl bg-[#F5C044] px-6 py-2.5 font-black uppercase text-ink hover:bg-[#F7CC63] transition shadow-lg active:scale-95"
             >
               💾 Save &amp; Apply Manual Fix
             </button>
@@ -459,7 +459,7 @@ export default function ManualOrderFixModal({
                   key={ovr.id}
                   className="rounded-lg border border-white/10 bg-white/[0.02] p-2 text-[11px] text-white/70"
                 >
-                  <div className="flex justify-between font-bold text-amber-300">
+                  <div className="flex justify-between font-bold text-[#F7CC63]">
                     <span>{ovr.overriddenBy}</span>
                     <span className="text-white/40">{new Date(ovr.overriddenAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   </div>

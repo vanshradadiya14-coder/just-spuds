@@ -63,7 +63,7 @@ export default function TimeclockModal({ onClose, user }: TimeclockModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md">
-      <div className="w-full max-w-sm rounded-3xl border border-white/20 bg-slate-900 p-5 shadow-2xl space-y-4 text-white font-body">
+      <div className="w-full max-w-sm rounded-3xl border border-white/20 bg-[#0E291E] p-5 shadow-2xl space-y-4 text-white font-body">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
           <h3 className="font-bold text-sm text-white">⏱️ Time Clock</h3>
           <button type="button" onClick={onClose} className="text-white/60 hover:text-white" aria-label="Close time clock">
@@ -82,10 +82,10 @@ export default function TimeclockModal({ onClose, user }: TimeclockModalProps) {
               value={pin}
               onChange={(e) => setPin(e.target.value)}
               placeholder="••••"
-              className="w-full rounded-2xl border border-white/20 bg-black/60 py-3 text-center font-mono text-3xl tracking-[0.5em] text-white focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-2xl border border-white/20 bg-black/60 py-3 text-center font-mono text-3xl tracking-[0.5em] text-white focus:border-[#F5C044] focus:outline-none"
             />
             {error && <p className="text-xs font-bold text-rose-300">{error}</p>}
-            <button type="submit" className="w-full rounded-xl bg-amber-400 py-3 text-xs font-black uppercase tracking-wider text-ink hover:bg-amber-300">
+            <button type="submit" className="w-full rounded-xl bg-[#F5C044] py-3 text-xs font-black uppercase tracking-wider text-ink hover:bg-[#F7CC63]">
               Continue →
             </button>
           </form>
@@ -98,7 +98,7 @@ export default function TimeclockModal({ onClose, user }: TimeclockModalProps) {
                 <p className="mt-2 text-xs text-emerald-300">
                   On the clock since {new Date(entry.clockIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} &bull;{' '}
                   <span className="font-mono font-bold">{formatDuration(workedMs(entry))}</span> worked
-                  {onBreak && <span className="ml-2 rounded-full bg-amber-400/20 px-2 py-0.5 text-[10px] font-bold text-amber-300">ON BREAK</span>}
+                  {onBreak && <span className="ml-2 rounded-full bg-[#F5C044]/20 px-2 py-0.5 text-[10px] font-bold text-[#F7CC63]">ON BREAK</span>}
                 </p>
               ) : (
                 <p className="mt-2 text-xs text-white/50">Not clocked in.</p>
@@ -121,7 +121,7 @@ export default function TimeclockModal({ onClose, user }: TimeclockModalProps) {
                 <button
                   type="button"
                   onClick={() => (onBreak ? endBreak(who.id) : startBreak(who.id))}
-                  className="rounded-xl border border-amber-400/40 bg-amber-500/10 py-3 text-xs font-black uppercase tracking-wider text-amber-300 hover:bg-amber-400 hover:text-ink"
+                  className="rounded-xl border border-[#F5C044]/40 bg-[#D9A430]/10 py-3 text-xs font-black uppercase tracking-wider text-[#F7CC63] hover:bg-[#F5C044] hover:text-ink"
                 >
                   {onBreak ? 'End break' : 'Start break'}
                 </button>

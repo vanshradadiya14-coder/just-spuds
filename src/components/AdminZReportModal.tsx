@@ -34,12 +34,12 @@ export default function AdminZReportModal({ isOpen, onClose, report }: AdminZRep
           initial={{ opacity: 0, scale: 0.95, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          className="relative w-full max-w-lg rounded-3xl bg-slate-900 border border-amber-400/40 p-6 text-slate-100 shadow-2xl my-auto"
+          className="relative w-full max-w-lg rounded-3xl bg-[#0E291E] border border-[#F5C044]/40 p-6 text-slate-100 shadow-2xl my-auto"
         >
           {/* Header */}
           <div className="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
             <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-amber-400 text-xl text-ink shadow-glow">
+              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-[#F5C044] text-xl text-ink shadow-glow">
                 🧾
               </span>
               <div>
@@ -61,7 +61,7 @@ export default function AdminZReportModal({ isOpen, onClose, report }: AdminZRep
           </div>
 
           {/* Printable Thermal Paper Slip Preview */}
-          <div className="rounded-2xl bg-amber-50 text-slate-900 p-5 font-mono text-xs shadow-inner space-y-3 print:border-none print:shadow-none">
+          <div className="rounded-2xl bg-[#FAF8F4] text-slate-900 p-5 font-mono text-xs shadow-inner space-y-3 print:border-none print:shadow-none">
             <div className="text-center border-b border-dashed border-slate-400 pb-3">
               <h3 className="font-black text-sm uppercase tracking-wider">{SITE.name}</h3>
               <p className="text-[10px] text-slate-600">Market Square, Aylesbury HP20 1EY</p>
@@ -69,7 +69,7 @@ export default function AdminZReportModal({ isOpen, onClose, report }: AdminZRep
                 Tel: {getBusinessDetails().phone}
                 {getBusinessDetails().vatNumber ? <> &bull; VAT # {getBusinessDetails().vatNumber}</> : null}
               </p>
-              <p className="mt-1 font-bold text-xs uppercase bg-slate-900 text-white px-2 py-0.5 rounded inline-block">
+              <p className="mt-1 font-bold text-xs uppercase bg-[#0E291E] text-white px-2 py-0.5 rounded inline-block">
                 OFFICIAL Z-CLOSE REPORT
               </p>
               <p className="text-[10px] text-slate-500 mt-1">Generated: {report.generatedAt}</p>
@@ -110,7 +110,7 @@ export default function AdminZReportModal({ isOpen, onClose, report }: AdminZRep
                   </div>
                 ))}
                 {(report.awaitingPayment?.orders ?? 0) > 0 && (
-                  <div className="flex justify-between text-amber-800">
+                  <div className="flex justify-between text-[#183D2E]">
                     <span>Still to be paid for:</span>
                     <span>
                       {report.awaitingPayment.orders} ({gbp(report.awaitingPayment.total)})
@@ -140,7 +140,7 @@ export default function AdminZReportModal({ isOpen, onClose, report }: AdminZRep
               </div>
               <div className="flex justify-between font-black text-sm pt-1 border-t border-slate-300">
                 <span>NET TOTAL TAKINGS:</span>
-                <span className="text-amber-900">{gbp(report.grandTotal)}</span>
+                <span className="text-[#0E291E]">{gbp(report.grandTotal)}</span>
               </div>
             </div>
 
@@ -159,7 +159,7 @@ export default function AdminZReportModal({ isOpen, onClose, report }: AdminZRep
                 <span>Cash Register:</span>
                 <span>{gbp(report.cashTotal)}</span>
               </div>
-              <div className="flex justify-between font-bold text-amber-800 pt-1">
+              <div className="flex justify-between font-bold text-[#183D2E] pt-1">
                 <span>Staff Gratuity / Tip Pool:</span>
                 <span>{gbp(report.tipsTotal)}</span>
               </div>
@@ -213,7 +213,7 @@ export default function AdminZReportModal({ isOpen, onClose, report }: AdminZRep
               <button
                 type="button"
                 onClick={handlePrint}
-                className="rounded-xl bg-amber-400 px-5 py-2 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-amber-300 transition flex items-center gap-2"
+                className="rounded-xl bg-[#F5C044] px-5 py-2 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition flex items-center gap-2"
               >
                 <span>🖨️</span>
                 <span>Print Z-Slip</span>

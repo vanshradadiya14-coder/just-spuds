@@ -45,7 +45,7 @@ function Item({ level, title, children, action }: { level: Level; title: string;
       : level === 'todo'
       ? 'bg-red-500 text-white'
       : level === 'warn'
-      ? 'bg-amber-400 text-ink'
+      ? 'bg-[#F5C044] text-ink'
       : 'bg-white/15 text-white'
   return (
     <li className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
@@ -64,7 +64,7 @@ function Item({ level, title, children, action }: { level: Level; title: string;
 }
 
 const btn = 'rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-white/15'
-const btnPrimary = 'rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] font-black text-ink hover:bg-amber-300'
+const btnPrimary = 'rounded-lg bg-[#F5C044] px-3 py-1.5 text-[11px] font-black text-ink hover:bg-[#F7CC63]'
 
 /**
  * Admin › Go-Live: everything that has to be true before the shop takes real
@@ -183,11 +183,11 @@ export default function GoLivePanel({ user, onGoTo, onSimulateRush }: GoLivePane
     if (res.ok) window.setTimeout(() => window.location.reload(), 1500)
   }
 
-  const inputCls = 'w-full rounded-lg border border-white/15 bg-black/50 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-amber-400 focus:outline-none'
+  const inputCls = 'w-full rounded-lg border border-white/15 bg-black/50 px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-[#F5C044] focus:outline-none'
 
   return (
     <div className="space-y-6 font-body">
-      <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-br from-amber-500/10 via-slate-900 to-slate-900 p-5 sm:p-6">
+      <div className="rounded-3xl border border-[#F5C044]/30 bg-gradient-to-br from-[#D9A430]/10 via-[#0E291E] to-[#0E291E] p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="display text-2xl font-bold text-white">🚀 Go-live checklist</h2>

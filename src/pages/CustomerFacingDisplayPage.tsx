@@ -61,9 +61,9 @@ export default function CustomerFacingDisplayPage() {
         )}
       </div>
       {/* Top Status Bar */}
-      <header className="h-16 px-6 bg-slate-900 border-b border-white/10 flex items-center justify-between shrink-0">
+      <header className="h-16 px-6 bg-[#0E291E] border-b border-white/10 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-xl bg-amber-400 text-ink font-black text-lg shadow-glow">
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#F5C044] text-ink font-black text-lg shadow-glow">
             🥔
           </div>
           <div>
@@ -77,7 +77,7 @@ export default function CustomerFacingDisplayPage() {
         {/* Order Badges (Type, Buzzer, Table) */}
         <div className="flex items-center gap-2">
           {state.buzzerNumber && (
-            <div className="rounded-xl border border-amber-400 bg-amber-400/20 px-3 py-1 font-mono text-xs font-black text-amber-300 flex items-center gap-1.5 animate-pulse">
+            <div className="rounded-xl border border-[#F5C044] bg-[#F5C044]/20 px-3 py-1 font-mono text-xs font-black text-[#F7CC63] flex items-center gap-1.5 animate-pulse">
               <span>🔔</span>
               <span>BUZZER #{state.buzzerNumber}</span>
             </div>
@@ -107,16 +107,16 @@ export default function CustomerFacingDisplayPage() {
       {/* Main Split Screen */}
       <div className="flex-1 grid grid-cols-1 md:grid-cols-12 overflow-hidden">
         {/* Left Hero & Promotions (5 cols) */}
-        <div className="md:col-span-5 bg-gradient-to-b from-slate-900 via-amber-950/20 to-black p-8 flex flex-col justify-between border-r border-white/10">
+        <div className="md:col-span-5 bg-gradient-to-b from-[#0E291E] via-[#0A1F17]/20 to-black p-8 flex flex-col justify-between border-r border-white/10">
           <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/30 bg-amber-400/10 px-3.5 py-1 text-xs font-bold text-amber-300">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#F5C044]/30 bg-[#F5C044]/10 px-3.5 py-1 text-xs font-bold text-[#F7CC63]">
               <span>✨</span>
               <span>Oven-Baked Fresh Daily</span>
             </div>
 
             <div className="space-y-2">
               <h2 className="display text-3xl sm:text-4xl font-black text-white leading-tight">
-                Authentic British <span className="text-amber-400">Jacket Potatoes</span>
+                Authentic British <span className="text-[#F5C044]">Jacket Potatoes</span>
               </h2>
               <p className="text-sm text-white/70 leading-relaxed">
                 Crispy sea-salted King Edward skins packed with rich melted fillings, fresh salads, and house sauces.
@@ -124,12 +124,12 @@ export default function CustomerFacingDisplayPage() {
             </div>
 
             {/* Meal Deal Banner */}
-            <div className="rounded-3xl border border-amber-400/30 bg-gradient-to-r from-amber-500/15 to-orange-500/15 p-4 shadow-lg space-y-1">
+            <div className="rounded-3xl border border-[#F5C044]/30 bg-gradient-to-r from-[#D9A430]/15 to-orange-500/15 p-4 shadow-lg space-y-1">
               <div className="flex items-center justify-between">
-                <span className="rounded-md bg-amber-400 px-2 py-0.5 text-[10px] font-black uppercase text-ink">
+                <span className="rounded-md bg-[#F5C044] px-2 py-0.5 text-[10px] font-black uppercase text-ink">
                   Deal Saver
                 </span>
-                <span className="font-mono text-xs font-bold text-amber-300">+{gbp(MEAL_DEAL.price)} Only</span>
+                <span className="font-mono text-xs font-bold text-[#F7CC63]">+{gbp(MEAL_DEAL.price)} Only</span>
               </div>
               <h3 className="font-black text-sm text-white">Upgrade to a Meal Deal</h3>
               <p className="text-xs text-white/60">
@@ -151,12 +151,12 @@ export default function CustomerFacingDisplayPage() {
         {/* Right Live Itemized Basket & Payment Display (7 cols) */}
         <div className="md:col-span-7 bg-black flex flex-col justify-between h-full">
           {/* Basket Header */}
-          <div className="p-4 border-b border-white/10 flex items-center justify-between bg-slate-950">
+          <div className="p-4 border-b border-white/10 flex items-center justify-between bg-[#081A12]">
             <span className="font-black text-xs uppercase tracking-wider text-white/60">
               Your Order Summary ({state.lines.reduce((a, b) => a + b.qty, 0)} items)
             </span>
             {state.customerName && (
-              <span className="font-bold text-xs text-amber-300">
+              <span className="font-bold text-xs text-[#F7CC63]">
                 Guest: {state.customerName}
               </span>
             )}
@@ -176,11 +176,11 @@ export default function CustomerFacingDisplayPage() {
                 return (
                   <div
                     key={line.lineId}
-                    className="rounded-2xl border border-white/10 bg-slate-900/80 p-3 flex items-start justify-between gap-3 shadow-sm transition animate-fadeIn"
+                    className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-3 flex items-start justify-between gap-3 shadow-sm transition animate-fadeIn"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="grid h-6 w-6 place-items-center rounded-lg bg-amber-400/20 font-mono text-xs font-black text-amber-300">
+                        <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#F5C044]/20 font-mono text-xs font-black text-[#F7CC63]">
                           {line.qty}x
                         </span>
                         <h4 className="font-bold text-sm text-white">{line.name}</h4>
@@ -191,7 +191,7 @@ export default function CustomerFacingDisplayPage() {
                         <div className="flex flex-wrap gap-1 pl-8">
                           {line.conversationalModifiers.map((mod, idx) => {
                             let badgeStyle = 'bg-white/10 text-white/80 border-white/10'
-                            if (mod.type === 'extra') badgeStyle = 'bg-amber-400/20 text-amber-300 border-amber-400/40 font-black'
+                            if (mod.type === 'extra') badgeStyle = 'bg-[#F5C044]/20 text-[#F7CC63] border-[#F5C044]/40 font-black'
                             if (mod.type === 'no') badgeStyle = 'bg-red-500/20 text-red-300 border-red-500/40 font-bold line-through'
                             if (mod.type === 'lite') badgeStyle = 'bg-blue-500/20 text-blue-300 border-blue-500/40'
                             if (mod.type === 'side') badgeStyle = 'bg-purple-500/20 text-purple-300 border-purple-500/40'
@@ -233,7 +233,7 @@ export default function CustomerFacingDisplayPage() {
 
                       {/* Meal Deal */}
                       {line.meal && (
-                        <div className="rounded-lg bg-amber-500/10 border border-amber-400/30 px-2 py-1 text-[11px] text-amber-300 font-bold ml-8 inline-block">
+                        <div className="rounded-lg bg-[#D9A430]/10 border border-[#F5C044]/30 px-2 py-1 text-[11px] text-[#F7CC63] font-bold ml-8 inline-block">
                           ✓ Meal deal: {mealText(line) || 'drink + snack'}
                         </div>
                       )}
@@ -249,14 +249,14 @@ export default function CustomerFacingDisplayPage() {
           </div>
 
           {/* Payment & Totals Footer */}
-          <div className="p-5 border-t border-white/10 bg-slate-950 space-y-3 shrink-0">
+          <div className="p-5 border-t border-white/10 bg-[#081A12] space-y-3 shrink-0">
             <div className="space-y-1 text-xs">
               <div className="flex justify-between text-white/60">
                 <span>Subtotal</span>
                 <span className="font-mono font-bold text-white">{gbp(state.subtotalPence)}</span>
               </div>
               {state.discountPence > 0 && (
-                <div className="flex justify-between font-bold text-amber-400">
+                <div className="flex justify-between font-bold text-[#F5C044]">
                   <span>Discount Applied</span>
                   <span className="font-mono">-{gbp(state.discountPence)}</span>
                 </div>
@@ -271,7 +271,7 @@ export default function CustomerFacingDisplayPage() {
               )}
               <div className="flex justify-between items-baseline pt-2 border-t border-white/15">
                 <span className="display text-lg font-black uppercase text-white">TOTAL DUE</span>
-                <span className="font-mono text-3xl sm:text-4xl font-black text-amber-400">
+                <span className="font-mono text-3xl sm:text-4xl font-black text-[#F5C044]">
                   {gbp(state.totalDuePence)}
                 </span>
               </div>
@@ -286,7 +286,7 @@ export default function CustomerFacingDisplayPage() {
                 </h4>
                 <p className="text-xs text-white/80">
                   Thank you! Your hot food is now oven-baking fresh in the kitchen.
-                  {state.buzzerNumber && <strong className="block text-amber-300 mt-1">Please keep Buzzer #{state.buzzerNumber} handy.</strong>}
+                  {state.buzzerNumber && <strong className="block text-[#F7CC63] mt-1">Please keep Buzzer #{state.buzzerNumber} handy.</strong>}
                 </p>
                 {state.changeDuePence && state.changeDuePence > 0 ? (
                   <p className="text-sm font-black text-emerald-300 pt-1">

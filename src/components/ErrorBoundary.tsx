@@ -40,11 +40,11 @@ export default class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="min-h-[80vh] flex items-center justify-center p-6 bg-paper">
           <div className="w-full max-w-lg rounded-3xl border border-ink/10 bg-white p-8 sm:p-10 shadow-2xl text-center">
-            <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-amber-400/20 text-3xl">
+            <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-[#F5C044]/20 text-3xl">
               🥔
             </div>
             
-            <span className="font-body text-[11px] font-black uppercase tracking-wider text-amber-700 bg-amber-100 px-3 py-1 rounded-full">
+            <span className="font-body text-[11px] font-black uppercase tracking-wider text-[#1D5C3E] bg-[#F2EFE8] px-3 py-1 rounded-full">
               Something Took an Unexpected Turn
             </span>
 
@@ -60,7 +60,7 @@ export default class ErrorBoundary extends Component<Props, State> {
               <button
                 type="button"
                 onClick={this.handleReset}
-                className="w-full sm:w-auto rounded-full bg-ink px-6 py-3 font-body text-xs font-black uppercase tracking-wider text-white shadow hover:bg-slate-800 transition"
+                className="w-full sm:w-auto rounded-full bg-ink px-6 py-3 font-body text-xs font-black uppercase tracking-wider text-white shadow hover:bg-[#163829] transition"
               >
                 ↻ Refresh &amp; Restore Page
               </button>

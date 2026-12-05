@@ -111,7 +111,7 @@ export default function TerminalSoftwareEnrollmentModal({
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-md font-body select-none">
-      <div className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl border border-amber-500/40 bg-slate-900 text-white shadow-2xl p-5 sm:p-6 space-y-5">
+      <div className="relative w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl border border-[#D9A430]/40 bg-[#0E291E] text-white shadow-2xl p-5 sm:p-6 space-y-5">
         
         {/* CLOSE BUTTON */}
         <button
@@ -124,7 +124,7 @@ export default function TerminalSoftwareEnrollmentModal({
 
         {/* MODAL HEADER */}
         <div className="flex items-center gap-3 border-b border-white/10 pb-4">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-amber-400 text-2xl text-slate-950 font-black shadow-lg">
+          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#F5C044] text-2xl text-slate-950 font-black shadow-lg">
             🛡️
           </div>
           <div>
@@ -132,7 +132,7 @@ export default function TerminalSoftwareEnrollmentModal({
               <h2 className="text-lg font-black text-white uppercase tracking-wider">
                 Store Terminal Authority &amp; Software
               </h2>
-              <span className="rounded bg-amber-400/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300 border border-amber-400/30">
+              <span className="rounded bg-[#F5C044]/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#F7CC63] border border-[#F5C044]/30">
                 Shop device
               </span>
             </div>
@@ -144,8 +144,8 @@ export default function TerminalSoftwareEnrollmentModal({
 
         {/* MANAGER AUTHORIZATION GATE (IF NOT ALREADY AUTHORIZED) */}
         {!managerAuthorized ? (
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-center space-y-4">
-            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-amber-400/20 text-2xl text-amber-300">
+          <div className="rounded-2xl border border-[#D9A430]/30 bg-[#D9A430]/10 p-5 text-center space-y-4">
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#F5C044]/20 text-2xl text-[#F7CC63]">
               🔑
             </div>
             <div>
@@ -163,14 +163,14 @@ export default function TerminalSoftwareEnrollmentModal({
                 onChange={(e) => setManagerPin(e.target.value)}
                 placeholder="Manager PIN"
                 autoFocus
-                className="w-full rounded-xl border border-amber-400/40 bg-slate-950 py-2.5 text-center font-mono text-2xl tracking-[0.4em] text-white focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl border border-[#F5C044]/40 bg-[#081A12] py-2.5 text-center font-mono text-2xl tracking-[0.4em] text-white focus:border-[#F5C044] focus:outline-none"
               />
               {managerPinError && (
                 <p className="text-xs font-semibold text-rose-400">{managerPinError}</p>
               )}
               <button
                 type="submit"
-                className="w-full rounded-xl bg-amber-400 py-2.5 font-body text-xs font-black uppercase tracking-wider text-slate-950 hover:bg-amber-300 transition"
+                className="w-full rounded-xl bg-[#F5C044] py-2.5 font-body text-xs font-black uppercase tracking-wider text-slate-950 hover:bg-[#F7CC63] transition"
               >
                 Set up this till &rarr;
               </button>
@@ -181,9 +181,9 @@ export default function TerminalSoftwareEnrollmentModal({
           <div className="space-y-5">
             
             {/* SECTION 1: MASTER REGISTER AUTHORITY STATUS */}
-            <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 space-y-3">
+            <div className="rounded-2xl border border-white/10 bg-[#081A12]/70 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black uppercase tracking-wider text-amber-400">
+                <span className="text-xs font-black uppercase tracking-wider text-[#F5C044]">
                   1. Register Authority Status
                 </span>
                 {isMaster ? (
@@ -206,7 +206,7 @@ export default function TerminalSoftwareEnrollmentModal({
                 </div>
                 <div className="rounded-xl bg-white/5 p-2.5">
                   <p className="text-slate-400 text-[11px]">Enrolled Token</p>
-                  <p className="font-mono font-bold text-amber-300 truncate">
+                  <p className="font-mono font-bold text-[#F7CC63] truncate">
                     {enrollmentToken || 'Not yet enrolled'}
                   </p>
                 </div>
@@ -223,14 +223,14 @@ export default function TerminalSoftwareEnrollmentModal({
                       setStationName(e.target.value)
                       setLocalDeviceName(e.target.value)
                     }}
-                    className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                    className="flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white focus:border-[#F5C044] focus:outline-none"
                     placeholder="e.g. Counter Till #1"
                   />
                   {!isMaster ? (
                     <button
                       type="button"
                       onClick={handleTransferMaster}
-                      className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-slate-950 hover:bg-amber-300 transition"
+                      className="rounded-xl bg-[#F5C044] px-3 py-1.5 text-xs font-black uppercase tracking-wider text-slate-950 hover:bg-[#F7CC63] transition"
                     >
                       Make Master Till
                     </button>
@@ -238,7 +238,7 @@ export default function TerminalSoftwareEnrollmentModal({
                     <button
                       type="button"
                       onClick={handleEnrollMaster}
-                      className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-slate-950 hover:bg-amber-300 transition"
+                      className="rounded-xl bg-[#F5C044] px-3 py-1.5 text-xs font-black uppercase tracking-wider text-slate-950 hover:bg-[#F7CC63] transition"
                     >
                       Enroll Station
                     </button>
@@ -254,8 +254,8 @@ export default function TerminalSoftwareEnrollmentModal({
             </div>
 
             {/* SECTION 2: STANDALONE SOFTWARE INSTALLATION */}
-            <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 space-y-3">
-              <span className="text-xs font-black uppercase tracking-wider text-amber-400">
+            <div className="rounded-2xl border border-white/10 bg-[#081A12]/70 p-4 space-y-3">
+              <span className="text-xs font-black uppercase tracking-wider text-[#F5C044]">
                 2. Install Standalone Software Program
               </span>
               <p className="text-xs text-slate-300">
@@ -271,7 +271,7 @@ export default function TerminalSoftwareEnrollmentModal({
                 <button
                   type="button"
                   onClick={handleInstallClick}
-                  className="w-full rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:from-amber-400 hover:to-amber-300 transition flex items-center justify-center gap-2"
+                  className="w-full rounded-2xl bg-gradient-to-r from-[#D9A430] to-[#F5C044] py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:from-[#F5C044] hover:to-[#F7CC63] transition flex items-center justify-center gap-2"
                 >
                   <span>📲</span>
                   <span>Install Official POS App on this Computer &rarr;</span>
@@ -280,15 +280,15 @@ export default function TerminalSoftwareEnrollmentModal({
                 <div className="rounded-xl bg-white/5 border border-white/10 p-3 text-xs text-slate-300 space-y-2">
                   <p className="font-bold text-white">Manual Standalone Window Setup:</p>
                   <p className="text-slate-400 leading-relaxed">
-                    Look at the far right of your browser address bar next to the star (⭐). Click the <span className="text-amber-300 font-mono">💻 (Install)</span> monitor icon or click Chrome menu (⋮) &rarr; <strong>Save and share</strong> &rarr; <strong>Install Just Spuds...</strong>
+                    Look at the far right of your browser address bar next to the star (⭐). Click the <span className="text-[#F7CC63] font-mono">💻 (Install)</span> monitor icon or click Chrome menu (⋮) &rarr; <strong>Save and share</strong> &rarr; <strong>Install Just Spuds...</strong>
                   </p>
                 </div>
               )}
             </div>
 
             {/* SECTION 3: DOWNLOAD DESKTOP LAUNCHERS (.BAT / .COMMAND / .SH) */}
-            <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 space-y-3">
-              <span className="text-xs font-black uppercase tracking-wider text-amber-400">
+            <div className="rounded-2xl border border-white/10 bg-[#081A12]/70 p-4 space-y-3">
+              <span className="text-xs font-black uppercase tracking-wider text-[#F5C044]">
                 3. Download Native Desktop Launchers
               </span>
               <p className="text-xs text-slate-300">
@@ -299,39 +299,39 @@ export default function TerminalSoftwareEnrollmentModal({
                 <button
                   type="button"
                   onClick={() => handleDownloadLauncher('windows')}
-                  className="rounded-xl border border-white/15 bg-white/5 p-3 text-left hover:bg-white/10 hover:border-amber-400/50 transition group"
+                  className="rounded-xl border border-white/15 bg-white/5 p-3 text-left hover:bg-white/10 hover:border-[#F5C044]/50 transition group"
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-lg">🪟</span>
-                    <span className="text-[10px] font-bold text-amber-400 uppercase">.BAT</span>
+                    <span className="text-[10px] font-bold text-[#F5C044] uppercase">.BAT</span>
                   </div>
-                  <p className="text-xs font-bold text-white group-hover:text-amber-300">Windows Till</p>
+                  <p className="text-xs font-bold text-white group-hover:text-[#F7CC63]">Windows Till</p>
                   <p className="text-[10px] text-slate-400">Launch-Store-POS.bat</p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleDownloadLauncher('mac')}
-                  className="rounded-xl border border-white/15 bg-white/5 p-3 text-left hover:bg-white/10 hover:border-amber-400/50 transition group"
+                  className="rounded-xl border border-white/15 bg-white/5 p-3 text-left hover:bg-white/10 hover:border-[#F5C044]/50 transition group"
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-lg">🍎</span>
-                    <span className="text-[10px] font-bold text-amber-400 uppercase">.COMMAND</span>
+                    <span className="text-[10px] font-bold text-[#F5C044] uppercase">.COMMAND</span>
                   </div>
-                  <p className="text-xs font-bold text-white group-hover:text-amber-300">macOS Station</p>
+                  <p className="text-xs font-bold text-white group-hover:text-[#F7CC63]">macOS Station</p>
                   <p className="text-[10px] text-slate-400">Launch-Store-POS.command</p>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => handleDownloadLauncher('linux')}
-                  className="rounded-xl border border-white/15 bg-white/5 p-3 text-left hover:bg-white/10 hover:border-amber-400/50 transition group"
+                  className="rounded-xl border border-white/15 bg-white/5 p-3 text-left hover:bg-white/10 hover:border-[#F5C044]/50 transition group"
                 >
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-lg">🐧</span>
-                    <span className="text-[10px] font-bold text-amber-400 uppercase">.SH</span>
+                    <span className="text-[10px] font-bold text-[#F5C044] uppercase">.SH</span>
                   </div>
-                  <p className="text-xs font-bold text-white group-hover:text-amber-300">Linux / Pi</p>
+                  <p className="text-xs font-bold text-white group-hover:text-[#F7CC63]">Linux / Pi</p>
                   <p className="text-[10px] text-slate-400">Launch-Store-POS.sh</p>
                 </button>
               </div>

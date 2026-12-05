@@ -207,13 +207,13 @@ export default function PosOperatorStandby({
   const displayError = error || lockReason
 
   return (
-    <div className="relative min-h-screen supports-[height:100dvh]:min-h-dvh w-full bg-slate-950 text-slate-100 flex flex-col justify-between select-none overflow-x-hidden font-body">
+    <div className="relative min-h-screen supports-[height:100dvh]:min-h-dvh w-full bg-[#081A12] text-slate-100 flex flex-col justify-between select-none overflow-x-hidden font-body">
       <FixedAmbientBackdrop variant="portal" />
 
       {/* Top bar */}
-      <header className="relative z-10 border-b border-white/10 bg-slate-900/95 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <header className="relative z-10 border-b border-white/10 bg-[#0E291E]/95 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-400 text-xl text-slate-950 font-black shadow-glow">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F5C044] text-xl text-slate-950 font-black shadow-glow">
             🥔
           </div>
           <div className="min-w-0">
@@ -249,8 +249,8 @@ export default function PosOperatorStandby({
               </span>
             </div>
           ) : (
-            <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-300">
-              <span className="h-2 w-2 rounded-full bg-amber-400" />
+            <div className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5C044]/40 bg-[#D9A430]/10 px-3 py-1.5 text-xs font-bold text-[#F7CC63]">
+              <span className="h-2 w-2 rounded-full bg-[#F5C044]" />
               <span>Till not open — a manager opens it with the float</span>
             </div>
           )}
@@ -273,7 +273,7 @@ export default function PosOperatorStandby({
       {/* Sign-on: tap your name or just type your PIN */}
       <main className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 p-3 sm:p-6 max-w-7xl w-full mx-auto items-center">
         {/* LEFT PANEL: Role Selector + Operator Roster Tiles + Live Register Status */}
-        <section className="lg:col-span-7 flex flex-col gap-4 rounded-3xl border border-white/10 bg-slate-900/90 backdrop-blur-xl p-4 sm:p-6 shadow-2xl">
+        <section className="lg:col-span-7 flex flex-col gap-4 rounded-3xl border border-white/10 bg-[#0E291E]/90 backdrop-blur-xl p-4 sm:p-6 shadow-2xl">
           {/* 2. Active Operator Touch Tiles (with live Clock-In Status) */}
           <div>
             <div className="flex items-center justify-between mb-2">
@@ -330,7 +330,7 @@ export default function PosOperatorStandby({
                     }}
                     className={`flex flex-col justify-between rounded-2xl border p-3 text-left transition ${
                       isSelected
-                        ? 'border-amber-400 bg-amber-400/20 text-white ring-1 ring-amber-400/50'
+                        ? 'border-[#F5C044] bg-[#F5C044]/20 text-white ring-1 ring-[#F5C044]/50'
                         : 'border-white/10 bg-white/5 text-slate-200 hover:bg-white/10'
                     }`}
                   >
@@ -340,7 +340,7 @@ export default function PosOperatorStandby({
                         <span
                           className={`rounded px-1.5 py-0.5 text-[9px] font-black uppercase ${
                             onBrk
-                              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                              ? 'bg-[#D9A430]/20 text-[#F7CC63] border border-[#D9A430]/30'
                               : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                           }`}
                         >
@@ -372,7 +372,7 @@ export default function PosOperatorStandby({
               </div>
               {cartItemCount > 0 ? (
                 <div className="mt-0.5 flex items-baseline justify-between gap-1">
-                  <span className="text-xs font-black text-amber-300">
+                  <span className="text-xs font-black text-[#F7CC63]">
                     🛒 {cartItemCount} item{cartItemCount === 1 ? '' : 's'}
                   </span>
                   <span className="font-mono text-sm font-black text-white">
@@ -447,7 +447,7 @@ export default function PosOperatorStandby({
             <button
               type="button"
               onClick={onOpenSoftwareModal}
-              className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-slate-950 transition flex items-center gap-1.5"
+              className="rounded-xl border border-[#F5C044]/30 bg-[#F5C044]/10 px-3 py-2.5 text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044] hover:text-slate-950 transition flex items-center gap-1.5"
             >
               <span>🛡️</span>
               <span className="hidden sm:inline">Till setup</span>
@@ -464,11 +464,11 @@ export default function PosOperatorStandby({
         </section>
 
         {/* RIGHT PANEL: High-Speed Industrial Touch PIN Pad */}
-        <section className="lg:col-span-5 rounded-3xl border border-amber-400/40 bg-slate-900/95 backdrop-blur-xl p-5 sm:p-6 shadow-2xl ring-1 ring-amber-400/20">
+        <section className="lg:col-span-5 rounded-3xl border border-[#F5C044]/40 bg-[#0E291E]/95 backdrop-blur-xl p-5 sm:p-6 shadow-2xl ring-1 ring-[#F5C044]/20">
           <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-4">
             <div className="flex items-center gap-2.5 min-w-0">
               <div
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-amber-400 text-2xl font-black text-slate-950 shadow"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#F5C044] text-2xl font-black text-slate-950 shadow"
               >
                 {selectedMember && isManagerOrAdmin(selectedMember.role) ? '👑' : '👤'}
               </div>
@@ -499,7 +499,7 @@ export default function PosOperatorStandby({
           {displayError && (
             <div
               role="alert"
-              className="mb-3 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2.5 text-xs font-bold text-amber-200 flex items-center justify-between gap-2"
+              className="mb-3 rounded-2xl border border-[#F5C044]/50 bg-[#D9A430]/15 px-3.5 py-2.5 text-xs font-bold text-[#EFE0B0] flex items-center justify-between gap-2"
             >
               <span>{displayError}</span>
               <button
@@ -508,7 +508,7 @@ export default function PosOperatorStandby({
                   setError(null)
                   onClearLockReason()
                 }}
-                className="text-amber-200/70 hover:text-white shrink-0"
+                className="text-[#EFE0B0]/70 hover:text-white shrink-0"
                 aria-label="Dismiss message"
               >
                 ✕
@@ -530,10 +530,10 @@ export default function PosOperatorStandby({
                 }}
                 placeholder="••••"
                 aria-label="Operator PIN"
-                className="w-full rounded-2xl border-2 border-amber-400/40 bg-black/70 px-4 py-3 text-center font-mono text-3xl tracking-[0.55em] text-white placeholder:text-white/20 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-2xl border-2 border-[#F5C044]/40 bg-black/70 px-4 py-3 text-center font-mono text-3xl tracking-[0.55em] text-white placeholder:text-white/20 focus:border-[#F5C044] focus:outline-none"
               />
               {pinInput.length > 0 && (
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[#F7CC63]">
                   {pinInput.length} digits
                 </span>
               )}
@@ -577,7 +577,7 @@ export default function PosOperatorStandby({
             <button
               type="submit"
               disabled={busy || pinInput.trim().length < 4}
-              className="w-full rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 py-4 font-body text-xs sm:text-sm font-black uppercase tracking-wider text-slate-950 shadow-glow transition hover:from-amber-300 hover:to-amber-400 active:scale-[0.99] disabled:opacity-40"
+              className="w-full rounded-2xl bg-gradient-to-r from-[#F5C044] to-[#D9A430] py-4 font-body text-xs sm:text-sm font-black uppercase tracking-wider text-slate-950 shadow-glow transition hover:from-[#F7CC63] hover:to-[#F5C044] active:scale-[0.99] disabled:opacity-40"
             >
               {busy
                 ? 'Checking PIN…'
@@ -592,7 +592,7 @@ export default function PosOperatorStandby({
       </main>
 
       {/* Bottom Security & Compliance Footer */}
-      <footer className="relative z-10 border-t border-white/10 bg-slate-900/80 px-4 py-2 text-center text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+      <footer className="relative z-10 border-t border-white/10 bg-[#0E291E]/80 px-4 py-2 text-center text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
         <span>
           🔒 Every sale, refund, discount and drawer opening is recorded under your name.
         </span>

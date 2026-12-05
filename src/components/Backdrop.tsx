@@ -100,12 +100,12 @@ export default function Backdrop({
         <>
           <div
             className={`absolute -top-24 -left-24 h-96 w-96 rounded-full blur-[100px] pointer-events-none ${
-              dark ? 'bg-amber-500/18' : 'bg-amber-300/25'
+              dark ? 'bg-[#D9A430]/[0.18]' : 'bg-[#F7CC63]/25'
             }`}
           />
           <div
             className={`absolute -bottom-24 -right-24 h-96 w-96 rounded-full blur-[100px] pointer-events-none ${
-              dark ? 'bg-amber-600/14' : 'bg-amber-400/20'
+              dark ? 'bg-[#B8892A]/[0.14]' : 'bg-[#F5C044]/20'
             }`}
           />
         </>

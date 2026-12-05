@@ -201,18 +201,18 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
           ? 'border-rose-400 bg-rose-500 text-white'
           : tone === 'emerald'
           ? 'border-emerald-400 bg-emerald-500 text-ink'
-          : 'border-amber-300 bg-amber-400 text-ink'
+          : 'border-[#F7CC63] bg-[#F5C044] text-ink'
         : 'border-white/10 bg-white/5 text-white hover:bg-white/10'
     }`
 
   return (
     <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-label={`${product.name} options`}>
       {/* One fixed size on tablets and up, so Next / Add never jump between tabs. */}
-      <div className="flex w-full max-w-3xl max-h-[calc(100vh-1.5rem)] supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:h-[42rem] flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900 text-white shadow-2xl font-body">
+      <div className="flex w-full max-w-3xl max-h-[calc(100vh-1.5rem)] supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:h-[42rem] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0E291E] text-white shadow-2xl font-body">
         {/* Header: item, base price, quantity */}
         <div className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-white/10 px-4 pt-4 pb-3 sm:px-5">
           <div className="min-w-0">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-300">{initial ? 'Edit item' : 'Add item'}</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#F7CC63]">{initial ? 'Edit item' : 'Add item'}</p>
             <h3 className="display truncate text-xl font-black">{product.name}</h3>
             <p className="text-xs text-white/50">{gbp(sellPrice(product, 'store'))} each</p>
             {isOffer && (
@@ -226,7 +226,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
               <button
                 type="button"
                 onClick={() => toggleExpressMode(false)}
-                className={`rounded-lg px-2.5 py-1.5 transition ${!expressMode ? 'bg-amber-400 text-ink font-black' : 'text-white/60 hover:text-white'}`}
+                className={`rounded-lg px-2.5 py-1.5 transition ${!expressMode ? 'bg-[#F5C044] text-ink font-black' : 'text-white/60 hover:text-white'}`}
                 title="Stepped tab layout"
               >
                 📑 Tabs
@@ -234,7 +234,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
               <button
                 type="button"
                 onClick={() => toggleExpressMode(true)}
-                className={`rounded-lg px-2.5 py-1.5 transition ${expressMode ? 'bg-amber-400 text-ink font-black' : 'text-white/60 hover:text-white'}`}
+                className={`rounded-lg px-2.5 py-1.5 transition ${expressMode ? 'bg-[#F5C044] text-ink font-black' : 'text-white/60 hover:text-white'}`}
                 title="All modifiers on a single screen for fast counter entry"
               >
                 ⚡ Express
@@ -276,11 +276,11 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
                   role="tab"
                   aria-selected={active}
                   onClick={() => setStepIndex(i)}
-                  className={`relative shrink-0 whitespace-nowrap px-3 py-3 text-xs font-bold tracking-wide transition sm:px-4 ${active ? 'text-amber-300' : 'text-white/60 hover:text-white'}`}
+                  className={`relative shrink-0 whitespace-nowrap px-3 py-3 text-xs font-bold tracking-wide transition sm:px-4 ${active ? 'text-[#F7CC63]' : 'text-white/60 hover:text-white'}`}
                 >
                   {s.label}
-                  {badge > 0 && <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 font-mono text-[10px] font-black text-ink">{badge}</span>}
-                  {active && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-amber-400" />}
+                  {badge > 0 && <span className="ml-1.5 rounded-full bg-[#F5C044] px-1.5 font-mono text-[10px] font-black text-ink">{badge}</span>}
+                  {active && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#F5C044]" />}
                 </button>
               )
             })}
@@ -290,7 +290,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
         <div className="min-h-[14rem] flex-1 space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           {(expressMode || step.id === 'free') && (
             <div className="space-y-4">
-              {expressMode && <p className="text-[11px] font-black uppercase tracking-wider text-amber-300">1. Complimentary &amp; Prep</p>}
+              {expressMode && <p className="text-[11px] font-black uppercase tracking-wider text-[#F7CC63]">1. Complimentary &amp; Prep</p>}
               {isSpud && (
                 <div>
                   <p className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-white/50">Butter</p>
@@ -334,7 +334,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
                   maxLength={120}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="Note for the kitchen (allergy, request…)"
-                  className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm text-white placeholder-white/30 focus:border-amber-400 focus:outline-none"
+                  className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm text-white placeholder-white/30 focus:border-[#F5C044] focus:outline-none"
                 />
                 <button type="button" onClick={() => setRush((v) => !v)} className={chip(rush, 'rose') + ' text-center'}>
                   🔥 {rush ? 'Rush' : 'Rush?'}
@@ -345,7 +345,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
 
           {(expressMode ? extras.length > 0 : step.id === 'toppings') && (
             <div className="space-y-2">
-              {expressMode && <p className="border-t border-white/10 pt-3 text-[11px] font-black uppercase tracking-wider text-amber-300">2. Paid Toppings &amp; Fillings</p>}
+              {expressMode && <p className="border-t border-white/10 pt-3 text-[11px] font-black uppercase tracking-wider text-[#F7CC63]">2. Paid Toppings &amp; Fillings</p>}
               <p className="text-[11px] text-white/50">Tap to add. Tap again for a double portion.</p>
               {/* Equal-height tiles; a picked topping shows its count and a − in its own column, never over the name. */}
               <div className="grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-3">
@@ -354,7 +354,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
                   return (
                     <div
                       key={e.id}
-                      className={`flex min-h-[4.25rem] overflow-hidden rounded-xl border transition ${n > 0 ? 'border-amber-300 bg-amber-400 text-ink' : 'border-white/10 bg-white/5 text-white hover:bg-white/10'}`}
+                      className={`flex min-h-[4.25rem] overflow-hidden rounded-xl border transition ${n > 0 ? 'border-[#F7CC63] bg-[#F5C044] text-ink' : 'border-white/10 bg-white/5 text-white hover:bg-white/10'}`}
                     >
                       <button
                         type="button"
@@ -365,10 +365,10 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
                         className="flex min-w-0 flex-1 flex-col justify-center px-3 py-2.5 text-left active:scale-[0.97]"
                       >
                         <span className="line-clamp-2 text-sm font-black leading-tight">{e.label}</span>
-                        <span className={`mt-0.5 font-mono text-xs ${n > 0 ? 'text-ink/70' : 'text-amber-300'}`}>+{gbp(e.price)}</span>
+                        <span className={`mt-0.5 font-mono text-xs ${n > 0 ? 'text-ink/70' : 'text-[#F7CC63]'}`}>+{gbp(e.price)}</span>
                       </button>
                       {n > 0 && (
-                        <div className="flex w-12 shrink-0 flex-col items-center justify-center gap-1 border-l border-ink/15 bg-amber-300/60">
+                        <div className="flex w-12 shrink-0 flex-col items-center justify-center gap-1 border-l border-ink/15 bg-[#F7CC63]/60">
                           <span className="font-mono text-sm font-black leading-none" aria-label={`${n} portion${n === 1 ? '' : 's'}`}>
                             ×{n}
                           </span>
@@ -429,7 +429,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
 
           {(expressMode ? sauces.length > 0 : step.id === 'sauces') && (
             <div className="space-y-2">
-              {expressMode && <p className="border-t border-white/10 pt-3 text-[11px] font-black uppercase tracking-wider text-amber-300">🥫 Complimentary Sauces</p>}
+              {expressMode && <p className="border-t border-white/10 pt-3 text-[11px] font-black uppercase tracking-wider text-[#F7CC63]">🥫 Complimentary Sauces</p>}
               <p className="text-[11px] text-white/50">Sauces are free.</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {sauces.map((s) => (
@@ -443,11 +443,11 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
 
           {(expressMode ? product.mealEligible : step.id === 'meal') && (
             <div className="space-y-3">
-              {expressMode && <p className="border-t border-white/10 pt-3 text-[11px] font-black uppercase tracking-wider text-amber-300">🥤 Meal Deal Upgrade</p>}
+              {expressMode && <p className="border-t border-white/10 pt-3 text-[11px] font-black uppercase tracking-wider text-[#F7CC63]">🥤 Meal Deal Upgrade</p>}
               <button
                 type="button"
                 onClick={() => setMeal((v) => !v)}
-                className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-4 text-left transition ${meal ? 'border-amber-300 bg-amber-400 text-ink' : 'border-white/10 bg-white/5 hover:bg-white/10'}`}
+                className={`flex w-full items-center justify-between gap-3 rounded-2xl border p-4 text-left transition ${meal ? 'border-[#F7CC63] bg-[#F5C044] text-ink' : 'border-white/10 bg-white/5 hover:bg-white/10'}`}
               >
                 <span>
                   <span className="block text-base font-black">Make It A Meal</span>
@@ -484,7 +484,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
         </div>
 
         {/* Footer: Close · Previous · Next · Add — Add is always available */}
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 bg-slate-900 p-3 sm:p-4">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-white/10 bg-[#0E291E] p-3 sm:p-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-rose-500/50 px-4 py-3 text-xs font-black uppercase tracking-wider text-rose-300 hover:bg-rose-500/10">
             Close
           </button>

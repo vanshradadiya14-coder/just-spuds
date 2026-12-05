@@ -56,7 +56,7 @@ export default function CashMovementModal({ kind, staffName, onClose, onDone }: 
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-label={copy.title}>
-      <div className="w-full max-w-sm space-y-3 rounded-3xl border border-white/15 bg-slate-900 p-5 text-white shadow-2xl font-body">
+      <div className="w-full max-w-sm space-y-3 rounded-3xl border border-white/15 bg-[#0E291E] p-5 text-white shadow-2xl font-body">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="text-base font-black">{copy.title}</h3>
@@ -92,7 +92,7 @@ export default function CashMovementModal({ kind, staffName, onClose, onDone }: 
 
         <div className="flex flex-wrap gap-1.5">
           {copy.reasons.map((r) => (
-            <button key={r} type="button" onClick={() => setReason(r)} className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${reason === r ? 'bg-amber-400 text-ink' : 'bg-white/5 text-white/75 hover:bg-white/10'}`}>
+            <button key={r} type="button" onClick={() => setReason(r)} className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${reason === r ? 'bg-[#F5C044] text-ink' : 'bg-white/5 text-white/75 hover:bg-white/10'}`}>
               {r}
             </button>
           ))}
@@ -103,10 +103,10 @@ export default function CashMovementModal({ kind, staffName, onClose, onDone }: 
           maxLength={80}
           onChange={(e) => setReason(e.target.value)}
           placeholder="Reason (required)"
-          className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm text-white placeholder-white/30 focus:border-amber-400 focus:outline-none"
+          className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm text-white placeholder-white/30 focus:border-[#F5C044] focus:outline-none"
         />
 
-        <button type="button" disabled={!valid} onClick={submit} className="w-full rounded-2xl bg-amber-400 py-3.5 text-xs font-black uppercase tracking-wider text-ink hover:bg-amber-300 disabled:opacity-40">
+        <button type="button" disabled={!valid} onClick={submit} className="w-full rounded-2xl bg-[#F5C044] py-3.5 text-xs font-black uppercase tracking-wider text-ink hover:bg-[#F7CC63] disabled:opacity-40">
           Record {pence > 0 ? gbp(pence) : ''} &amp; open drawer
         </button>
       </div>

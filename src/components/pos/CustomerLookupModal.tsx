@@ -56,7 +56,7 @@ export default function CustomerLookupModal({ onClose, onAttach }: CustomerLooku
 
   return (
     <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md">
-      <div className="w-full max-w-md rounded-3xl border border-white/20 bg-slate-900 p-5 shadow-2xl space-y-3 text-white font-body">
+      <div className="w-full max-w-md rounded-3xl border border-white/20 bg-[#0E291E] p-5 shadow-2xl space-y-3 text-white font-body">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
           <h3 className="font-bold text-sm text-white">👤 Attach Customer</h3>
           <button type="button" onClick={onClose} className="text-white/60 hover:text-white" aria-label="Close customer lookup">
@@ -70,7 +70,7 @@ export default function CustomerLookupModal({ onClose, onAttach }: CustomerLooku
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Phone number or name…"
-          className="w-full rounded-xl border border-white/10 bg-black/60 px-3 py-2.5 text-sm text-white placeholder-white/30 focus:border-amber-400 focus:outline-none"
+          className="w-full rounded-xl border border-white/10 bg-black/60 px-3 py-2.5 text-sm text-white placeholder-white/30 focus:border-[#F5C044] focus:outline-none"
         />
 
         <ul className="space-y-1.5 max-h-72 overflow-y-auto">
@@ -84,7 +84,7 @@ export default function CustomerLookupModal({ onClose, onAttach }: CustomerLooku
               <button
                 type="button"
                 onClick={() => onAttach(c)}
-                className="w-full rounded-xl border border-white/10 bg-black/40 p-3 text-left hover:border-amber-400 hover:bg-amber-400/10 transition"
+                className="w-full rounded-xl border border-white/10 bg-black/40 p-3 text-left hover:border-[#F5C044] hover:bg-[#F5C044]/10 transition"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-white">{c.name}</span>
@@ -108,13 +108,13 @@ export default function CustomerLookupModal({ onClose, onAttach }: CustomerLooku
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Customer name"
-                className="flex-1 rounded-lg border border-white/10 bg-black/60 px-2.5 py-1.5 text-xs text-white focus:border-amber-400 focus:outline-none"
+                className="flex-1 rounded-lg border border-white/10 bg-black/60 px-2.5 py-1.5 text-xs text-white focus:border-[#F5C044] focus:outline-none"
               />
               <button
                 type="button"
                 disabled={!canCreate}
                 onClick={() => onAttach({ name: newName.trim(), phone: query.trim(), visits: 0, lifetimeSpendPence: 0 })}
-                className="rounded-lg bg-amber-400 px-3 text-xs font-black text-ink hover:bg-amber-300 disabled:opacity-40"
+                className="rounded-lg bg-[#F5C044] px-3 text-xs font-black text-ink hover:bg-[#F7CC63] disabled:opacity-40"
               >
                 Add
               </button>

@@ -65,9 +65,9 @@ export default function PairDeviceScreen({ portal, onDone }: { portal: 'pos' | '
   }
 
   return (
-    <form onSubmit={submit} className="w-full max-w-sm rounded-3xl border border-amber-500/30 bg-slate-900/95 p-5 sm:p-6 shadow-2xl backdrop-blur-xl space-y-3.5 font-body text-slate-100">
+    <form onSubmit={submit} className="w-full max-w-sm rounded-3xl border border-[#D9A430]/30 bg-[#0E291E]/95 p-5 sm:p-6 shadow-2xl backdrop-blur-xl space-y-3.5 font-body text-slate-100">
       <div className="text-center">
-        <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-amber-400 text-2xl shadow-lg ring-2 ring-amber-400/50">🔗</div>
+        <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-[#F5C044] text-2xl shadow-lg ring-2 ring-[#F5C044]/50">🔗</div>
         <h1 className="text-lg sm:text-xl font-black text-white uppercase tracking-wider">Pair this device</h1>
         <p className="mt-1 text-[11px] text-slate-400 leading-snug">
           Staff PINs only work on devices the shop has paired. Ask a manager for a pairing code — they make one in
@@ -76,7 +76,7 @@ export default function PairDeviceScreen({ portal, onDone }: { portal: 'pos' | '
       </div>
 
       <label className="block">
-        <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-300 mb-1">Pairing code</span>
+        <span className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63] mb-1">Pairing code</span>
         <input
           value={code}
           onChange={(e) => {
@@ -89,7 +89,7 @@ export default function PairDeviceScreen({ portal, onDone }: { portal: 'pos' | '
           spellCheck={false}
           placeholder="XXXX-XXXX"
           aria-label="Pairing code"
-          className="w-full rounded-xl border border-amber-400/40 bg-black/60 px-3 py-2.5 text-center font-mono text-xl tracking-[0.3em] text-white placeholder:text-slate-600 focus:border-amber-400 focus:outline-none"
+          className="w-full rounded-xl border border-[#F5C044]/40 bg-black/60 px-3 py-2.5 text-center font-mono text-xl tracking-[0.3em] text-white placeholder:text-slate-600 focus:border-[#F5C044] focus:outline-none"
         />
       </label>
 
@@ -99,7 +99,7 @@ export default function PairDeviceScreen({ portal, onDone }: { portal: 'pos' | '
           value={name}
           onChange={(e) => setName(e.target.value.slice(0, 60))}
           placeholder="e.g. Front counter till"
-          className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+          className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-[#F5C044] focus:outline-none"
         />
       </label>
 
@@ -109,7 +109,7 @@ export default function PairDeviceScreen({ portal, onDone }: { portal: 'pos' | '
           <select
             value={use}
             onChange={(e) => setUse(e.target.value as DeviceUse)}
-            className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+            className="w-full rounded-xl border border-white/15 bg-black/50 px-3 py-2 text-sm text-white focus:border-[#F5C044] focus:outline-none"
           >
             {USES.map((u) => (
               <option key={u.value} value={u.value}>
@@ -129,7 +129,7 @@ export default function PairDeviceScreen({ portal, onDone }: { portal: 'pos' | '
       <button
         type="submit"
         disabled={busy}
-        className="w-full rounded-2xl bg-amber-400 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:bg-amber-300 transition disabled:opacity-60"
+        className="w-full rounded-2xl bg-[#F5C044] py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:bg-[#F7CC63] transition disabled:opacity-60"
       >
         {busy ? 'Pairing…' : 'Pair device →'}
       </button>

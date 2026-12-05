@@ -37,7 +37,7 @@ export default function InstallAppButton({ className }: { className?: string }) 
         onClick={handleInstallClick}
         className={
           className ||
-          'inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/15 px-3 py-1.5 font-body text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-ink transition shadow-sm'
+          'inline-flex items-center gap-1.5 rounded-xl border border-[#F5C044]/40 bg-[#F5C044]/15 px-3 py-1.5 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044] hover:text-ink transition shadow-sm'
         }
         title="Install as dedicated Desktop Software / Till App"
       >
@@ -48,7 +48,7 @@ export default function InstallAppButton({ className }: { className?: string }) 
       {/* Instructions Modal if browser requires manual omnibox install */}
       {showModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-md rounded-3xl border border-amber-400/40 bg-slate-900 p-6 text-white shadow-2xl font-body">
+          <div className="relative w-full max-w-md rounded-3xl border border-[#F5C044]/40 bg-[#0E291E] p-6 text-white shadow-2xl font-body">
             <button
               type="button"
               onClick={() => setShowModal(false)}
@@ -58,12 +58,12 @@ export default function InstallAppButton({ className }: { className?: string }) 
             </button>
 
             <div className="mb-4 flex items-center gap-3">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-amber-400 text-2xl text-ink font-black">
+              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#F5C044] text-2xl text-ink font-black">
                 🥔
               </div>
               <div>
                 <h3 className="text-lg font-bold text-white">Install Just Spuds</h3>
-                <p className="text-xs text-amber-400 font-semibold">Dedicated Standalone Mode</p>
+                <p className="text-xs text-[#F5C044] font-semibold">Dedicated Standalone Mode</p>
               </div>
             </div>
 
@@ -73,25 +73,25 @@ export default function InstallAppButton({ className }: { className?: string }) 
 
             <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-xs">
               <div className="flex items-start gap-2.5">
-                <span className="font-bold text-amber-400 text-sm">1.</span>
+                <span className="font-bold text-[#F5C044] text-sm">1.</span>
                 <div>
                   <p className="font-bold text-white">Browser Address Bar Icon</p>
                   <p className="text-slate-400">
                     Look at the far right of your address bar (next to the star ⭐). Click the{' '}
-                    <span className="font-mono bg-white/10 px-1 py-0.5 rounded text-amber-300">💻 (Install)</span> monitor icon.
+                    <span className="font-mono bg-white/10 px-1 py-0.5 rounded text-[#F7CC63]">💻 (Install)</span> monitor icon.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-start gap-2.5 border-t border-white/10 pt-2.5">
-                <span className="font-bold text-amber-400 text-sm">2.</span>
+                <span className="font-bold text-[#F5C044] text-sm">2.</span>
                 <div>
                   <p className="font-bold text-white">Chrome / Edge Menu (⋮)</p>
                   <p className="text-slate-400">
                     Click the 3 vertical dots in the top-right corner &rarr;{' '}
                     <span className="text-white font-semibold">Save and share</span> /{' '}
                     <span className="text-white font-semibold">Apps</span> &rarr;{' '}
-                    <span className="text-amber-300 font-semibold">Install Just Spuds...</span>
+                    <span className="text-[#F7CC63] font-semibold">Install Just Spuds...</span>
                   </p>
                 </div>
               </div>
@@ -100,7 +100,7 @@ export default function InstallAppButton({ className }: { className?: string }) 
             <button
               type="button"
               onClick={() => setShowModal(false)}
-              className="mt-5 w-full rounded-2xl bg-amber-400 py-2.5 text-xs font-black uppercase tracking-wider text-ink hover:bg-amber-300 transition"
+              className="mt-5 w-full rounded-2xl bg-[#F5C044] py-2.5 text-xs font-black uppercase tracking-wider text-ink hover:bg-[#F7CC63] transition"
             >
               Got it, thanks!
             </button>

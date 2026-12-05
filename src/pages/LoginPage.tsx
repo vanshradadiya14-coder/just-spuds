@@ -224,19 +224,19 @@ export default function LoginPage() {
      ========================================================================= */
   if (portalMode === 'pos') {
     return (
-      <div className="relative h-[100dvh] w-screen overflow-hidden flex flex-col justify-between items-center bg-slate-950 font-body text-slate-100 select-none p-3 sm:p-4">
+      <div className="relative h-[100dvh] w-screen overflow-hidden flex flex-col justify-between items-center bg-[#081A12] font-body text-slate-100 select-none p-3 sm:p-4">
         <FixedAmbientBackdrop variant="portal" />
 
         {/* TOP STATUS BAR */}
         <header className="relative z-10 w-full flex items-center justify-between border-b border-white/10 pb-2 px-2 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-amber-400 text-xl font-black text-ink shadow-sm">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F5C044] text-xl font-black text-ink shadow-sm">
               🥔
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-display text-sm font-black tracking-wider text-white">JUST SPUDS</span>
-                <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300 border border-amber-400/30">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span className="whitespace-nowrap font-display text-sm font-black tracking-wider text-white">JUST SPUDS</span>
+                <span className="hidden sm:inline rounded bg-[#F5C044]/20 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#F7CC63] border border-[#F5C044]/30">
                   IN-STORE POS REGISTER
                 </span>
                 <span
@@ -249,14 +249,14 @@ export default function LoginPage() {
                   {terminalEnrolled ? '✓ Shop device' : '🔒 Not a shop device yet'}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-400">
-                {getLocalDeviceName()} &bull; Market Square, Aylesbury
+              <p className="truncate text-[11px] text-slate-400">
+                {getLocalDeviceName()}<span className="hidden sm:inline"> &bull; Market Square, Aylesbury</span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs text-amber-300">
+          <div className="flex shrink-0 items-center gap-3">
+            <div className="hidden sm:flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs text-[#F7CC63]">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
               <span>{timeStr}</span>
             </div>
@@ -269,10 +269,10 @@ export default function LoginPage() {
           {needsPairing ? (
             <PairDeviceScreen portal="pos" onDone={() => setPaired(true)} />
           ) : (
-          <div className="w-full max-w-sm rounded-3xl border border-amber-500/30 bg-slate-900/95 p-4 sm:p-6 shadow-2xl backdrop-blur-xl flex flex-col justify-center">
+          <div className="w-full max-w-sm rounded-3xl border border-[#D9A430]/30 bg-[#0E291E]/95 p-4 sm:p-6 shadow-2xl backdrop-blur-xl flex flex-col justify-center">
             {/* Terminal Title */}
             <div className="text-center mb-3">
-              <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-amber-400 text-2xl shadow-lg ring-2 ring-amber-400/50">
+              <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-[#F5C044] text-2xl shadow-lg ring-2 ring-[#F5C044]/50">
                 👨‍🍳
               </div>
               <h1 className="text-lg sm:text-xl font-black text-white uppercase tracking-wider">
@@ -308,8 +308,8 @@ export default function LoginPage() {
                     key={idx}
                     className={`h-3.5 w-3.5 rounded-full border-2 transition-all duration-150 ${
                       filled
-                        ? 'border-amber-400 bg-amber-400 shadow-glow scale-110'
-                        : 'border-slate-600 bg-slate-800'
+                        ? 'border-[#F5C044] bg-[#F5C044] shadow-glow scale-110'
+                        : 'border-slate-600 bg-[#163829]'
                     }`}
                   />
                 )
@@ -331,7 +331,7 @@ export default function LoginPage() {
                     key={num}
                     type="button"
                     onClick={() => handleKeypadPress(num)}
-                    className="h-11 sm:h-12 rounded-2xl border border-white/10 bg-slate-800/80 font-mono text-lg sm:text-xl font-black text-white hover:bg-slate-700 active:scale-95 active:bg-amber-400 active:text-slate-950 transition shadow-sm"
+                    className="h-11 sm:h-12 rounded-2xl border border-white/10 bg-[#163829]/80 font-mono text-lg sm:text-xl font-black text-white hover:bg-[#1D4433] active:scale-95 active:bg-[#F5C044] active:text-slate-950 transition shadow-sm"
                   >
                     {num}
                   </button>
@@ -346,14 +346,14 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => handleKeypadPress('0')}
-                  className="h-11 sm:h-12 rounded-2xl border border-white/10 bg-slate-800/80 font-mono text-lg sm:text-xl font-black text-white hover:bg-slate-700 active:scale-95 active:bg-amber-400 active:text-slate-950 transition shadow-sm"
+                  className="h-11 sm:h-12 rounded-2xl border border-white/10 bg-[#163829]/80 font-mono text-lg sm:text-xl font-black text-white hover:bg-[#1D4433] active:scale-95 active:bg-[#F5C044] active:text-slate-950 transition shadow-sm"
                 >
                   0
                 </button>
                 <button
                   type="button"
                   onClick={handleBackspace}
-                  className="h-11 sm:h-12 rounded-2xl border border-white/10 bg-slate-800/80 font-body text-sm font-bold text-amber-300 hover:bg-slate-700 active:scale-95 transition"
+                  className="h-11 sm:h-12 rounded-2xl border border-white/10 bg-[#163829]/80 font-body text-sm font-bold text-[#F7CC63] hover:bg-[#1D4433] active:scale-95 transition"
                   title="Backspace"
                 >
                   ⌫
@@ -363,7 +363,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={pin.length < 4}
-                className="w-full rounded-2xl bg-amber-400 py-2.5 sm:py-3 font-body text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:bg-amber-300 active:scale-[0.99] transition mt-2 disabled:opacity-40"
+                className="w-full rounded-2xl bg-[#F5C044] py-2.5 sm:py-3 font-body text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:bg-[#F7CC63] active:scale-[0.99] transition mt-2 disabled:opacity-40"
               >
                 {verifying
                   ? 'Checking…'
@@ -392,12 +392,12 @@ export default function LoginPage() {
      ========================================================================= */
   if (portalMode === 'admin') {
     return (
-      <div className="relative h-[100dvh] w-screen overflow-hidden flex flex-col justify-between items-center bg-slate-950 font-body text-slate-100 select-none p-4">
+      <div className="relative h-[100dvh] w-screen overflow-hidden flex flex-col justify-between items-center bg-[#081A12] font-body text-slate-100 select-none p-4">
         <FixedAmbientBackdrop variant="portal" />
 
         <header className="relative z-10 w-full flex items-center justify-between border-b border-white/10 pb-2 px-2 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-amber-400 text-xl font-black text-ink shadow-sm">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#F5C044] text-xl font-black text-ink shadow-sm">
               🛡️
             </div>
             <div>
@@ -410,7 +410,7 @@ export default function LoginPage() {
               <p className="text-[11px] text-slate-400">Owner and managers &bull; locks after 15 minutes idle</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs text-amber-300">
+          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-1 font-mono text-xs text-[#F7CC63]">
             <span>{timeStr}</span>
           </div>
         </header>
@@ -419,9 +419,9 @@ export default function LoginPage() {
           {needsPairing ? (
             <PairDeviceScreen portal="admin" onDone={() => setPaired(true)} />
           ) : (
-          <div className="w-full max-w-sm rounded-3xl border border-amber-500/30 bg-slate-900/95 p-6 shadow-2xl backdrop-blur-xl flex flex-col justify-center">
+          <div className="w-full max-w-sm rounded-3xl border border-[#D9A430]/30 bg-[#0E291E]/95 p-6 shadow-2xl backdrop-blur-xl flex flex-col justify-center">
             <div className="text-center mb-4">
-              <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-amber-400 text-2xl shadow-lg ring-2 ring-amber-400/50">
+              <div className="mx-auto mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-[#F5C044] text-2xl shadow-lg ring-2 ring-[#F5C044]/50">
                 🔒
               </div>
               <h1 className="text-xl font-black text-white uppercase tracking-wider">Back office</h1>
@@ -431,7 +431,7 @@ export default function LoginPage() {
             </div>
 
             {currentUser && !isAdminConsoleRole(currentUser.role) && (
-              <div className="mb-3 rounded-xl border border-amber-500/40 bg-amber-950/50 p-2 text-center text-[11px] text-amber-200">
+              <div className="mb-3 rounded-xl border border-[#D9A430]/40 bg-[#0A1F17]/50 p-2 text-center text-[11px] text-[#EFE0B0]">
                 ⚠️ Currently signed in on till as <strong>{currentUser.name} ({currentUser.role})</strong>. Only an Admin PIN can unlock this console.
               </div>
             )}
@@ -449,8 +449,8 @@ export default function LoginPage() {
                   key={idx}
                   className={`h-3.5 w-3.5 rounded-full border-2 transition-all duration-150 ${
                     pin.length > idx
-                      ? 'border-amber-400 bg-amber-400 shadow-glow scale-110'
-                      : 'border-slate-600 bg-slate-800'
+                      ? 'border-[#F5C044] bg-[#F5C044] shadow-glow scale-110'
+                      : 'border-slate-600 bg-[#163829]'
                   }`}
                 />
               ))}
@@ -465,7 +465,7 @@ export default function LoginPage() {
                     onChange={(e) => setPasskey(e.target.value)}
                     placeholder="Admin Master Passkey (Required)"
                     aria-label="Admin Master Passkey"
-                    className="w-full rounded-xl border border-amber-400/40 bg-slate-950 px-3 py-2 text-center font-mono text-xs text-white focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-[#F5C044]/40 bg-[#081A12] px-3 py-2 text-center font-mono text-xs text-white focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
               )}
@@ -476,7 +476,7 @@ export default function LoginPage() {
                     key={num}
                     type="button"
                     onClick={() => handleKeypadPress(num)}
-                    className="h-11 rounded-2xl border border-white/10 bg-slate-800/80 font-mono text-xl font-bold text-white hover:bg-slate-700 active:scale-95 active:bg-amber-400 active:text-slate-950 transition"
+                    className="h-11 rounded-2xl border border-white/10 bg-[#163829]/80 font-mono text-xl font-bold text-white hover:bg-[#1D4433] active:scale-95 active:bg-[#F5C044] active:text-slate-950 transition"
                   >
                     {num}
                   </button>
@@ -491,14 +491,14 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => handleKeypadPress('0')}
-                  className="h-11 rounded-2xl border border-white/10 bg-slate-800/80 font-mono text-xl font-bold text-white hover:bg-slate-700 active:scale-95 active:bg-amber-400 active:text-slate-950 transition"
+                  className="h-11 rounded-2xl border border-white/10 bg-[#163829]/80 font-mono text-xl font-bold text-white hover:bg-[#1D4433] active:scale-95 active:bg-[#F5C044] active:text-slate-950 transition"
                 >
                   0
                 </button>
                 <button
                   type="button"
                   onClick={handleBackspace}
-                  className="h-11 rounded-2xl border border-white/10 bg-slate-800/80 font-body text-sm font-bold text-amber-300 hover:bg-slate-700 active:scale-95 transition"
+                  className="h-11 rounded-2xl border border-white/10 bg-[#163829]/80 font-body text-sm font-bold text-[#F7CC63] hover:bg-[#1D4433] active:scale-95 transition"
                 >
                   ⌫
                 </button>
@@ -507,7 +507,7 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={pin.length < 4}
-                className="w-full rounded-2xl bg-amber-400 py-3 font-body text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:bg-amber-300 transition mt-2 disabled:opacity-40"
+                className="w-full rounded-2xl bg-[#F5C044] py-3 font-body text-xs font-black uppercase tracking-wider text-slate-950 shadow-glow hover:bg-[#F7CC63] transition mt-2 disabled:opacity-40"
               >
                 {verifying ? 'Checking…' : <>Open back office &rarr;</>}
               </button>

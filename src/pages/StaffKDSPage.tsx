@@ -268,7 +268,7 @@ export default function StaffKDSPage() {
       <div className="relative min-h-screen bg-portal-dark text-slate-100 flex flex-col items-center justify-center p-4 overflow-hidden">
         {/* Dynamic High-Tech Portal Ambient Engine */}
         <FixedAmbientBackdrop variant="portal" />
-        <div className="pointer-events-none absolute h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-amber-500/20 via-emerald-500/10 to-transparent blur-[120px]" />
+        <div className="pointer-events-none absolute h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-[#D9A430]/20 via-emerald-500/10 to-transparent blur-[120px]" />
 
         <div className="relative z-10 mb-6 flex items-center gap-3">
           <Link
@@ -280,7 +280,7 @@ export default function StaffKDSPage() {
           </Link>
           <Link
             to="/admin"
-            className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/10 px-4 py-2 font-body text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-ink transition backdrop-blur-md"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#F5C044]/40 bg-[#F5C044]/10 px-4 py-2 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044] hover:text-ink transition backdrop-blur-md"
           >
             <span>⚙️</span>
             <span>Back office</span>
@@ -297,8 +297,8 @@ export default function StaffKDSPage() {
           </div>
         )}
 
-        <div className="relative z-10 w-full max-w-sm rounded-3xl border border-amber-400/40 bg-slate-900/90 backdrop-blur-xl p-8 shadow-2xl text-center ring-1 ring-amber-400/20">
-          <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-amber-400 text-3xl shadow-glow">
+        <div className="relative z-10 w-full max-w-sm rounded-3xl border border-[#F5C044]/40 bg-[#0E291E]/90 backdrop-blur-xl p-8 shadow-2xl text-center ring-1 ring-[#F5C044]/20">
+          <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-[#F5C044] text-3xl shadow-glow">
             👨‍🍳
           </div>
           <h1 className="display text-2xl text-white font-bold">Kitchen Display Terminal</h1>
@@ -314,7 +314,7 @@ export default function StaffKDSPage() {
               onChange={(e) => setPinInput(e.target.value)}
               placeholder="••••"
               autoFocus
-              className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-center font-mono text-3xl tracking-[0.5em] text-white focus:border-amber-400 focus:outline-none"
+              className="w-full rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-center font-mono text-3xl tracking-[0.5em] text-white focus:border-[#F5C044] focus:outline-none"
             />
 
             {/* Numeric Keypad Buttons */}
@@ -360,7 +360,7 @@ export default function StaffKDSPage() {
 
             <button
               type="submit"
-              className="w-full rounded-full bg-amber-400 py-3.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-amber-300 transition"
+              className="w-full rounded-full bg-[#F5C044] py-3.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition"
             >
               Sign In to Kitchen Display →
             </button>
@@ -412,16 +412,16 @@ export default function StaffKDSPage() {
         {/* STAFF DEDICATED TOP BAR */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/10 pb-3 mb-4">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-amber-400 text-xl text-ink shadow-glow">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#F5C044] text-xl text-ink shadow-glow">
               👨‍🍳
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h1 className="display text-lg sm:text-2xl text-white font-bold tracking-wide">
-                  <span className="hidden xl:inline">JUST SPUDS &bull; </span>KITCHEN DISPLAY
+                  <span className="hidden 2xl:inline">JUST SPUDS &bull; </span>KITCHEN DISPLAY
                 </h1>
                 {hasRole(user, MANAGEMENT_ROLES) ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 border border-amber-500/40 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#D9A430]/20 border border-[#D9A430]/40 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#F7CC63]">
                     👑 Store Manager
                   </span>
                 ) : (
@@ -438,9 +438,9 @@ export default function StaffKDSPage() {
           </div>
 
           {/* Header Action Tools — the everyday ones; the rest sit under "More". */}
-          <div className="flex flex-wrap items-center gap-2 [&>*]:shrink-0">
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end [&>*]:shrink-0">
             {/* Live Clock */}
-            <div className="hidden sm:block rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs font-bold text-amber-300">
+            <div className="hidden sm:block rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs font-bold text-[#F7CC63]">
               🕒 {currentTime.toLocaleTimeString()}
             </div>
 
@@ -450,7 +450,7 @@ export default function StaffKDSPage() {
             <button
               type="button"
               onClick={() => setIsCreateManualOrderOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-1.5 font-body text-xs font-black text-ink shadow hover:bg-amber-300 transition active:scale-95 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5C044] px-3.5 py-1.5 font-body text-xs font-black text-ink shadow hover:bg-[#F7CC63] transition active:scale-95 whitespace-nowrap"
               title="Directly enter a phone-in or walk-in till order into KDS"
             >
               <span aria-hidden>📝</span>
@@ -474,7 +474,7 @@ export default function StaffKDSPage() {
               <button
                 type="button"
                 onClick={handleOpenPauseModal}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3.5 py-1.5 font-body text-xs font-bold text-amber-300 hover:bg-amber-400 hover:text-ink transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5C044]/40 bg-[#D9A430]/10 px-3.5 py-1.5 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044] hover:text-ink transition"
                 title="Pause incoming online orders with a reason & duration"
               >
                 <span>⏸️</span>
@@ -517,7 +517,7 @@ export default function StaffKDSPage() {
                 onClick={() => setIsMoreOpen((v) => !v)}
                 className={cx(
                   'inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-body text-xs font-bold transition',
-                  isMoreOpen ? 'border-amber-400 bg-amber-400 text-ink' : 'border-white/20 bg-white/5 text-white hover:bg-white/15',
+                  isMoreOpen ? 'border-[#F5C044] bg-[#F5C044] text-ink' : 'border-white/20 bg-white/5 text-white hover:bg-white/15',
                 )}
                 aria-haspopup="menu"
                 aria-expanded={isMoreOpen}
@@ -531,7 +531,7 @@ export default function StaffKDSPage() {
                       <span aria-hidden>🥔</span> Open counter till
                     </Link>
                     {hasRole(user, MANAGEMENT_ROLES) && (
-                      <Link role="menuitem" to="/admin" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-amber-300 hover:bg-white/10">
+                      <Link role="menuitem" to="/admin" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold text-[#F7CC63] hover:bg-white/10">
                         <span aria-hidden>📊</span> Admin console
                       </Link>
                     )}
@@ -571,7 +571,7 @@ export default function StaffKDSPage() {
 
         {/* ACTIVE KITCHEN PAUSE ALERT BANNER */}
         {kitchenPause.isPaused && (
-          <div className="mb-5 rounded-2xl border border-rose-500/50 bg-gradient-to-r from-rose-950 via-slate-900 to-rose-950 p-4 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-3 animate-fade-in">
+          <div className="mb-5 rounded-2xl border border-rose-500/50 bg-gradient-to-r from-rose-950 via-[#0E291E] to-rose-950 p-4 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-3 animate-fade-in">
             <div className="flex items-start md:items-center gap-3">
               <span className="text-3xl shrink-0 mt-0.5 md:mt-0">⏸️</span>
               <div>
@@ -626,7 +626,7 @@ export default function StaffKDSPage() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search order #, customer, item..."
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none"
+                    className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                   />
                   {searchQuery && (
                     <button
@@ -643,7 +643,7 @@ export default function StaffKDSPage() {
                   onClick={() => setActiveTab(activeTab === 'stock' ? 'active' : 'stock')}
                   className={cx(
                     'shrink-0 whitespace-nowrap rounded-xl px-4 py-2 font-body text-xs font-black uppercase tracking-wider transition shadow-glow',
-                    activeTab === 'stock' ? 'bg-amber-400 text-ink' : 'bg-white/10 text-white hover:bg-white/20'
+                    activeTab === 'stock' ? 'bg-[#F5C044] text-ink' : 'bg-white/10 text-white hover:bg-white/20'
                   )}
                 >
                   📦 86 Items / Stock
@@ -663,7 +663,7 @@ export default function StaffKDSPage() {
                       className={cx(
                         'rounded-xl border px-3 py-1.5 font-body text-xs font-bold transition flex items-center gap-1.5',
                         stationFilter === st.id
-                          ? 'border-amber-400 bg-amber-400 text-ink font-black shadow'
+                          ? 'border-[#F5C044] bg-[#F5C044] text-ink font-black shadow'
                           : 'border-white/10 bg-white/5 text-white/75 hover:bg-white/10 hover:text-white'
                       )}
                     >
@@ -755,11 +755,11 @@ export default function StaffKDSPage() {
                 
                 {/* Column 1: NEW / PENDING */}
                 <div className="min-w-0 flex flex-col gap-4 lg:border-r lg:border-white/10 lg:pr-4 xl:pr-5">
-                  <div className="flex items-center justify-between sticky top-0 bg-slate-950 py-2 z-10">
-                    <h3 className="font-display text-lg font-bold text-amber-400 flex items-center gap-2">
+                  <div className="flex items-center justify-between sticky top-0 bg-[#081A12] py-2 z-10">
+                    <h3 className="font-display text-lg font-bold text-[#F5C044] flex items-center gap-2">
                       📝 New &amp; Pending
                     </h3>
-                    <span className="bg-amber-400/20 text-amber-300 rounded-full px-2.5 py-0.5 text-xs font-black">
+                    <span className="bg-[#F5C044]/20 text-[#F7CC63] rounded-full px-2.5 py-0.5 text-xs font-black">
                       {newOrders.length}
                     </span>
                   </div>
@@ -782,7 +782,7 @@ export default function StaffKDSPage() {
 
                 {/* Column 2: IN PREP / OVEN */}
                 <div className="min-w-0 flex flex-col gap-4 lg:border-r lg:border-white/10 lg:pr-4 xl:pr-5">
-                  <div className="flex items-center justify-between sticky top-0 bg-slate-950 py-2 z-10">
+                  <div className="flex items-center justify-between sticky top-0 bg-[#081A12] py-2 z-10">
                     <h3 className="font-display text-lg font-bold text-orange-400 flex items-center gap-2">
                       🍳 In Oven (Baking)
                     </h3>
@@ -809,7 +809,7 @@ export default function StaffKDSPage() {
 
                 {/* Column 3: READY / DISPATCH */}
                 <div className="min-w-0 flex flex-col gap-4 lg:border-r lg:border-white/10 lg:pr-4 xl:pr-5">
-                  <div className="flex items-center justify-between sticky top-0 bg-slate-950 py-2 z-10">
+                  <div className="flex items-center justify-between sticky top-0 bg-[#081A12] py-2 z-10">
                     <h3 className="font-display text-lg font-bold text-emerald-400 flex items-center gap-2">
                       🛵 Ready for Dispatch
                     </h3>
@@ -836,7 +836,7 @@ export default function StaffKDSPage() {
 
                 {/* Column 4: COMPLETED */}
                 <div className="min-w-0 flex flex-col gap-4">
-                  <div className="flex items-center justify-between sticky top-0 bg-slate-950 py-2 z-10">
+                  <div className="flex items-center justify-between sticky top-0 bg-[#081A12] py-2 z-10">
                     <h3 className="font-display text-lg font-bold text-slate-400 flex items-center gap-2">
                       ✓ Completed (Recent)
                     </h3>
@@ -891,7 +891,7 @@ export default function StaffKDSPage() {
       {/* REJECT & AUTOMATIC REFUND MODAL */}
       {rejectingOrder && (
         <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="w-full max-w-lg rounded-3xl border border-red-500/50 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 p-6 sm:p-8 shadow-2xl text-slate-100 space-y-6">
+          <div className="w-full max-w-lg rounded-3xl border border-red-500/50 bg-gradient-to-b from-[#0E291E] via-[#0E291E] to-[#081A12] p-6 sm:p-8 shadow-2xl text-slate-100 space-y-6">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-red-500/20 border border-red-500/40 text-2xl text-red-400 shadow-glow">
@@ -902,7 +902,7 @@ export default function StaffKDSPage() {
                     Reject Order #{rejectingOrder.shortId}
                   </h2>
                   <p className="font-body text-xs text-white/60">
-                    {rejectingOrder.customer.name} &bull; Total: <strong className="text-amber-400">{gbp(rejectingOrder.payment.total)}</strong>
+                    {rejectingOrder.customer.name} &bull; Total: <strong className="text-[#F5C044]">{gbp(rejectingOrder.payment.total)}</strong>
                   </p>
                 </div>
               </div>
@@ -916,10 +916,10 @@ export default function StaffKDSPage() {
             </div>
 
             {/* Cancellation Notice Banner */}
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-950/30 p-3.5 flex items-center gap-3 text-xs text-amber-200">
+            <div className="rounded-2xl border border-[#D9A430]/40 bg-[#0A1F17]/30 p-3.5 flex items-center gap-3 text-xs text-[#EFE0B0]">
               <span className="text-2xl">ℹ️</span>
               <div>
-                <p className="font-bold text-amber-300">
+                <p className="font-bold text-[#F7CC63]">
                   {rejectingOrder.payment.status === 'paid' ? '100% Customer Refund' : 'No Online Payment Collected'}
                 </p>
                 <p className="text-[11px] text-white/70 mt-0.5">
@@ -932,7 +932,7 @@ export default function StaffKDSPage() {
 
             {/* Rejection Reason Selector */}
             <div>
-              <label className="block font-body text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+              <label className="block font-body text-xs font-bold uppercase tracking-wider text-[#F7CC63] mb-2">
                 1. Select Reason for Rejection:
               </label>
               <div className="space-y-2">
@@ -959,7 +959,7 @@ export default function StaffKDSPage() {
 
             {/* Custom / Live Explanation */}
             <div>
-              <label className="block font-body text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">
+              <label className="block font-body text-xs font-bold uppercase tracking-wider text-[#F7CC63] mb-1.5">
                 2. Customer Notification Note:
               </label>
               <textarea
@@ -996,7 +996,7 @@ export default function StaffKDSPage() {
       {/* STAFF PAUSE ORDER MODAL */}
       {isPauseModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/80 backdrop-blur-md animate-fade-in">
-          <div className="w-full max-w-lg rounded-3xl border border-rose-500/40 bg-gradient-to-b from-slate-900 to-slate-950 p-6 sm:p-8 shadow-2xl text-slate-100 space-y-6">
+          <div className="w-full max-w-lg rounded-3xl border border-rose-500/40 bg-gradient-to-b from-[#0E291E] to-[#081A12] p-6 sm:p-8 shadow-2xl text-slate-100 space-y-6">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 <span className="grid h-12 w-12 place-items-center rounded-2xl bg-rose-500/20 border border-rose-500/40 text-2xl text-rose-400">
@@ -1020,7 +1020,7 @@ export default function StaffKDSPage() {
 
             {/* Reason Presets */}
             <div>
-              <label className="block font-body text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+              <label className="block font-body text-xs font-bold uppercase tracking-wider text-[#F7CC63] mb-2">
                 1. Select Reason for Pause:
               </label>
               <div className="grid gap-2">
@@ -1048,7 +1048,7 @@ export default function StaffKDSPage() {
 
             {/* Custom / Live Notice Message */}
             <div>
-              <label className="block font-body text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">
+              <label className="block font-body text-xs font-bold uppercase tracking-wider text-[#F7CC63] mb-1.5">
                 2. Live Message Shown to Customers:
               </label>
               <textarea
@@ -1062,7 +1062,7 @@ export default function StaffKDSPage() {
 
             {/* Duration Selector */}
             <div>
-              <label className="block font-body text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+              <label className="block font-body text-xs font-bold uppercase tracking-wider text-[#F7CC63] mb-2">
                 3. Pause Duration:
               </label>
               <div className="grid grid-cols-5 gap-1.5">

@@ -294,11 +294,11 @@ export default function DriverDashboardPage() {
       <div className="relative min-h-screen bg-portal-dark text-white flex flex-col items-center justify-center p-4 overflow-hidden">
         {/* Dynamic High-Tech Portal Ambient Engine */}
         <FixedAmbientBackdrop variant="portal" />
-        <div className="pointer-events-none absolute h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-amber-500/20 via-emerald-500/10 to-transparent blur-[120px]" />
+        <div className="pointer-events-none absolute h-[500px] w-[500px] rounded-full bg-gradient-to-tr from-[#D9A430]/20 via-emerald-500/10 to-transparent blur-[120px]" />
 
-        <div className="relative z-10 w-full max-w-sm rounded-3xl border border-amber-400/40 bg-slate-900/90 p-6 sm:p-8 backdrop-blur-xl shadow-2xl space-y-6 ring-1 ring-amber-400/20">
+        <div className="relative z-10 w-full max-w-sm rounded-3xl border border-[#F5C044]/40 bg-[#0E291E]/90 p-6 sm:p-8 backdrop-blur-xl shadow-2xl space-y-6 ring-1 ring-[#F5C044]/20">
           <div className="text-center space-y-2">
-            <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/20 text-3xl text-amber-400 border border-amber-500/30">
+            <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-[#D9A430]/20 text-3xl text-[#F5C044] border border-[#D9A430]/30">
               🛵
             </div>
             <h1 className="display text-2xl text-white font-bold">Just Spuds Courier Hub</h1>
@@ -320,7 +320,7 @@ export default function DriverDashboardPage() {
                 placeholder="• • • •"
                 value={pinInput}
                 onChange={(e) => setPinInput(e.target.value)}
-                className="w-full rounded-2xl border border-slate-700 bg-slate-800/80 px-4 py-3.5 text-center text-2xl font-mono tracking-widest text-amber-400 placeholder:text-slate-600 focus:border-amber-400 focus:outline-none focus:ring-4 focus:ring-amber-400/20"
+                className="w-full rounded-2xl border border-[#1D4433] bg-[#163829]/80 px-4 py-3.5 text-center text-2xl font-mono tracking-widest text-[#F5C044] placeholder:text-slate-600 focus:border-[#F5C044] focus:outline-none focus:ring-4 focus:ring-[#F5C044]/20"
               />
             </div>
 
@@ -332,7 +332,7 @@ export default function DriverDashboardPage() {
 
             <button
               type="submit"
-              className="w-full rounded-2xl bg-amber-500 py-3.5 font-body text-sm font-bold text-slate-950 uppercase tracking-wider hover:bg-amber-400 transition shadow-lg active:scale-95"
+              className="w-full rounded-2xl bg-[#D9A430] py-3.5 font-body text-sm font-bold text-slate-950 uppercase tracking-wider hover:bg-[#F5C044] transition shadow-lg active:scale-95"
             >
               Sign In as Courier &rarr;
             </button>
@@ -346,7 +346,7 @@ export default function DriverDashboardPage() {
   // MAIN MOBILE-FIRST DRIVER DASHBOARD
   // -------------------------------------------------------------
   return (
-    <div className="relative min-h-screen bg-portal-dark text-slate-100 flex flex-col max-w-lg mx-auto pb-20 border-x border-slate-800 shadow-2xl overflow-hidden">
+    <div className="relative min-h-screen bg-portal-dark text-slate-100 flex flex-col max-w-lg mx-auto pb-20 border-x border-[#163829] shadow-2xl overflow-hidden">
       {/* Dynamic Courier Ambient Engine */}
       <FixedAmbientBackdrop variant="portal" />
       {/* TOAST ALERT */}
@@ -365,18 +365,18 @@ export default function DriverDashboardPage() {
       )}
 
       {/* TOP STATUS BAR & DRIVER PROFILE */}
-      <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-900/95 backdrop-blur-md p-4">
+      <header className="sticky top-0 z-30 border-b border-[#163829] bg-[#0E291E]/95 backdrop-blur-md p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
               src={currentDriver?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
               alt={currentDriver?.name}
-              className="h-11 w-11 rounded-2xl border-2 border-amber-400 object-cover"
+              className="h-11 w-11 rounded-2xl border-2 border-[#F5C044] object-cover"
             />
             <div>
               <div className="flex items-center gap-1.5">
                 <h1 className="font-body text-sm font-bold text-white">{currentDriver?.name}</h1>
-                <span className="rounded bg-amber-400/20 px-1.5 py-0.2 font-mono text-[10px] text-amber-300 font-bold">
+                <span className="rounded bg-[#F5C044]/20 px-1.5 py-0.2 font-mono text-[10px] text-[#F7CC63] font-bold">
                   ★ {currentDriver?.rating || 4.9}
                 </span>
               </div>
@@ -394,23 +394,23 @@ export default function DriverDashboardPage() {
               'flex items-center gap-2 rounded-full px-3.5 py-2 font-body text-xs font-bold uppercase tracking-wider transition shadow-md active:scale-95',
               currentDriver?.isOnline
                 ? 'bg-emerald-500 text-slate-950 ring-4 ring-emerald-500/20 animate-pulse'
-                : 'bg-slate-800 text-slate-400 border border-slate-700'
+                : 'bg-[#163829] text-slate-400 border border-[#1D4433]'
             )}
           >
-            <span className={cx('h-2 w-2 rounded-full', currentDriver?.isOnline ? 'bg-slate-950' : 'bg-slate-500')} />
+            <span className={cx('h-2 w-2 rounded-full', currentDriver?.isOnline ? 'bg-[#081A12]' : 'bg-slate-500')} />
             {currentDriver?.isOnline ? 'ONLINE' : 'OFFLINE'}
           </button>
         </div>
 
         {/* METRICS ROW */}
-        <div className="mt-3 grid grid-cols-2 gap-2 pt-2 border-t border-slate-800/80 text-center font-body text-xs">
-          <div className="rounded-xl bg-slate-800/50 p-2 border border-slate-800">
+        <div className="mt-3 grid grid-cols-2 gap-2 pt-2 border-t border-[#163829]/80 text-center font-body text-xs">
+          <div className="rounded-xl bg-[#163829]/50 p-2 border border-[#163829]">
             <span className="text-[10px] uppercase text-slate-400 font-bold block">Today&apos;s Deliveries</span>
-            <span className="display text-base text-amber-400 font-bold">
+            <span className="display text-base text-[#F5C044] font-bold">
               {completedDeliveries.length} Drop{completedDeliveries.length !== 1 ? 's' : ''}
             </span>
           </div>
-          <div className="rounded-xl bg-slate-800/50 p-2 border border-slate-800">
+          <div className="rounded-xl bg-[#163829]/50 p-2 border border-[#163829]">
             <span className="text-[10px] uppercase text-slate-400 font-bold block">Today&apos;s Earnings</span>
             <span className="display text-base text-emerald-400 font-bold">
               {/* Real persisted figure. This used to add `completedDeliveries.length * 450`
@@ -422,13 +422,13 @@ export default function DriverDashboardPage() {
       </header>
 
       {/* NAVIGATION TABS */}
-      <div className="flex border-b border-slate-800 bg-slate-900/50 p-1">
+      <div className="flex border-b border-[#163829] bg-[#0E291E]/50 p-1">
         <button
           type="button"
           onClick={() => setActiveTab('live')}
           className={cx(
             'flex-1 rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition',
-            activeTab === 'live' ? 'bg-amber-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
+            activeTab === 'live' ? 'bg-[#D9A430] text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
           )}
         >
           🛵 Live Delivery {activeDelivery ? '(1 Active)' : availableRequests.length > 0 ? `(${availableRequests.length} New)` : ''}
@@ -438,7 +438,7 @@ export default function DriverDashboardPage() {
           onClick={() => setActiveTab('history')}
           className={cx(
             'flex-1 rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition',
-            activeTab === 'history' ? 'bg-amber-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
+            activeTab === 'history' ? 'bg-[#D9A430] text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
           )}
         >
           📜 History ({completedDeliveries.length})
@@ -448,7 +448,7 @@ export default function DriverDashboardPage() {
           onClick={() => setActiveTab('profile')}
           className={cx(
             'flex-1 rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition',
-            activeTab === 'profile' ? 'bg-amber-500 text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
+            activeTab === 'profile' ? 'bg-[#D9A430] text-slate-950 shadow-md' : 'text-slate-400 hover:text-white'
           )}
         >
           👤 Account
@@ -459,18 +459,18 @@ export default function DriverDashboardPage() {
       <main className="flex-1 p-4 space-y-4">
         {/* PUSH NOTIFICATIONS PROMPT BANNER */}
         {notifPermission !== 'granted' && (
-          <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3.5 flex items-center justify-between gap-3 text-xs font-body text-amber-200">
+          <div className="rounded-2xl border border-[#D9A430]/40 bg-[#D9A430]/10 p-3.5 flex items-center justify-between gap-3 text-xs font-body text-[#EFE0B0]">
             <div className="flex items-center gap-2.5">
               <span className="text-lg">🔔</span>
               <div>
                 <p className="font-bold text-white">Enable Dispatch Push Alerts</p>
-                <p className="text-[11px] text-amber-300/80">Get audio chimes &amp; lock-screen alerts when spuds are ready for pickup.</p>
+                <p className="text-[11px] text-[#F7CC63]/80">Get audio chimes &amp; lock-screen alerts when spuds are ready for pickup.</p>
               </div>
             </div>
             <button
               type="button"
               onClick={handleRequestPushPermission}
-              className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-[11px] font-black uppercase text-slate-950 hover:bg-amber-300 shrink-0 shadow-md"
+              className="rounded-xl bg-[#F5C044] px-3.5 py-1.5 text-[11px] font-black uppercase text-slate-950 hover:bg-[#F7CC63] shrink-0 shadow-md"
             >
               Enable
             </button>
@@ -484,7 +484,7 @@ export default function DriverDashboardPage() {
           <div className="space-y-4">
             {/* OFFLINE NOTICE */}
             {!currentDriver?.isOnline && !activeDelivery && (
-              <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 text-center space-y-3">
+              <div className="rounded-3xl border border-[#163829] bg-[#0E291E]/60 p-6 text-center space-y-3">
                 <span className="text-3xl">💤</span>
                 <h3 className="display text-lg text-white font-bold">You are currently Offline</h3>
                 <p className="font-body text-xs text-slate-400 max-w-xs mx-auto">
@@ -504,8 +504,8 @@ export default function DriverDashboardPage() {
             {activeDeliveries.length > 0 && (
               <div className="space-y-4">
                 {/* Batched Deliveries Header & Quick Actions */}
-                <div className="rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-slate-900 p-3 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 font-body text-xs text-amber-300">
+                <div className="rounded-2xl border border-[#D9A430]/40 bg-gradient-to-r from-[#D9A430]/20 via-[#D9A430]/10 to-[#0E291E] p-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 font-body text-xs text-[#F7CC63]">
                     <div className="flex items-center gap-2 font-bold">
                       <span className="text-base">📦</span>
                       <span>BATCHED DELIVERIES ACTIVE ({activeDeliveries.length})</span>
@@ -532,8 +532,8 @@ export default function DriverDashboardPage() {
                           className={cx(
                             'flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all shrink-0',
                             i === (selectedDeliveryIndex < activeDeliveries.length ? selectedDeliveryIndex : 0)
-                              ? 'bg-amber-400 text-slate-950 shadow font-black scale-[1.02]'
-                              : 'bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700'
+                              ? 'bg-[#F5C044] text-slate-950 shadow font-black scale-[1.02]'
+                              : 'bg-[#163829] text-slate-300 hover:bg-[#1D4433] border border-[#1D4433]'
                           )}
                         >
                           <span>#{ord.shortId}</span>
@@ -546,9 +546,9 @@ export default function DriverDashboardPage() {
 
                 {/* SELECTED ACTIVE DELIVERY CARD */}
                 {activeDelivery && (
-                  <div className="rounded-3xl border-2 border-amber-500/80 bg-slate-900 p-5 shadow-2xl space-y-4">
-                    <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                      <span className="rounded-full bg-amber-500/20 px-3 py-1 font-mono text-xs font-bold text-amber-400 border border-amber-500/30">
+                  <div className="rounded-3xl border-2 border-[#D9A430]/80 bg-[#0E291E] p-5 shadow-2xl space-y-4">
+                    <div className="flex items-center justify-between border-b border-[#163829] pb-3">
+                      <span className="rounded-full bg-[#D9A430]/20 px-3 py-1 font-mono text-xs font-bold text-[#F5C044] border border-[#D9A430]/30">
                         Order #{activeDelivery.shortId}
                       </span>
                       <span className="font-body text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
@@ -569,7 +569,7 @@ export default function DriverDashboardPage() {
                         className={cx(
                           'rounded-xl p-2 border transition',
                           activeDelivery.status === 'driver_assigned'
-                            ? 'bg-amber-500 text-slate-950 border-amber-400 font-black'
+                            ? 'bg-[#D9A430] text-slate-950 border-[#F5C044] font-black'
                             : 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30'
                         )}
                       >
@@ -579,10 +579,10 @@ export default function DriverDashboardPage() {
                         className={cx(
                           'rounded-xl p-2 border transition',
                           activeDelivery.status === 'driver_arrived_at_store'
-                            ? 'bg-amber-500 text-slate-950 border-amber-400 font-black'
+                            ? 'bg-[#D9A430] text-slate-950 border-[#F5C044] font-black'
                             : activeDelivery.status === 'out_for_delivery'
                             ? 'bg-emerald-950/40 text-emerald-300 border-emerald-500/30'
-                            : 'bg-slate-800/50 text-slate-500 border-slate-800'
+                            : 'bg-[#163829]/50 text-slate-500 border-[#163829]'
                         )}
                       >
                         2. Collect Spuds
@@ -591,8 +591,8 @@ export default function DriverDashboardPage() {
                         className={cx(
                           'rounded-xl p-2 border transition',
                           activeDelivery.status === 'out_for_delivery'
-                            ? 'bg-amber-500 text-slate-950 border-amber-400 font-black'
-                            : 'bg-slate-800/50 text-slate-500 border-slate-800'
+                            ? 'bg-[#D9A430] text-slate-950 border-[#F5C044] font-black'
+                            : 'bg-[#163829]/50 text-slate-500 border-[#163829]'
                         )}
                       >
                         3. Deliver with PIN
@@ -601,14 +601,14 @@ export default function DriverDashboardPage() {
 
                     {/* PICKUP STORE DETAILS */}
                     {activeDelivery.status === 'driver_assigned' && (
-                      <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4 space-y-2.5 font-body">
+                      <div className="rounded-2xl border border-[#163829] bg-[#081A12]/60 p-4 space-y-2.5 font-body">
                         <div className="flex items-center justify-between">
-                          <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider">Pickup Location:</span>
+                          <span className="text-[10px] uppercase font-bold text-[#F5C044] tracking-wider">Pickup Location:</span>
                           <a
                             href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${SITE.address.line1}, ${SITE.address.line2}, ${SITE.address.town} ${SITE.address.postcode}`)}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="rounded-full bg-slate-800 border border-slate-700 px-3 py-1 text-[11px] font-bold text-amber-400 hover:bg-slate-700"
+                            className="rounded-full bg-[#163829] border border-[#1D4433] px-3 py-1 text-[11px] font-bold text-[#F5C044] hover:bg-[#1D4433]"
                           >
                             📍 Open Maps Navigation
                           </a>
@@ -619,7 +619,7 @@ export default function DriverDashboardPage() {
                           <button
                             type="button"
                             onClick={() => handleArriveAtStore(activeDelivery.id)}
-                            className="w-full rounded-2xl bg-amber-500 py-3 text-xs font-bold text-slate-950 uppercase tracking-wider hover:bg-amber-400 transition shadow-lg"
+                            className="w-full rounded-2xl bg-[#D9A430] py-3 text-xs font-bold text-slate-950 uppercase tracking-wider hover:bg-[#F5C044] transition shadow-lg"
                           >
                             ✓ I Have Arrived at Store &rarr;
                           </button>
@@ -629,18 +629,18 @@ export default function DriverDashboardPage() {
 
                     {/* STORE COLLECTION CARD */}
                     {activeDelivery.status === 'driver_arrived_at_store' && (
-                      <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4 space-y-3 font-body">
-                        <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider">Collection Checklist:</span>
+                      <div className="rounded-2xl border border-[#163829] bg-[#081A12]/60 p-4 space-y-3 font-body">
+                        <span className="text-[10px] uppercase font-bold text-[#F5C044] tracking-wider">Collection Checklist:</span>
                         <div className="space-y-1.5">
                           {activeDelivery.lines.map((line) => (
-                            <div key={line.lineId} className="flex justify-between text-xs border-b border-slate-800/60 pb-1">
+                            <div key={line.lineId} className="flex justify-between text-xs border-b border-[#163829]/60 pb-1">
                               <span className="text-white font-medium">{line.qty}x {line.name}</span>
                               <span className="text-slate-400 font-mono">{gbp(line.base * line.qty)}</span>
                             </div>
                           ))}
                         </div>
                         {activeDelivery.kitchenNotes && (
-                          <p className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 text-xs text-amber-300">
+                          <p className="rounded-xl bg-[#D9A430]/10 border border-[#D9A430]/30 p-2.5 text-xs text-[#F7CC63]">
                             <strong>Kitchen Note:</strong> &ldquo;{activeDelivery.kitchenNotes}&rdquo;
                           </p>
                         )}
@@ -656,14 +656,14 @@ export default function DriverDashboardPage() {
 
                     {/* CUSTOMER DELIVERY DESTINATION WITH BUILT-IN MAP & GPS DIRECTIONS */}
                     {activeDelivery.status === 'out_for_delivery' && (
-                      <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-4 space-y-4 font-body">
+                      <div className="rounded-2xl border border-[#163829] bg-[#081A12]/60 p-4 space-y-4 font-body">
                         
                         {/* Header & Map App Switcher */}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#163829] pb-3">
                           <div className="flex items-center gap-2">
                             <span className="text-base animate-pulse">🛵</span>
                             <div>
-                              <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider block">Customer Destination</span>
+                              <span className="text-[10px] uppercase font-bold text-[#F5C044] tracking-wider block">Customer Destination</span>
                               <h4 className="text-sm font-bold text-white">{activeDelivery.customer.name}</h4>
                             </div>
                           </div>
@@ -671,7 +671,7 @@ export default function DriverDashboardPage() {
                           <button
                             type="button"
                             onClick={() => setShowBuiltInMap((prev) => !prev)}
-                            className="rounded-full bg-amber-400 px-3 py-1 text-[11px] font-black uppercase text-slate-950 hover:bg-amber-300 shadow transition self-start sm:self-auto"
+                            className="rounded-full bg-[#F5C044] px-3 py-1 text-[11px] font-black uppercase text-slate-950 hover:bg-[#F7CC63] shadow transition self-start sm:self-auto"
                           >
                             {showBuiltInMap ? '🗺️ Hide Built-In Map' : '🗺️ Show Built-In Map'}
                           </button>
@@ -679,31 +679,31 @@ export default function DriverDashboardPage() {
 
                         {/* Customer Address & Delivery Note */}
                         <div className="space-y-1">
-                          <p className="text-xs font-bold text-amber-300">
+                          <p className="text-xs font-bold text-[#F7CC63]">
                             📍 {activeDelivery.customer.streetAddress || 'Market Square'}, {activeDelivery.customer.postcode || 'HP20 1EY'}
                           </p>
                           {activeDelivery.customer.instructions && (
-                            <p className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-2.5 text-xs text-amber-300">
+                            <p className="rounded-xl bg-[#D9A430]/10 border border-[#D9A430]/30 p-2.5 text-xs text-[#F7CC63]">
                               🏠 <strong>Doorstep Note:</strong> &ldquo;{activeDelivery.customer.instructions}&rdquo;
                             </p>
                           )}
                         </div>
 
                         {/* PAYMENT COLLECTION NOTICE FOR DRIVER */}
-                        <div className="rounded-2xl border-2 border-amber-400 bg-amber-500/15 p-4 space-y-2">
+                        <div className="rounded-2xl border-2 border-[#F5C044] bg-[#D9A430]/15 p-4 space-y-2">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <span className="text-xl">📟</span>
                               <div>
-                                <span className="text-[10px] uppercase font-bold text-amber-300 tracking-wider block">Payment to Collect at Door</span>
+                                <span className="text-[10px] uppercase font-bold text-[#F7CC63] tracking-wider block">Payment to Collect at Door</span>
                                 <p className="text-lg font-black text-white">{gbp(activeDelivery.payment.total)}</p>
                               </div>
                             </div>
-                            <span className="rounded-full bg-amber-400 px-3 py-1 font-mono text-xs font-black uppercase text-slate-950">
+                            <span className="rounded-full bg-[#F5C044] px-3 py-1 font-mono text-xs font-black uppercase text-slate-950">
                               {activeDelivery.payment.method === 'cash' ? '💵 Collect Cash' : '💳 Use Card Device'}
                             </span>
                           </div>
-                          <p className="text-[11px] text-amber-200/90 leading-snug">
+                          <p className="text-[11px] text-[#EFE0B0]/90 leading-snug">
                             {activeDelivery.payment.method === 'cash'
                               ? `Customer selected Cash. Collect £${(activeDelivery.payment.total / 100).toFixed(2)} before handing over food.`
                               : `Customer will pay via your mobile card machine (${gbp(activeDelivery.payment.total)}). Take contactless/chip payment before completing.`}
@@ -712,8 +712,8 @@ export default function DriverDashboardPage() {
 
                         {/* 1. BUILT-IN INTERACTIVE SATELLITE / VECTOR MAP */}
                         {showBuiltInMap && (
-                          <div className="rounded-2xl border border-slate-800 bg-slate-900 overflow-hidden shadow-2xl space-y-0">
-                            <div className="bg-slate-950 p-2.5 flex items-center justify-between text-[11px] font-mono border-b border-slate-800">
+                          <div className="rounded-2xl border border-[#163829] bg-[#0E291E] overflow-hidden shadow-2xl space-y-0">
+                            <div className="bg-[#081A12] p-2.5 flex items-center justify-between text-[11px] font-mono border-b border-[#163829]">
                               <span className="flex items-center gap-1.5 text-emerald-400 font-bold">
                                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
                                 ● Live In-App GPS Tracking
@@ -722,7 +722,7 @@ export default function DriverDashboardPage() {
                             </div>
 
                             {/* Live Interactive Map Iframe */}
-                            <div className="relative aspect-video w-full bg-slate-950">
+                            <div className="relative aspect-video w-full bg-[#081A12]">
                               <iframe
                                 title="Courier Live Route Map"
                                 width="100%"
@@ -739,15 +739,15 @@ export default function DriverDashboardPage() {
                         )}
 
                         {/* 2. TURN-BY-TURN STEP-BY-STEP GPS DIRECTIONS */}
-                        <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5 space-y-2.5">
-                          <div className="flex items-center justify-between text-[11px] font-bold text-amber-400 uppercase tracking-wider">
+                        <div className="rounded-2xl border border-[#163829] bg-[#0E291E]/80 p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between text-[11px] font-bold text-[#F5C044] uppercase tracking-wider">
                             <span>🧭 Turn-By-Turn Navigation Steps</span>
                             <span className="font-mono text-slate-400">1.2 mi total</span>
                           </div>
 
                           <div className="space-y-2 text-xs font-body">
                             <div className="flex items-start gap-2.5 text-slate-300">
-                              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-amber-400/20 text-amber-400 font-mono font-bold text-[10px]">
+                              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[#F5C044]/20 text-[#F5C044] font-mono font-bold text-[10px]">
                                 1
                               </span>
                               <div>
@@ -757,7 +757,7 @@ export default function DriverDashboardPage() {
                             </div>
 
                             <div className="flex items-start gap-2.5 text-slate-300">
-                              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-amber-400/20 text-amber-400 font-mono font-bold text-[10px]">
+                              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[#F5C044]/20 text-[#F5C044] font-mono font-bold text-[10px]">
                                 2
                               </span>
                               <div>
@@ -790,7 +790,7 @@ export default function DriverDashboardPage() {
                               )}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="rounded-xl bg-slate-800 border border-slate-700 py-2 text-center font-bold text-slate-200 hover:bg-slate-700 transition"
+                              className="rounded-xl bg-[#163829] border border-[#1D4433] py-2 text-center font-bold text-slate-200 hover:bg-[#1D4433] transition"
                             >
                               🌐 Google Maps
                             </a>
@@ -801,7 +801,7 @@ export default function DriverDashboardPage() {
                               )}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="rounded-xl bg-slate-800 border border-slate-700 py-2 text-center font-bold text-slate-200 hover:bg-slate-700 transition"
+                              className="rounded-xl bg-[#163829] border border-[#1D4433] py-2 text-center font-bold text-slate-200 hover:bg-[#1D4433] transition"
                             >
                               🍏 Apple Maps
                             </a>
@@ -812,7 +812,7 @@ export default function DriverDashboardPage() {
                               )}&navigate=yes`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="rounded-xl bg-slate-800 border border-slate-700 py-2 text-center font-bold text-slate-200 hover:bg-slate-700 transition"
+                              className="rounded-xl bg-[#163829] border border-[#1D4433] py-2 text-center font-bold text-slate-200 hover:bg-[#1D4433] transition"
                             >
                               🧭 Waze
                             </a>
@@ -823,13 +823,13 @@ export default function DriverDashboardPage() {
                         <div className="flex items-center gap-2 pt-1">
                           <a
                             href={`tel:${activeDelivery.customer.phone}`}
-                            className="flex-1 rounded-xl bg-slate-800 border border-slate-700 py-2.5 text-center text-xs font-bold text-slate-200 hover:bg-slate-700"
+                            className="flex-1 rounded-xl bg-[#163829] border border-[#1D4433] py-2.5 text-center text-xs font-bold text-slate-200 hover:bg-[#1D4433]"
                           >
                             📞 Call Customer ({activeDelivery.customer.phone || '07700 900123'})
                           </a>
                           <a
                             href={getBusinessDetails().phoneHref}
-                            className="rounded-xl bg-slate-800 border border-slate-700 px-3 py-2.5 text-center text-xs font-bold text-slate-400 hover:bg-slate-700"
+                            className="rounded-xl bg-[#163829] border border-[#1D4433] px-3 py-2.5 text-center text-xs font-bold text-slate-400 hover:bg-[#1D4433]"
                           >
                             🏪 Call Store
                           </a>
@@ -851,7 +851,7 @@ export default function DriverDashboardPage() {
                     )}
 
                     {/* DROP / ISSUE ACTIONS */}
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-800/80 font-body text-xs">
+                    <div className="flex items-center justify-between pt-2 border-t border-[#163829]/80 font-body text-xs">
                       <button
                         type="button"
                         onClick={() => setShowCancelModal(true)}
@@ -883,7 +883,7 @@ export default function DriverDashboardPage() {
                 </div>
 
                 {availableRequests.length === 0 ? (
-                  <div className="rounded-3xl border border-slate-800 bg-slate-900/40 p-8 text-center space-y-3">
+                  <div className="rounded-3xl border border-[#163829] bg-[#0E291E]/40 p-8 text-center space-y-3">
                     <span className="text-3xl animate-bounce">🛵</span>
                     <h3 className="display text-base text-white font-bold">Waiting for New Deliveries</h3>
                     <p className="font-body text-xs text-slate-400 max-w-xs mx-auto">
@@ -894,10 +894,10 @@ export default function DriverDashboardPage() {
                   availableRequests.map((req) => (
                     <div
                       key={req.id}
-                      className="rounded-3xl border border-amber-500/50 bg-slate-900 p-5 shadow-xl space-y-3 hover:border-amber-400 transition"
+                      className="rounded-3xl border border-[#D9A430]/50 bg-[#0E291E] p-5 shadow-xl space-y-3 hover:border-[#F5C044] transition"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-400 border border-amber-500/30">
+                        <span className="rounded-full bg-[#D9A430]/20 px-2.5 py-0.5 font-mono text-xs font-bold text-[#F5C044] border border-[#D9A430]/30">
                           Order #{req.shortId}
                         </span>
                         <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-body text-[11px] font-bold text-emerald-300">
@@ -908,7 +908,7 @@ export default function DriverDashboardPage() {
                       <div className="space-y-1 font-body text-xs">
                         <div className="flex items-center gap-1.5 text-white font-bold">
                           <span>📍 Delivery Area:</span>
-                          <span className="text-amber-300">{req.customer.postcode || 'Aylesbury HP20'}</span>
+                          <span className="text-[#F7CC63]">{req.customer.postcode || 'Aylesbury HP20'}</span>
                         </div>
                         <p className="text-slate-400 text-[11px]">
                           Pickup: Just Spuds Market Square &bull; {req.lines.reduce((s, l) => s + l.qty, 0)} Items &bull; {req.estimatedDeliveryTime}
@@ -918,7 +918,7 @@ export default function DriverDashboardPage() {
                       <button
                         type="button"
                         onClick={() => handleClaim(req.id)}
-                        className="w-full rounded-2xl bg-amber-500 py-3 text-xs font-bold text-slate-950 uppercase tracking-wider hover:bg-amber-400 transition shadow-lg active:scale-95 flex items-center justify-center gap-2"
+                        className="w-full rounded-2xl bg-[#D9A430] py-3 text-xs font-bold text-slate-950 uppercase tracking-wider hover:bg-[#F5C044] transition shadow-lg active:scale-95 flex items-center justify-center gap-2"
                       >
                         <span>ACCEPT DELIVERY</span>
                         <span className="font-mono text-slate-950 font-black">&rarr;</span>
@@ -936,13 +936,13 @@ export default function DriverDashboardPage() {
         {/* ========================================================= */}
         {activeTab === 'history' && (
           <div className="space-y-4">
-            <div className="flex rounded-2xl bg-slate-900 p-1 border border-slate-800 font-body text-xs">
+            <div className="flex rounded-2xl bg-[#0E291E] p-1 border border-[#163829] font-body text-xs">
               <button
                 type="button"
                 onClick={() => setHistoryFilter('today')}
                 className={cx(
                   'flex-1 rounded-xl py-2 font-bold transition',
-                  historyFilter === 'today' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                  historyFilter === 'today' ? 'bg-[#D9A430] text-slate-950' : 'text-slate-400 hover:text-white'
                 )}
               >
                 Today
@@ -952,7 +952,7 @@ export default function DriverDashboardPage() {
                 onClick={() => setHistoryFilter('week')}
                 className={cx(
                   'flex-1 rounded-xl py-2 font-bold transition',
-                  historyFilter === 'week' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                  historyFilter === 'week' ? 'bg-[#D9A430] text-slate-950' : 'text-slate-400 hover:text-white'
                 )}
               >
                 This Week
@@ -962,7 +962,7 @@ export default function DriverDashboardPage() {
                 onClick={() => setHistoryFilter('month')}
                 className={cx(
                   'flex-1 rounded-xl py-2 font-bold transition',
-                  historyFilter === 'month' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                  historyFilter === 'month' ? 'bg-[#D9A430] text-slate-950' : 'text-slate-400 hover:text-white'
                 )}
               >
                 All Time
@@ -971,18 +971,18 @@ export default function DriverDashboardPage() {
 
             <div className="space-y-2.5">
               {filteredHistory.length === 0 ? (
-                <div className="rounded-3xl border border-slate-800 bg-slate-900/40 p-8 text-center text-xs text-slate-400 font-body">
+                <div className="rounded-3xl border border-[#163829] bg-[#0E291E]/40 p-8 text-center text-xs text-slate-400 font-body">
                   No completed deliveries recorded in this period.
                 </div>
               ) : (
                 filteredHistory.map((item) => (
                   <div
                     key={item.id}
-                    className="rounded-2xl border border-slate-800 bg-slate-900 p-3.5 flex items-center justify-between font-body text-xs"
+                    className="rounded-2xl border border-[#163829] bg-[#0E291E] p-3.5 flex items-center justify-between font-body text-xs"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-amber-400">#{item.shortId}</span>
+                        <span className="font-mono font-bold text-[#F5C044]">#{item.shortId}</span>
                         <span className="text-slate-300 font-medium">{item.customer.name}</span>
                       </div>
                       <p className="text-[11px] text-slate-500">
@@ -1009,11 +1009,11 @@ export default function DriverDashboardPage() {
         {/* ========================================================= */}
         {activeTab === 'profile' && (
           <div className="space-y-4">
-            <div className="rounded-3xl border border-slate-800 bg-slate-900 p-6 space-y-4 text-center">
+            <div className="rounded-3xl border border-[#163829] bg-[#0E291E] p-6 space-y-4 text-center">
               <img
                 src={currentDriver?.avatar}
                 alt={currentDriver?.name}
-                className="h-20 w-20 rounded-3xl border-4 border-amber-400 mx-auto object-cover"
+                className="h-20 w-20 rounded-3xl border-4 border-[#F5C044] mx-auto object-cover"
               />
               <div>
                 <h3 className="display text-lg text-white font-bold">{currentDriver?.name}</h3>
@@ -1021,14 +1021,14 @@ export default function DriverDashboardPage() {
                 <p className="font-body text-xs text-slate-400">{currentDriver?.phone}</p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-left pt-2 border-t border-slate-800 font-body text-xs">
-                <div className="rounded-2xl bg-slate-950/60 p-3 border border-slate-800">
+              <div className="grid grid-cols-2 gap-2 text-left pt-2 border-t border-[#163829] font-body text-xs">
+                <div className="rounded-2xl bg-[#081A12]/60 p-3 border border-[#163829]">
                   <span className="text-[10px] uppercase text-slate-500 font-bold block">Vehicle Type</span>
                   <span className="text-white font-bold">{currentDriver?.vehicleType}</span>
                 </div>
-                <div className="rounded-2xl bg-slate-950/60 p-3 border border-slate-800">
+                <div className="rounded-2xl bg-[#081A12]/60 p-3 border border-[#163829]">
                   <span className="text-[10px] uppercase text-slate-500 font-bold block">Registration</span>
-                  <span className="font-mono text-amber-400 font-bold">{currentDriver?.vehicleReg}</span>
+                  <span className="font-mono text-[#F5C044] font-bold">{currentDriver?.vehicleReg}</span>
                 </div>
               </div>
 
@@ -1038,7 +1038,7 @@ export default function DriverDashboardPage() {
                   logout()
                   setCurrentUser(null)
                 }}
-                className="w-full rounded-2xl bg-slate-800 border border-slate-700 py-3 text-xs font-bold text-red-400 uppercase tracking-wider hover:bg-slate-700 transition"
+                className="w-full rounded-2xl bg-[#163829] border border-[#1D4433] py-3 text-xs font-bold text-red-400 uppercase tracking-wider hover:bg-[#1D4433] transition"
               >
                 🔒 Lock Terminal & Sign Out
               </button>
@@ -1051,8 +1051,8 @@ export default function DriverDashboardPage() {
       {/* DELIVERY PIN (OTP) VERIFICATION MODAL */}
       {/* ========================================================= */}
       {pinModalOpen && activeDelivery && (
-        <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-md">
-          <div className="w-full max-w-sm rounded-3xl border border-slate-800 bg-slate-900 p-6 shadow-2xl space-y-4 font-body">
+        <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-[#081A12]/80 p-4 backdrop-blur-md">
+          <div className="w-full max-w-sm rounded-3xl border border-[#163829] bg-[#0E291E] p-6 shadow-2xl space-y-4 font-body">
             <div className="text-center space-y-1">
               <span className="text-3xl">🔐</span>
               <h3 className="display text-lg text-white font-bold">Enter Delivery PIN</h3>
@@ -1062,15 +1062,15 @@ export default function DriverDashboardPage() {
             </div>
 
             {/* PAYMENT DUE NOTICE */}
-            <div className="rounded-2xl border border-amber-400/50 bg-amber-500/15 p-3 flex items-center justify-between text-xs">
+            <div className="rounded-2xl border border-[#F5C044]/50 bg-[#D9A430]/15 p-3 flex items-center justify-between text-xs">
               <div className="flex items-center gap-2">
                 <span className="text-base">📟</span>
                 <div>
-                  <span className="font-bold text-amber-300 block text-[10px] uppercase">Collect Payment</span>
+                  <span className="font-bold text-[#F7CC63] block text-[10px] uppercase">Collect Payment</span>
                   <span className="font-mono font-black text-sm text-white">{gbp(activeDelivery.payment.total)}</span>
                 </div>
               </div>
-              <span className="rounded-full bg-amber-400 px-2.5 py-1 text-[10px] font-black text-slate-950 uppercase">
+              <span className="rounded-full bg-[#F5C044] px-2.5 py-1 text-[10px] font-black text-slate-950 uppercase">
                 {activeDelivery.payment.method === 'cash' ? '💵 Cash' : '💳 Card Device'}
               </span>
             </div>
@@ -1084,7 +1084,7 @@ export default function DriverDashboardPage() {
                 placeholder="• • • •"
                 value={enteredPin}
                 onChange={(e) => setEnteredPin(e.target.value)}
-                className="w-full rounded-2xl border border-slate-700 bg-slate-950 px-4 py-3 text-center text-2xl font-mono tracking-widest text-emerald-400 placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
+                className="w-full rounded-2xl border border-[#1D4433] bg-[#081A12] px-4 py-3 text-center text-2xl font-mono tracking-widest text-emerald-400 placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
               />
             </div>
 
@@ -1106,7 +1106,7 @@ export default function DriverDashboardPage() {
               <button
                 type="button"
                 onClick={handleManagerBypassComplete}
-                className="w-full rounded-2xl border border-slate-700 bg-slate-800 py-2.5 text-[11px] font-bold text-slate-300 hover:bg-slate-700 transition"
+                className="w-full rounded-2xl border border-[#1D4433] bg-[#163829] py-2.5 text-[11px] font-bold text-slate-300 hover:bg-[#1D4433] transition"
               >
                 Manager Bypass (Customer cannot find phone)
               </button>
@@ -1127,8 +1127,8 @@ export default function DriverDashboardPage() {
       {/* CANCEL / DROP DELIVERY MODAL */}
       {/* ========================================================= */}
       {showCancelModal && activeDelivery && (
-        <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-md">
-          <div className="w-full max-w-sm rounded-3xl border border-red-500/40 bg-slate-900 p-6 shadow-2xl space-y-4 font-body">
+        <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-[#081A12]/80 p-4 backdrop-blur-md">
+          <div className="w-full max-w-sm rounded-3xl border border-red-500/40 bg-[#0E291E] p-6 shadow-2xl space-y-4 font-body">
             <div className="text-center space-y-1">
               <span className="text-3xl">⚠️</span>
               <h3 className="display text-lg text-white font-bold">Cancel Delivery Task</h3>
@@ -1153,8 +1153,8 @@ export default function DriverDashboardPage() {
                   className={cx(
                     'w-full rounded-xl p-2.5 text-left text-xs font-semibold border transition',
                     cancelReason === reason
-                      ? 'border-amber-400 bg-amber-500/20 text-white'
-                      : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                      ? 'border-[#F5C044] bg-[#D9A430]/20 text-white'
+                      : 'border-[#163829] bg-[#081A12]/60 text-slate-300 hover:border-[#1D4433]'
                   )}
                 >
                   {reason}
@@ -1166,7 +1166,7 @@ export default function DriverDashboardPage() {
                 value={cancelNote}
                 onChange={(e) => setCancelNote(e.target.value)}
                 rows={2}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none"
+                className="w-full rounded-xl border border-[#1D4433] bg-[#081A12] p-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none"
               />
             </div>
 
@@ -1174,7 +1174,7 @@ export default function DriverDashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowCancelModal(false)}
-                className="flex-1 rounded-xl bg-slate-800 py-3 text-xs font-bold text-slate-300 hover:bg-slate-700"
+                className="flex-1 rounded-xl bg-[#163829] py-3 text-xs font-bold text-slate-300 hover:bg-[#1D4433]"
               >
                 Keep Order
               </button>
@@ -1195,8 +1195,8 @@ export default function DriverDashboardPage() {
       {/* REPORT FAILED DELIVERY MODAL */}
       {/* ========================================================= */}
       {showFailModal && activeDelivery && (
-        <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-md">
-          <div className="w-full max-w-sm rounded-3xl border border-red-500/40 bg-slate-900 p-6 shadow-2xl space-y-4 font-body">
+        <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-[#081A12]/80 p-4 backdrop-blur-md">
+          <div className="w-full max-w-sm rounded-3xl border border-red-500/40 bg-[#0E291E] p-6 shadow-2xl space-y-4 font-body">
             <div className="text-center space-y-1">
               <span className="text-3xl">❌</span>
               <h3 className="display text-lg text-white font-bold">Report Failed Delivery</h3>
@@ -1221,7 +1221,7 @@ export default function DriverDashboardPage() {
                     'w-full rounded-xl p-2.5 text-left text-xs font-semibold border transition',
                     failReason === reason
                       ? 'border-red-400 bg-red-500/20 text-white'
-                      : 'border-slate-800 bg-slate-950/60 text-slate-300 hover:border-slate-700'
+                      : 'border-[#163829] bg-[#081A12]/60 text-slate-300 hover:border-[#1D4433]'
                   )}
                 >
                   {reason}
@@ -1233,7 +1233,7 @@ export default function DriverDashboardPage() {
                 value={failNote}
                 onChange={(e) => setFailNote(e.target.value)}
                 rows={2}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none"
+                className="w-full rounded-xl border border-[#1D4433] bg-[#081A12] p-2.5 text-xs text-white placeholder:text-slate-600 focus:outline-none"
               />
             </div>
 
@@ -1241,7 +1241,7 @@ export default function DriverDashboardPage() {
               <button
                 type="button"
                 onClick={() => setShowFailModal(false)}
-                className="flex-1 rounded-xl bg-slate-800 py-3 text-xs font-bold text-slate-300 hover:bg-slate-700"
+                className="flex-1 rounded-xl bg-[#163829] py-3 text-xs font-bold text-slate-300 hover:bg-[#1D4433]"
               >
                 Back
               </button>

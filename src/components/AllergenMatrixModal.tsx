@@ -338,7 +338,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full bg-ink px-6 py-2 font-body text-xs font-bold uppercase tracking-wider text-white hover:bg-slate-800 transition"
+            className="rounded-full bg-ink px-6 py-2 font-body text-xs font-bold uppercase tracking-wider text-white hover:bg-[#163829] transition"
           >
             Close Guide
           </button>

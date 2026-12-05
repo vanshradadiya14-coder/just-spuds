@@ -75,15 +75,15 @@ export default function TicketCard({
       className={cx(
         'rounded-3xl border flex flex-col justify-between shadow-2xl transition-all',
         isLate
-          ? 'border-red-500 bg-gradient-to-b from-red-950/60 to-slate-900 ring-4 ring-red-500/50 shadow-red-950/50'
+          ? 'border-red-500 bg-gradient-to-b from-red-950/60 to-[#0E291E] ring-4 ring-red-500/50 shadow-red-950/50'
           : isCancelled
           ? 'border-red-500/40 bg-red-950/20'
           : isScheduledHold
-          ? 'border-indigo-400/50 bg-gradient-to-b from-indigo-950/40 to-slate-900'
+          ? 'border-indigo-400/50 bg-gradient-to-b from-indigo-950/40 to-[#0E291E]'
           : ord.status === 'placed'
-          ? 'border-amber-400 bg-gradient-to-b from-amber-950/40 to-slate-900 ring-2 ring-amber-400/40'
+          ? 'border-[#F5C044] bg-gradient-to-b from-[#0A1F17]/40 to-[#0E291E] ring-2 ring-[#F5C044]/40'
           : ord.status === 'baking' || ord.status === 'quality_check'
-          ? 'border-orange-500/50 bg-gradient-to-b from-orange-950/30 to-slate-900'
+          ? 'border-orange-500/50 bg-gradient-to-b from-orange-950/30 to-[#0E291E]'
           : 'border-white/10 bg-white/[0.04]'
       )}
     >
@@ -99,7 +99,7 @@ export default function TicketCard({
                 : isScheduledHold
                 ? 'bg-indigo-500/30 text-indigo-200 border border-indigo-400/40'
                 : isWarning
-                ? 'bg-amber-500 text-slate-950 ring-1 ring-amber-300'
+                ? 'bg-[#D9A430] text-slate-950 ring-1 ring-[#F7CC63]'
                 : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
             )}
           >
@@ -117,7 +117,7 @@ export default function TicketCard({
                     ? 'bg-white text-red-700'
                     : isScheduledHold
                     ? 'bg-indigo-400 text-slate-950'
-                    : 'bg-slate-950 text-amber-300'
+                    : 'bg-[#081A12] text-[#F7CC63]'
                 )}
               >
                 {prepTiming.badgeLabel}
@@ -148,7 +148,7 @@ export default function TicketCard({
                 'inline-block rounded px-2 py-0.5 font-body text-[10px] font-black uppercase tracking-wider',
                 isCancelled
                   ? 'bg-red-500/30 text-red-300 border border-red-500/40'
-                  : 'bg-white/10 text-amber-300'
+                  : 'bg-white/10 text-[#F7CC63]'
               )}
             >
               {isCancelled ? '❌ DECLINED' : ord.status.replace(/_/g, ' ')}
@@ -167,7 +167,7 @@ export default function TicketCard({
                 source === 'TILL'
                   ? 'bg-purple-500/30 text-purple-200 border border-purple-500/40'
                   : source === 'PHONE'
-                  ? 'bg-amber-500/30 text-amber-200 border border-amber-500/40'
+                  ? 'bg-[#D9A430]/30 text-[#EFE0B0] border border-[#D9A430]/40'
                   : source === 'STAFF'
                   ? 'bg-slate-500/30 text-slate-200 border border-slate-500/40'
                   : 'bg-sky-500/30 text-sky-200 border border-sky-500/40'
@@ -180,7 +180,7 @@ export default function TicketCard({
             <span
               className={cx(
                 'rounded-full px-2.5 py-0.5 font-body text-[11px] font-black uppercase tracking-wider',
-                isDelivery ? 'bg-amber-400 text-ink' : 'bg-emerald-400 text-ink'
+                isDelivery ? 'bg-[#F5C044] text-ink' : 'bg-emerald-400 text-ink'
               )}
             >
               {isDelivery ? '🛵 Delivery' : '🛍️ Pick Up'}
@@ -204,7 +204,7 @@ export default function TicketCard({
             <strong className="text-white">{ord.customer.name}</strong> &bull; {ord.customer.phone}
           </p>
           {isDelivery && ord.customer.streetAddress && (
-            <p className="font-body text-xs text-amber-300 font-semibold mt-0.5">
+            <p className="font-body text-xs text-[#F7CC63] font-semibold mt-0.5">
               📍 {ord.customer.streetAddress}, {ord.customer.postcode}
             </p>
           )}
@@ -225,7 +225,7 @@ export default function TicketCard({
         )}
 
         {!offerCheck.ok && !isCancelled && (
-          <div role="alert" className="rounded-xl border-2 border-amber-400 bg-amber-950/60 p-2.5 font-body text-[11px] font-bold text-amber-100">
+          <div role="alert" className="rounded-xl border-2 border-[#F5C044] bg-[#0A1F17]/60 p-2.5 font-body text-[11px] font-bold text-[#F2EFE8]">
             🎟️ {offerCheck.message}
           </div>
         )}
@@ -240,7 +240,7 @@ export default function TicketCard({
         {!isCancelled && (notes.callouts.length > 0 || notes.meta.length > 0) && (
           <div className="flex flex-wrap items-center gap-1.5">
             {notes.callouts.map((c) => (
-              <span key={c} className="rounded-lg bg-amber-400 px-2.5 py-1 font-body text-sm font-black uppercase tracking-wider text-ink shadow">
+              <span key={c} className="rounded-lg bg-[#F5C044] px-2.5 py-1 font-body text-sm font-black uppercase tracking-wider text-ink shadow">
                 {/buzzer/i.test(c) ? '🔔' : '🪑'} {c}
               </span>
             ))}
@@ -254,14 +254,14 @@ export default function TicketCard({
 
         {/* CRITICAL ALLERGEN / INSTRUCTION BOX — only genuine notes go in here */}
         {notes.note && !isCancelled && (
-          <div className="rounded-xl border-2 border-amber-400 bg-amber-400 text-ink p-3 font-body text-xs font-black uppercase shadow-lg">
+          <div className="rounded-xl border-2 border-[#F5C044] bg-[#F5C044] text-ink p-3 font-body text-xs font-black uppercase shadow-lg">
             <p className="text-[10px] underline">⚠️ ALLERGEN / KITCHEN ALERT:</p>
             <p className="mt-0.5">{notes.note}</p>
           </div>
         )}
 
         {/* Food Lines List — interactive check-off per item for kitchen assembly */}
-        <div className="space-y-2.5 divide-y divide-white/6">
+        <div className="space-y-2.5 divide-y divide-white/[0.06]">
           {ord.lines.map((l) => {
             const isChecked = checkedSet.has(l.lineId)
             const lineStation = stationForLine(l)
@@ -307,7 +307,7 @@ export default function TicketCard({
                       </span>
                     )}
                     <div className="min-w-0">
-                      <span className="text-amber-400 mr-2 text-lg font-black">{l.qty}x</span>
+                      <span className="text-[#F5C044] mr-2 text-lg font-black">{l.qty}x</span>
                       <span className={cx(isChecked && 'line-through text-emerald-200')}>{l.name}</span>
                     </div>
                   </div>
@@ -336,7 +336,7 @@ export default function TicketCard({
                 )}
 
                 {l.extras && l.extras.length > 0 && (
-                  <p className="font-body text-xs text-amber-200 mt-1 font-semibold pl-7">
+                  <p className="font-body text-xs text-[#EFE0B0] mt-1 font-semibold pl-7">
                     + {extrasText(l)}
                   </p>
                 )}
@@ -348,13 +348,13 @@ export default function TicketCard({
                 )}
 
                 {l.sauces && l.sauces.length > 0 && (
-                  <p className="font-body text-xs text-amber-300 font-semibold mt-0.5 pl-7">
+                  <p className="font-body text-xs text-[#F7CC63] font-semibold mt-0.5 pl-7">
                     🥫 Sauce: {saucesText(l)}
                   </p>
                 )}
 
                 {l.meal && (
-                  <div className="mt-1.5 ml-7 inline-flex flex-wrap items-center gap-1.5 rounded-md bg-white/10 px-2.5 py-1 text-xs font-bold text-amber-300">
+                  <div className="mt-1.5 ml-7 inline-flex flex-wrap items-center gap-1.5 rounded-md bg-white/10 px-2.5 py-1 text-xs font-bold text-[#F7CC63]">
                     <span>🥤 Meal Deal:</span>
                     <span>{mealText(l) || 'drink + snack'}</span>
                   </div>
@@ -378,7 +378,7 @@ export default function TicketCard({
             <button
               type="button"
               onClick={() => setPrintingOrder(ord)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-3 py-1.5 font-body text-xs font-bold text-amber-300 hover:bg-white/15"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-3 py-1.5 font-body text-xs font-bold text-[#F7CC63] hover:bg-white/15"
             >
               <span>🖨️</span>
               <span>Ticket</span>
@@ -387,7 +387,7 @@ export default function TicketCard({
               <button
                 type="button"
                 onClick={() => setFixingOrder(ord)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 font-body text-xs font-bold text-amber-300 hover:bg-amber-400/20"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5C044]/40 bg-[#F5C044]/10 px-3 py-1.5 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044]/20"
                 title="Manual Problem Fixer & Operational Override"
               >
                 <span>🛠️</span>
@@ -398,7 +398,7 @@ export default function TicketCard({
 
           <div className="flex items-center gap-2 flex-wrap">
             {ord.payment.promoCode && (
-              <span className="rounded-md border border-amber-400/40 bg-amber-400/15 px-2 py-0.5 font-body text-[10px] font-black uppercase tracking-wider text-amber-300 shadow-xs">
+              <span className="rounded-md border border-[#F5C044]/40 bg-[#F5C044]/15 px-2 py-0.5 font-body text-[10px] font-black uppercase tracking-wider text-[#F7CC63] shadow-xs">
                 🎟️ {ord.payment.promoCode} (-{gbp(ord.payment.discount || 0)})
               </span>
             )}
@@ -406,9 +406,9 @@ export default function TicketCard({
               {ord.payment.status === 'paid' ? (
                 <span className="text-emerald-400">✓ PAID ({gbp(ord.payment.total)})</span>
               ) : ord.fulfilment === 'delivery' ? (
-                <span className="text-amber-400">🛵 DRIVER COLLECTS {gbp(ord.payment.total)}</span>
+                <span className="text-[#F5C044]">🛵 DRIVER COLLECTS {gbp(ord.payment.total)}</span>
               ) : (
-                <span className="text-amber-400">🛍️ COLLECT {gbp(ord.payment.total)} AT COUNTER</span>
+                <span className="text-[#F5C044]">🛍️ COLLECT {gbp(ord.payment.total)} AT COUNTER</span>
               )}
             </span>
           </div>
@@ -497,7 +497,7 @@ export default function TicketCard({
                         isDelivery ? 'out_for_delivery' : 'ready_for_pickup'
                       )
                     }
-                    className="flex-1 rounded-xl bg-amber-400 py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-amber-300 flex items-center justify-center gap-1.5 transition active:scale-95"
+                    className="flex-1 rounded-xl bg-[#F5C044] py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-[#F7CC63] flex items-center justify-center gap-1.5 transition active:scale-95"
                   >
                     <span>{isDelivery ? '🛵' : '🛍️'}</span>
                     <span>{isDelivery ? 'Picked Up by Driver' : 'Mark Ready for Pickup'}</span>
@@ -516,15 +516,15 @@ export default function TicketCard({
 
             {/* DIRECT DRIVER PICKUP HANDOVER (if in ready state) */}
             {ord.status === 'ready_for_delivery' && (
-              <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-3 text-center space-y-2">
-                <div className="flex items-center justify-center gap-2 text-amber-300 font-body text-xs font-bold">
-                  <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+              <div className="rounded-2xl border border-[#F5C044]/40 bg-[#D9A430]/10 p-3 text-center space-y-2">
+                <div className="flex items-center justify-center gap-2 text-[#F7CC63] font-body text-xs font-bold">
+                  <span className="h-2 w-2 rounded-full bg-[#F5C044] animate-pulse" />
                   <span>Hot Food Packed &bull; Waiting for Driver</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleStatusChange(ord.id, 'out_for_delivery')}
-                  className="w-full rounded-xl bg-amber-400 py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-amber-300 flex items-center justify-center gap-1.5 transition active:scale-95"
+                  className="w-full rounded-xl bg-[#F5C044] py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-[#F7CC63] flex items-center justify-center gap-1.5 transition active:scale-95"
                 >
                   <span>🛵</span>
                   <span>Mark as Picked Up by Driver &rarr;</span>
@@ -540,7 +540,7 @@ export default function TicketCard({
                 <button
                   type="button"
                   onClick={() => handleStatusChange(ord.id, 'out_for_delivery')}
-                  className="w-full rounded-xl bg-amber-400 py-3 text-xs font-black uppercase text-ink shadow hover:bg-amber-300 flex items-center justify-center gap-1.5 transition active:scale-95"
+                  className="w-full rounded-xl bg-[#F5C044] py-3 text-xs font-black uppercase text-ink shadow hover:bg-[#F7CC63] flex items-center justify-center gap-1.5 transition active:scale-95"
                 >
                   <span>📦</span>
                   <span>Hand Food to Driver (Out for Delivery) &rarr;</span>
@@ -557,7 +557,7 @@ export default function TicketCard({
                   <button
                     type="button"
                     onClick={() => handleStatusChange(ord.id, 'out_for_delivery')}
-                    className="rounded-xl bg-amber-400 py-2.5 text-xs font-black uppercase text-ink hover:bg-amber-300"
+                    className="rounded-xl bg-[#F5C044] py-2.5 text-xs font-black uppercase text-ink hover:bg-[#F7CC63]"
                   >
                     🛵 Re-Deliver
                   </button>
@@ -597,7 +597,7 @@ export default function TicketCard({
                   return blocker ? (
                     <Link
                       to="/pos"
-                      className="w-full rounded-xl border border-amber-400/50 bg-amber-500/10 py-3 font-body text-xs font-bold text-amber-300 hover:bg-amber-500/20 flex items-center justify-center gap-1.5 text-center"
+                      className="w-full rounded-xl border border-[#F5C044]/50 bg-[#D9A430]/10 py-3 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#D9A430]/20 flex items-center justify-center gap-1.5 text-center"
                       title={blocker}
                     >
                       <span>💷</span>

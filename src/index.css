@@ -64,13 +64,14 @@ input, select, textarea { min-width: 0; }
 }
 
 /* Dedicated High-Tech Commercial Portal Background (POS, KDS, Admin, Driver, CFD) */
+/* Same forest green & gold as the customer website. */
 .bg-portal-dark {
-  background-color: #0A0D11;
+  background-color: #081A12;
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(245, 158, 11, 0.16), transparent 65%),
-    radial-gradient(ellipse 60% 60% at 95% 10%, rgba(16, 185, 129, 0.10), transparent 50%),
-    radial-gradient(ellipse 70% 70% at 5% 90%, rgba(232, 156, 25, 0.12), transparent 60%),
-    radial-gradient(ellipse 85% 85% at 50% 50%, rgba(13, 16, 22, 0.94), transparent 85%);
+    radial-gradient(ellipse 80% 50% at 50% -15%, rgba(245, 192, 68, 0.12), transparent 65%),
+    radial-gradient(ellipse 60% 60% at 95% 10%, rgba(29, 92, 62, 0.22), transparent 50%),
+    radial-gradient(ellipse 70% 70% at 5% 90%, rgba(217, 164, 48, 0.08), transparent 60%),
+    radial-gradient(ellipse 85% 85% at 50% 50%, rgba(8, 26, 18, 0.94), transparent 85%);
 }
 
 /* Radiant Organic Topo Mesh Overlay for extra artistic flair */

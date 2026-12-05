@@ -83,7 +83,7 @@ export default function AlertSoundSettingsModal({ onClose, actor }: AlertSoundSe
 
   return (
     <div className="fixed inset-0 z-[80] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md">
-      <div className="w-full max-w-md rounded-3xl border border-white/20 bg-slate-900 p-5 shadow-2xl space-y-4 text-white font-body max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-md rounded-3xl border border-white/20 bg-[#0E291E] p-5 shadow-2xl space-y-4 text-white font-body max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
           <h3 className="font-bold text-sm text-white">🔔 New order alert sound</h3>
           <button type="button" onClick={onClose} className="text-white/60 hover:text-white" aria-label="Close sound settings">
@@ -102,7 +102,7 @@ export default function AlertSoundSettingsModal({ onClose, actor }: AlertSoundSe
             <span className="block text-xs font-bold text-white">Sound the alarm for new online orders</span>
             <span className="block text-[10px] text-white/50 mt-0.5">Repeats until the order is accepted, declined or silenced. Applies to KDS, till and admin.</span>
           </span>
-          <span className={cx('relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors', enabled ? 'bg-amber-400' : 'bg-white/20')} aria-hidden="true">
+          <span className={cx('relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors', enabled ? 'bg-[#F5C044]' : 'bg-white/20')} aria-hidden="true">
             <span className={cx('absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform', enabled ? 'translate-x-4' : 'translate-x-0.5')} />
           </span>
         </button>
@@ -122,17 +122,17 @@ export default function AlertSoundSettingsModal({ onClose, actor }: AlertSoundSe
                 }}
                 className={cx(
                   'w-full rounded-xl border p-3 text-left transition',
-                  selected ? 'border-amber-400 bg-amber-500/15' : 'border-white/10 bg-white/5 hover:bg-white/10',
+                  selected ? 'border-[#F5C044] bg-[#D9A430]/15' : 'border-white/10 bg-white/5 hover:bg-white/10',
                 )}
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-white">
                     {label}
-                    {key === 'default' && storeFile === 'missing' && <span className="ml-2 text-[10px] font-bold text-amber-300">(no file yet — siren will play)</span>}
+                    {key === 'default' && storeFile === 'missing' && <span className="ml-2 text-[10px] font-bold text-[#F7CC63]">(no file yet — siren will play)</span>}
                     {key === 'default' && storeFile === 'found' && <span className="ml-2 text-[10px] font-bold text-emerald-300">✓ file found</span>}
                     {key === 'custom' && config.customName && <span className="ml-2 text-[10px] font-normal text-white/60">{config.customName}</span>}
                   </span>
-                  <span className={cx('h-3 w-3 rounded-full border-2', selected ? 'border-amber-400 bg-amber-400' : 'border-white/30')} />
+                  <span className={cx('h-3 w-3 rounded-full border-2', selected ? 'border-[#F5C044] bg-[#F5C044]' : 'border-white/30')} />
                 </span>
                 <span className="block text-[10px] text-white/50 mt-0.5">{hint}</span>
               </button>
@@ -178,7 +178,7 @@ export default function AlertSoundSettingsModal({ onClose, actor }: AlertSoundSe
             max={100}
             value={Math.round(config.volume * 100)}
             onChange={(e) => setAlertSoundConfig({ volume: Number(e.target.value) / 100 })}
-            className="mt-2 w-full accent-amber-400"
+            className="mt-2 w-full accent-[#F5C044]"
           />
         </label>
 
@@ -186,7 +186,7 @@ export default function AlertSoundSettingsModal({ onClose, actor }: AlertSoundSe
           <button
             type="button"
             onClick={() => previewAlertSound()}
-            className="flex-1 rounded-xl bg-amber-400 py-3 text-xs font-black uppercase tracking-wider text-ink hover:bg-amber-300"
+            className="flex-1 rounded-xl bg-[#F5C044] py-3 text-xs font-black uppercase tracking-wider text-ink hover:bg-[#F7CC63]"
           >
             ▶ Test sound
           </button>

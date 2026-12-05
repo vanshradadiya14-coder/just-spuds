@@ -141,7 +141,7 @@ export default function CloseTillScreen({
 
   const Check = ({ ok, warn, title, detail, action }: { ok: boolean; warn?: boolean; title: string; detail: string; action?: { label: string; run: () => void } }) => (
     <li className="flex items-center gap-3 py-2">
-      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-black ${ok ? 'bg-emerald-500/20 text-emerald-300' : warn ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300'}`} aria-hidden>
+      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-sm font-black ${ok ? 'bg-emerald-500/20 text-emerald-300' : warn ? 'bg-[#D9A430]/20 text-[#F7CC63]' : 'bg-rose-500/20 text-rose-300'}`} aria-hidden>
         {ok ? '✓' : '!'}
       </span>
       <span className="min-w-0 flex-1">
@@ -162,16 +162,16 @@ export default function CloseTillScreen({
       role="tab"
       aria-selected={tab === id}
       onClick={() => setTab(id)}
-      className={`relative shrink-0 px-3 py-3 text-xs font-black uppercase tracking-wider transition ${tab === id ? 'text-amber-300' : 'text-white/55 hover:text-white'}`}
+      className={`relative shrink-0 px-3 py-3 text-xs font-black uppercase tracking-wider transition ${tab === id ? 'text-[#F7CC63]' : 'text-white/55 hover:text-white'}`}
     >
       {label}
-      {tab === id && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-amber-400" />}
+      {tab === id && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#F5C044]" />}
     </button>
   )
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-white font-body" role="dialog" aria-modal="true" aria-label="Close till">
-      <div className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-slate-900 px-2 py-1">
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#081A12] text-white font-body" role="dialog" aria-modal="true" aria-label="Close till">
+      <div className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#0E291E] px-2 py-1">
         <button type="button" onClick={onBack} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-lg text-white/70 hover:bg-white/10 hover:text-white" aria-label="Back to till">
           ←
         </button>
@@ -187,7 +187,7 @@ export default function CloseTillScreen({
         <div className="mx-auto grid max-w-6xl gap-3 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
           {/* Left: checklist + actions (EPOS left column) */}
           <div className="space-y-3">
-            <div className="rounded-2xl border border-white/10 bg-slate-900 p-3">
+            <div className="rounded-2xl border border-white/10 bg-[#0E291E] p-3">
               <p className="text-[11px] font-black uppercase tracking-wider text-white/45">Checklist</p>
               <ul className="divide-y divide-white/5">
                 <Check
@@ -242,19 +242,19 @@ export default function CloseTillScreen({
             </div>
 
             <div className="grid grid-cols-3 gap-2 text-[11px] font-bold">
-              <button type="button" onClick={() => onShowReport(live)} className="rounded-xl border border-white/10 bg-slate-900 px-2 py-3 hover:bg-white/10">
+              <button type="button" onClick={() => onShowReport(live)} className="rounded-xl border border-white/10 bg-[#0E291E] px-2 py-3 hover:bg-white/10">
                 🖨️<br />X read
               </button>
-              <button type="button" onClick={() => performNoSaleDrawerKick(userName, 'Cash up count')} className="rounded-xl border border-white/10 bg-slate-900 px-2 py-3 hover:bg-white/10">
+              <button type="button" onClick={() => performNoSaleDrawerKick(userName, 'Cash up count')} className="rounded-xl border border-white/10 bg-[#0E291E] px-2 py-3 hover:bg-white/10">
                 🔓<br />Open drawer
               </button>
-              <button type="button" onClick={() => setNoteOpen((v) => !v)} className={`rounded-xl border px-2 py-3 hover:bg-white/10 ${note ? 'border-amber-400/50 bg-amber-500/10' : 'border-white/10 bg-slate-900'}`}>
+              <button type="button" onClick={() => setNoteOpen((v) => !v)} className={`rounded-xl border px-2 py-3 hover:bg-white/10 ${note ? 'border-[#F5C044]/50 bg-[#D9A430]/10' : 'border-white/10 bg-[#0E291E]'}`}>
                 ✎<br />{note ? 'Note added' : 'Add note'}
               </button>
-              <button type="button" onClick={() => onOpenOrders('complete')} className="rounded-xl border border-white/10 bg-slate-900 px-2 py-3 hover:bg-white/10">
+              <button type="button" onClick={() => onOpenOrders('complete')} className="rounded-xl border border-white/10 bg-[#0E291E] px-2 py-3 hover:bg-white/10">
                 ✓<br />Completed
               </button>
-              <button type="button" onClick={onShowHistory} className="col-span-2 rounded-xl border border-white/10 bg-slate-900 px-2 py-3 hover:bg-white/10">
+              <button type="button" onClick={onShowHistory} className="col-span-2 rounded-xl border border-white/10 bg-[#0E291E] px-2 py-3 hover:bg-white/10">
                 🗂️<br />History
               </button>
             </div>
@@ -265,7 +265,7 @@ export default function CloseTillScreen({
                 maxLength={300}
                 rows={3}
                 placeholder="Anything the owner should know (e.g. £5 short — gave wrong change at 2pm)"
-                className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-sm text-white placeholder-white/30 focus:border-amber-400 focus:outline-none"
+                className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-sm text-white placeholder-white/30 focus:border-[#F5C044] focus:outline-none"
               />
             )}
 
@@ -273,7 +273,7 @@ export default function CloseTillScreen({
               type="button"
               disabled={blocked || busy}
               onClick={requestClose}
-              className="w-full rounded-2xl bg-blue-500 py-4 text-sm font-black uppercase tracking-wider text-white shadow-glow hover:bg-blue-400 disabled:opacity-40"
+              className="w-full rounded-2xl bg-[#F5C044] py-4 text-sm font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] disabled:opacity-40"
             >
               Print &amp; close
             </button>
@@ -290,14 +290,14 @@ export default function CloseTillScreen({
                 { label: 'Float', value: gbp(shift.startingFloat) },
                 { label: 'Variance', value: typeof totalVariance === 'number' && showExpected ? signed(totalVariance) : '—', tone: typeof totalVariance === 'number' && Math.abs(totalVariance) >= 100 ? 'text-rose-300' : 'text-emerald-300' },
               ].map((s) => (
-                <div key={s.label} className="rounded-2xl border border-white/10 bg-slate-900 p-3">
+                <div key={s.label} className="rounded-2xl border border-white/10 bg-[#0E291E] p-3">
                   <p className="text-[10px] font-black uppercase tracking-wider text-white/45">{s.label}</p>
                   <p className={`mt-0.5 font-mono text-lg font-black ${s.tone || 'text-white'}`}>{s.value}</p>
                 </div>
               ))}
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-slate-900">
+            <div className="rounded-2xl border border-white/10 bg-[#0E291E]">
               <div className="flex overflow-x-auto border-b border-white/10 px-1 scrollbar-none" role="tablist">
                 <TabButton id="summary" label="Summary" />
                 <TabButton id="sales" label="Sales" />
@@ -352,7 +352,7 @@ export default function CloseTillScreen({
                         {cashDone && showExpected && (
                           <>
                             <span className="font-bold">Variance</span>
-                            <span className={`text-right font-mono font-black ${Math.abs(cashVariance) < 1 ? 'text-emerald-300' : cashVariance < 0 ? 'text-rose-300' : 'text-amber-300'}`}>
+                            <span className={`text-right font-mono font-black ${Math.abs(cashVariance) < 1 ? 'text-emerald-300' : cashVariance < 0 ? 'text-rose-300' : 'text-[#F7CC63]'}`}>
                               {Math.abs(cashVariance) < 1 ? 'Balanced' : signed(cashVariance)}
                             </span>
                           </>
@@ -382,7 +382,7 @@ export default function CloseTillScreen({
                                   value={cardText}
                                   onChange={(e) => /^\d*\.?\d{0,2}$/.test(e.target.value) && setCardText(e.target.value)}
                                   placeholder="0.00"
-                                  className="w-24 rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-right font-mono text-sm text-white focus:border-amber-400 focus:outline-none"
+                                  className="w-24 rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-right font-mono text-sm text-white focus:border-[#F5C044] focus:outline-none"
                                   aria-label="Card machine end-of-day total"
                                 />
                               </td>
@@ -399,7 +399,7 @@ export default function CloseTillScreen({
                                     value={otherText}
                                     onChange={(e) => /^\d*\.?\d{0,2}$/.test(e.target.value) && setOtherText(e.target.value)}
                                     placeholder="0.00"
-                                    className="w-24 rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-right font-mono text-sm text-white focus:border-amber-400 focus:outline-none"
+                                    className="w-24 rounded-lg border border-white/15 bg-black/50 px-2 py-1 text-right font-mono text-sm text-white focus:border-[#F5C044] focus:outline-none"
                                     aria-label="Payment link total"
                                   />
                                 </td>
@@ -520,21 +520,21 @@ export default function CloseTillScreen({
       {/* Count the drawer */}
       {counting && (
         <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Count the cash drawer">
-          <div className="w-full max-w-2xl space-y-3 rounded-3xl border border-amber-400/40 bg-slate-900 p-4 text-white shadow-2xl">
+          <div className="w-full max-w-2xl space-y-3 rounded-3xl border border-[#F5C044]/40 bg-[#0E291E] p-4 text-white shadow-2xl">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h3 className="text-base font-black">Count the drawer</h3>
                 <p className="text-[11px] text-white/55">How many of each note and coin, float included. Optional — you can close without counting.</p>
               </div>
-              <p className="font-mono text-2xl font-black text-amber-300">{gbp(countedCash)}</p>
+              <p className="font-mono text-2xl font-black text-[#F7CC63]">{gbp(countedCash)}</p>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
               {DENOMS.map((d) => {
                 const n = denoms[d.key]
                 return (
-                  <div key={d.key} className={`rounded-xl border p-2 ${n > 0 ? 'border-amber-400/40 bg-amber-500/10' : 'border-white/10 bg-black/40'}`}>
+                  <div key={d.key} className={`rounded-xl border p-2 ${n > 0 ? 'border-[#F5C044]/40 bg-[#D9A430]/10' : 'border-white/10 bg-black/40'}`}>
                     <div className="flex items-baseline justify-between gap-1">
-                      <span className="font-mono text-sm font-black text-amber-200">{d.label}</span>
+                      <span className="font-mono text-sm font-black text-[#EFE0B0]">{d.label}</span>
                       <span className="font-mono text-[11px] text-white/50">{n > 0 ? gbp(n * d.value) : ''}</span>
                     </div>
                     <div className="mt-1.5 flex items-center gap-1">
@@ -550,7 +550,7 @@ export default function CloseTillScreen({
                           const digits = e.target.value.replace(/\D/g, '').slice(0, 5)
                           setDenoms((p) => ({ ...p, [d.key]: digits ? parseInt(digits, 10) : 0 }))
                         }}
-                        className="h-9 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 text-center font-mono text-base font-bold text-white placeholder-white/30 focus:border-amber-400 focus:outline-none"
+                        className="h-9 w-full min-w-0 rounded-lg border border-white/10 bg-black/60 text-center font-mono text-base font-bold text-white placeholder-white/30 focus:border-[#F5C044] focus:outline-none"
                         aria-label={`Number of ${d.label}`}
                       />
                       <button type="button" onClick={() => setDenoms((p) => ({ ...p, [d.key]: p[d.key] + 1 }))} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10 font-black hover:bg-white/20" aria-label={`One more ${d.label}`}>
@@ -582,7 +582,7 @@ export default function CloseTillScreen({
 
       {confirm && (
         <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4" role="alertdialog" aria-modal="true">
-          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-rose-500/40 bg-slate-900 p-5 text-white shadow-2xl">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-rose-500/40 bg-[#0E291E] p-5 text-white shadow-2xl">
             <p className="text-sm font-bold">{confirm}</p>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -591,7 +591,7 @@ export default function CloseTillScreen({
                   setConfirm(null)
                   setCounting(true)
                 }}
-                className="rounded-xl bg-amber-400 py-3 text-xs font-black uppercase text-ink hover:bg-amber-300"
+                className="rounded-xl bg-[#F5C044] py-3 text-xs font-black uppercase text-ink hover:bg-[#F7CC63]"
               >
                 Count again
               </button>

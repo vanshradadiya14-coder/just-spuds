@@ -71,7 +71,7 @@ export default function AdminLiveOrders({
               className={cx(
                 'rounded-xl px-3.5 py-1.5 font-body text-xs font-bold transition',
                 orderStatusFilter === s.key
-                  ? 'bg-amber-400 text-ink font-black shadow'
+                  ? 'bg-[#F5C044] text-ink font-black shadow'
                   : 'bg-white/5 text-white/70 hover:text-white'
               )}
             >
@@ -86,13 +86,13 @@ export default function AdminLiveOrders({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search orders, phone, customer..."
-            className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-amber-400 focus:outline-none w-full sm:w-64"
+            className="rounded-2xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none w-full sm:w-64"
           />
           {setIsCreateManualOrderOpen && (
             <button
               type="button"
               onClick={() => setIsCreateManualOrderOpen(true)}
-              className="rounded-xl bg-amber-400 px-3.5 py-2 font-body text-xs font-black text-ink hover:bg-amber-300 shadow transition whitespace-nowrap active:scale-95"
+              className="rounded-xl bg-[#F5C044] px-3.5 py-2 font-body text-xs font-black text-ink hover:bg-[#F7CC63] shadow transition whitespace-nowrap active:scale-95"
             >
               📝 + Phone / Till Order
             </button>
@@ -120,7 +120,7 @@ export default function AdminLiveOrders({
               <th className="p-4 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/6">
+          <tbody className="divide-y divide-white/[0.06]">
             {filteredOrders.length === 0 ? (
               <tr>
                 <td colSpan={7} className="p-8 text-center text-white/50">
@@ -147,7 +147,7 @@ export default function AdminLiveOrders({
                     <p className="font-bold text-white">{ord.customer.name}</p>
                     <p className="text-[11px] text-white/60">{ord.customer.phone}</p>
                     {ord.customer.streetAddress && (
-                      <p className="text-[10px] text-amber-300/80 truncate max-w-xs">
+                      <p className="text-[10px] text-[#F7CC63]/80 truncate max-w-xs">
                         📍 {ord.customer.streetAddress}, {ord.customer.postcode}
                       </p>
                     )}
@@ -158,7 +158,7 @@ export default function AdminLiveOrders({
                       {ord.lines.map((l, i) => (
                         <div key={i} className="text-[11px]">
                           <span className="font-bold text-white">{l.qty}x {l.name}</span>
-                          {l.meal && <span className="text-amber-400 font-bold ml-1">(Meal{mealText(l) ? `: ${mealText(l)}` : ''})</span>}
+                          {l.meal && <span className="text-[#F5C044] font-bold ml-1">(Meal{mealText(l) ? `: ${mealText(l)}` : ''})</span>}
                           {l.extras.length > 0 && (
                             <p className="text-[10px] text-white/60 truncate">+ {extrasText(l)}</p>
                           )}
@@ -166,7 +166,7 @@ export default function AdminLiveOrders({
                             <p className="text-[10px] text-emerald-300/80 truncate">🥗 {saladsText(l)}</p>
                           )}
                           {l.sauces.length > 0 && (
-                            <p className="text-[10px] text-amber-200/70 truncate">🥫 {saucesText(l)}</p>
+                            <p className="text-[10px] text-[#EFE0B0]/70 truncate">🥫 {saucesText(l)}</p>
                           )}
                         </div>
                       ))}
@@ -179,7 +179,7 @@ export default function AdminLiveOrders({
                         className={cx(
                           'inline-block rounded-lg px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider',
                           ord.fulfilment === 'delivery'
-                            ? 'bg-amber-400/20 text-amber-300 border border-amber-400/40'
+                            ? 'bg-[#F5C044]/20 text-[#F7CC63] border border-[#F5C044]/40'
                             : 'bg-emerald-400/20 text-emerald-300 border border-emerald-400/40'
                         )}
                       >
@@ -189,7 +189,7 @@ export default function AdminLiveOrders({
                         {sourceBadge(ord).label}
                       </span>
                       {ord.deliveryDetails?.deliveryPin && (
-                        <p className="text-[10px] font-mono text-amber-300 font-bold">
+                        <p className="text-[10px] font-mono text-[#F7CC63] font-bold">
                           PIN: {ord.deliveryDetails.deliveryPin}
                         </p>
                       )}
@@ -228,7 +228,7 @@ export default function AdminLiveOrders({
                       <button
                         type="button"
                         onClick={() => setFixingOrder(ord)}
-                        className="rounded-lg border border-amber-400/40 bg-amber-400/10 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-400/25 transition"
+                        className="rounded-lg border border-[#F5C044]/40 bg-[#F5C044]/10 px-2.5 py-1 text-[11px] font-bold text-[#F7CC63] hover:bg-[#F5C044]/25 transition"
                         title="Manual Problem Fixer & Operational Override"
                       >
                         🛠️ Manual Fix
@@ -257,7 +257,7 @@ export default function AdminLiveOrders({
                     <button
                       type="button"
                       onClick={() => setPrintingOrder(ord)}
-                      className="rounded-lg border border-white/20 px-2 py-1 text-[11px] font-bold text-amber-300 hover:bg-white/10"
+                      className="rounded-lg border border-white/20 px-2 py-1 text-[11px] font-bold text-[#F7CC63] hover:bg-white/10"
                     >
                       🖨️
                     </button>

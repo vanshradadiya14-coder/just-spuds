@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import SmartImage from './SmartImage'
 import CheckoutModal from './CheckoutModal'
 import OnlineOrderingPausedModal from './OnlineOrderingPausedModal'
@@ -70,6 +70,15 @@ export default function CartDrawer() {
     (!deliveryAddress.postcode.trim() || Boolean(postcodeValidation.isIncomplete) || postcodeNotFound)
   const outsideArea = fulfilment === 'delivery' && Boolean(postcodeValidation.isOutsideArea)
   const needsStreet = fulfilment === 'delivery' && !needsPostcode && !outsideArea && !streetValidation.valid
+  const navigate = useNavigate()
+  const postcodeRef = useRef<HTMLInputElement>(null)
+  const streetRef = useRef<HTMLInputElement>(null)
+  /** Scroll a basket field into view and put the cursor in it. */
+  const focusField = (el: HTMLInputElement | null) => {
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    window.setTimeout(() => el.focus({ preventScroll: true }), 350)
+  }
 
   const [inputCode, setInputCode] = useState('')
   const [promoError, setPromoError] = useState<string | null>(null)
@@ -491,7 +500,7 @@ export default function CartDrawer() {
                     <button
                       type="button"
                       onClick={close}
-                      className="rounded-full bg-ink px-4 py-2 font-body text-[10px] font-bold uppercase tracking-wider text-white hover:bg-slate-700 transition shadow-sm"
+                      className="rounded-full bg-ink px-4 py-2 font-body text-[10px] font-bold uppercase tracking-wider text-white hover:bg-[#1D4433] transition shadow-sm"
                     >
                       + Add Items
                     </button>
@@ -532,6 +541,7 @@ export default function CartDrawer() {
                           </label>
                           <input
                             type="text"
+                            ref={postcodeRef}
                             value={deliveryAddress.postcode}
                             onChange={(e) => setDeliveryAddress((prev) => ({ ...prev, postcode: e.target.value.toUpperCase() }))}
                             placeholder="Full postcode (e.g. HP19 8EQ)"
@@ -596,6 +606,7 @@ export default function CartDrawer() {
                           </label>
                           <input
                             type="text"
+                            ref={streetRef}
                             value={deliveryAddress.street}
                             onChange={(e) => setDeliveryAddress((prev) => ({ ...prev, street: e.target.value }))}
                             placeholder="e.g. 14 Oxford Road, or Flat 2B, 8 High St"
@@ -733,7 +744,7 @@ export default function CartDrawer() {
                         <button
                           type="button"
                           onClick={handleApplyPromo}
-                          className="rounded-xl bg-ink px-4 py-2 font-body text-xs font-bold uppercase tracking-wider text-white hover:bg-slate-700"
+                          className="rounded-xl bg-ink px-4 py-2 font-body text-xs font-bold uppercase tracking-wider text-white hover:bg-[#1D4433]"
                         >
                           Apply
                         </button>
@@ -829,7 +840,7 @@ export default function CartDrawer() {
                   {needsPostcode && (
                     <div className="mt-2.5 rounded-xl border border-[#F5C044] bg-[#FAF8F4] p-2.5 text-[#0E291E] text-xs font-body">
                       <p className="font-bold">📍 Where are we delivering?</p>
-                      <p className="text-[10px] mt-0.5 text-[#1D5C3E]">Add your postcode above so we can check we deliver to you.</p>
+                      <p className="text-[10px] mt-0.5 text-[#1D5C3E]">Tap the button below to add your postcode, so we can check we deliver to you.</p>
                     </div>
                   )}
 
@@ -910,15 +921,27 @@ export default function CartDrawer() {
                         setFulfilment('pickup')
                         return
                       }
+                      // The button is never a dead grey button: it takes the customer to
+                      // whatever is missing (the postcode / street box sits down inside the
+                      // scrolling basket and was easy to miss — "the button doesn't work").
+                      if (needsPostcode || postcodeNotFound) {
+                        focusField(postcodeRef.current)
+                        return
+                      }
+                      if (needsStreet) {
+                        focusField(streetRef.current)
+                        return
+                      }
+                      if (fulfilment === 'delivery' && !isMinOrderMet) {
+                        close()
+                        navigate('/menu')
+                        return
+                      }
                       if ((storeStatus.isKitchenPaused || kitchenPause.isPaused) && !isScheduled) {
                         setTimingMode('scheduled')
                       }
                       checkout()
                     }}
-                    disabled={
-                      isOnlineOrderingEnabled &&
-                      (needsPostcode || needsStreet || (fulfilment === 'delivery' && !outsideArea && !isMinOrderMet))
-                    }
                     className="mt-4 w-full rounded-full bg-[#0E291E] py-4 font-body text-[11px] font-bold uppercase tracking-[0.18em] text-white transition-all duration-300 hover:bg-[#183D2E] active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed"
                   >
                     {!isOnlineOrderingEnabled

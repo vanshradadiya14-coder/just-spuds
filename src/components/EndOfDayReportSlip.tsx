@@ -333,7 +333,7 @@ export default function EndOfDayReportModal({ report, onClose, autoPrint = false
 
   return (
     <div className="fixed inset-0 z-[130] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={report.kind === 'Z' ? 'End of day report' : 'X read'}>
-      <div className="my-4 w-full max-w-md rounded-3xl border border-white/15 bg-slate-900 p-4 text-white shadow-2xl">
+      <div className="my-4 w-full max-w-md rounded-3xl border border-white/15 bg-[#0E291E] p-4 text-white shadow-2xl">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-base font-black">{report.kind === 'Z' ? 'End of Day Report' : 'X Read (till still open)'}</h2>
@@ -346,7 +346,7 @@ export default function EndOfDayReportModal({ report, onClose, autoPrint = false
             <button
               type="button"
               onClick={doPrint}
-              className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-black uppercase tracking-wider text-ink hover:bg-amber-300"
+              className="rounded-xl bg-[#F5C044] px-4 py-2 text-xs font-black uppercase tracking-wider text-ink hover:bg-[#F7CC63]"
             >
               🖨️ Print
             </button>

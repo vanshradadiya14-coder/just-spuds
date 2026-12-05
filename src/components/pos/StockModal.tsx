@@ -46,7 +46,7 @@ export default function StockModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Stock">
-      <div className="flex w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900 text-white shadow-2xl font-body">
+      <div className="flex w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0E291E] text-white shadow-2xl font-body">
         <div className="flex shrink-0 items-center gap-2 border-b border-white/10 p-4">
           <div className="min-w-0 flex-1">
             <h3 className="text-base font-black">Stock</h3>
@@ -57,12 +57,12 @@ export default function StockModal({
           </button>
         </div>
         <div className="shrink-0 px-4 pt-3">
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find an item" className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm text-white placeholder-white/30 focus:border-amber-400 focus:outline-none" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find an item" className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm text-white placeholder-white/30 focus:border-[#F5C044] focus:outline-none" />
         </div>
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
           {groups.map(({ category, items }) => (
             <div key={category.id}>
-              <p className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-amber-300">{category.label}</p>
+              <p className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-[#F7CC63]">{category.label}</p>
               <ul className="space-y-1.5">
                 {items.map((p) => {
                   const soldOut = isProductSoldOut(p, overrides)
@@ -80,10 +80,10 @@ export default function StockModal({
                             value={editing.value}
                             onChange={(e) => setEditing({ id: p.id, value: e.target.value })}
                             onKeyDown={(e) => e.key === 'Enter' && saveCount()}
-                            className="w-20 rounded-lg border border-white/15 bg-black/60 px-2 py-1.5 text-right font-mono text-sm text-white focus:border-amber-400 focus:outline-none"
+                            className="w-20 rounded-lg border border-white/15 bg-black/60 px-2 py-1.5 text-right font-mono text-sm text-white focus:border-[#F5C044] focus:outline-none"
                             aria-label={`New count for ${p.name}`}
                           />
-                          <button type="button" onClick={saveCount} className="rounded-lg bg-amber-400 px-2.5 py-1.5 text-[11px] font-black text-ink">
+                          <button type="button" onClick={saveCount} className="rounded-lg bg-[#F5C044] px-2.5 py-1.5 text-[11px] font-black text-ink">
                             Save
                           </button>
                           <button type="button" onClick={() => setEditing(null)} className="rounded-lg px-2 py-1.5 text-[11px] text-white/60">
@@ -94,7 +94,7 @@ export default function StockModal({
                         <button
                           type="button"
                           onClick={() => setEditing({ id: p.id, value: String(p.stockQuantity ?? 0) })}
-                          className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs font-bold ${low ? 'border-amber-400/50 text-amber-300' : 'border-white/15 text-white/70'} hover:bg-white/10`}
+                          className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs font-bold ${low ? 'border-[#F5C044]/50 text-[#F7CC63]' : 'border-white/15 text-white/70'} hover:bg-white/10`}
                           title="Change the count (manager PIN)"
                         >
                           {p.stockQuantity ?? 0} left

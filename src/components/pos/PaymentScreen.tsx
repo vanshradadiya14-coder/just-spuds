@@ -218,17 +218,17 @@ export default function PaymentScreen({
       role="tab"
       aria-selected={tab === id}
       onClick={() => setTab(id)}
-      className={`relative shrink-0 whitespace-nowrap px-3 py-3 text-xs font-bold uppercase tracking-wider transition ${tab === id ? 'text-amber-300' : 'text-white/55 hover:text-white'}`}
+      className={`relative shrink-0 whitespace-nowrap px-3 py-3 text-xs font-bold uppercase tracking-wider transition ${tab === id ? 'text-[#F7CC63]' : 'text-white/55 hover:text-white'}`}
     >
       {label}
-      {tab === id && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-amber-400" />}
+      {tab === id && <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#F5C044]" />}
     </button>
   )
 
   return (
-    <section className={`flex min-h-0 flex-col bg-slate-950 text-white font-body ${className}`} aria-label="Take payment" data-update-blocker="payment">
+    <section className={`flex min-h-0 flex-col bg-[#081A12] text-white font-body ${className}`} aria-label="Take payment" data-update-blocker="payment">
       {/* Header */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-slate-900 px-2">
+      <div className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#0E291E] px-2">
         <button type="button" onClick={back} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg text-white/70 hover:bg-white/10 hover:text-white" aria-label="Back to menu">
           ←
         </button>
@@ -243,16 +243,16 @@ export default function PaymentScreen({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
         <div className="mx-auto grid max-w-3xl gap-3 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
           {/* Amount summary (EPOS left box) */}
-          <div className="space-y-2 rounded-2xl border border-white/10 bg-slate-900 p-3 text-xs">
+          <div className="space-y-2 rounded-2xl border border-white/10 bg-[#0E291E] p-3 text-xs">
             <p className="truncate text-[11px] font-bold text-white/50">{title}</p>
             <div>
               <p className="text-[10px] font-black uppercase tracking-wider text-white/50">{locked ? 'Left to pay' : 'Amount due'}</p>
-              <p className="font-mono text-4xl font-black text-amber-400" aria-live="polite">{gbp(remaining)}</p>
+              <p className="font-mono text-4xl font-black text-[#F5C044]" aria-live="polite">{gbp(remaining)}</p>
             </div>
             <div className="space-y-1 border-t border-white/10 pt-2">
               <div className="flex justify-between"><span className="text-white/60">Items</span><span className="font-mono">{gbp(subtotalPence)}</span></div>
               {discountPence > 0 && (
-                <div className="flex justify-between gap-2 text-amber-300" title={discountLabel}>
+                <div className="flex justify-between gap-2 text-[#F7CC63]" title={discountLabel}>
                   <span className="min-w-0 truncate">Discount{discountLabel ? ` (${discountLabel})` : ''}</span>
                   <span className="shrink-0 font-mono">−{gbp(discountPence)}</span>
                 </div>
@@ -354,7 +354,7 @@ export default function PaymentScreen({
                     type="button"
                     onClick={startCard}
                     disabled={remaining <= 0}
-                    className="rounded-2xl bg-blue-500 py-4 text-sm font-black uppercase tracking-wider text-white shadow-glow hover:bg-blue-400 disabled:opacity-40"
+                    className="rounded-2xl bg-[#F5C044] py-4 text-sm font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] disabled:opacity-40"
                   >
                     💳 Card
                   </button>
@@ -374,16 +374,16 @@ export default function PaymentScreen({
             )}
 
             {tab === 'discount' && (
-              <div className="space-y-3 rounded-2xl border border-white/10 bg-slate-900 p-3">
+              <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0E291E] p-3">
                 {locked ? (
                   <p className="text-xs text-white/60">Part of this bill is already paid — remove those payments to change the discount.</p>
                 ) : (
                   <>
                     <label className="block text-[11px] font-black uppercase tracking-wider text-white/50">
                       Reason
-                      <select value={compReason} onChange={(e) => setCompReason(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-white focus:border-amber-400 focus:outline-none">
+                      <select value={compReason} onChange={(e) => setCompReason(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-white focus:border-[#F5C044] focus:outline-none">
                         {COMP_REASONS.map((r) => (
-                          <option key={r} value={r} className="bg-slate-900">
+                          <option key={r} value={r} className="bg-[#0E291E]">
                             {r}
                           </option>
                         ))}
@@ -391,8 +391,8 @@ export default function PaymentScreen({
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       {COMP_PRESETS.map((c) => (
-                        <button key={c.percent} type="button" onClick={() => onApplyComp(c.percent, compReason)} className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-left hover:bg-amber-500/20">
-                          <span className="block text-sm font-black text-amber-200">{c.percent}%</span>
+                        <button key={c.percent} type="button" onClick={() => onApplyComp(c.percent, compReason)} className="rounded-xl border border-[#F5C044]/30 bg-[#D9A430]/10 p-3 text-left hover:bg-[#D9A430]/20">
+                          <span className="block text-sm font-black text-[#EFE0B0]">{c.percent}%</span>
                           <span className="block text-[11px] text-white/60">{c.label}</span>
                         </button>
                       ))}
@@ -409,7 +409,7 @@ export default function PaymentScreen({
             )}
 
             {tab === 'items' && (
-              <div className="space-y-3 rounded-2xl border border-white/10 bg-slate-900 p-3">
+              <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0E291E] p-3">
                 {splitItemsDisabledReason ? (
                   <p className="text-xs text-white/60">{splitItemsDisabledReason}</p>
                 ) : locked ? (
@@ -457,7 +457,7 @@ export default function PaymentScreen({
             )}
 
             {tab === 'covers' && (
-              <div className="space-y-3 rounded-2xl border border-white/10 bg-slate-900 p-3">
+              <div className="space-y-3 rounded-2xl border border-white/10 bg-[#0E291E] p-3">
                 <p className="text-xs text-white/60">Split the bill evenly. Each guest pays their share by cash or card; the last guest pays whatever is left.</p>
                 <div className="grid grid-cols-4 gap-2">
                   {[2, 3, 4, 5, 6, 7, 8].map((n) => (
@@ -468,7 +468,7 @@ export default function PaymentScreen({
                         setCovers(n)
                         setTab('payment')
                       }}
-                      className={`rounded-xl border py-3 text-sm font-black transition ${covers === n ? 'border-amber-300 bg-amber-400 text-ink' : 'border-white/10 bg-white/5 text-white hover:bg-white/10'}`}
+                      className={`rounded-xl border py-3 text-sm font-black transition ${covers === n ? 'border-[#F7CC63] bg-[#F5C044] text-ink' : 'border-white/10 bg-white/5 text-white hover:bg-white/10'}`}
                     >
                       {n}
                     </button>
@@ -480,7 +480,7 @@ export default function PaymentScreen({
                   )}
                 </div>
                 {covers > 1 && (
-                  <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-center text-sm font-bold text-amber-200">
+                  <p className="rounded-xl border border-[#F5C044]/30 bg-[#D9A430]/10 p-3 text-center text-sm font-bold text-[#EFE0B0]">
                     {covers} guests • {gbp(coverPortion)} each
                   </p>
                 )}
@@ -488,7 +488,7 @@ export default function PaymentScreen({
             )}
 
             {covers > 1 && tab === 'payment' && remaining > 0 && (
-              <p className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-center text-xs font-bold text-amber-200">
+              <p className="rounded-xl border border-[#F5C044]/30 bg-[#D9A430]/10 px-3 py-2 text-center text-xs font-bold text-[#EFE0B0]">
                 Guest {Math.min(coversPaid + 1, covers)} of {covers} — {gbp(Math.min(coverPortion, remaining))}
               </p>
             )}
@@ -499,7 +499,7 @@ export default function PaymentScreen({
       {/* Card machine (standalone): key the amount in, wait for APPROVED */}
       {cardStep && (
         <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Card payment">
-          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-blue-400/40 bg-slate-900 p-5 text-center text-white shadow-2xl">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-[#F5C044]/40 bg-[#0E291E] p-5 text-center text-white shadow-2xl">
             {cardStep.stage === 'tip' ? (
               <>
                 <p className="text-sm font-black">Add a tip?</p>
@@ -522,10 +522,10 @@ export default function PaymentScreen({
               </>
             ) : (
               <>
-                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-500/20 text-3xl">💳</div>
+                <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#F5C044]/20 text-3xl">💳</div>
                 <div>
                   <p className="text-[11px] font-black uppercase tracking-wider text-white/50">Key into the card machine</p>
-                  <p className="font-mono text-4xl font-black text-amber-400">{gbp(cardAmount)}</p>
+                  <p className="font-mono text-4xl font-black text-[#F5C044]">{gbp(cardAmount)}</p>
                 </div>
                 <p className="text-xs text-white/60">When the machine shows <strong className="text-white">APPROVED</strong>, tap Approved. If it is declined, tap Declined and ask for another card or cash.</p>
                 <div className="grid grid-cols-2 gap-2">
@@ -544,7 +544,7 @@ export default function PaymentScreen({
 
       {otherOpen && (
         <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Other payment">
-          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-white/15 bg-slate-900 p-5 text-white shadow-2xl">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-white/15 bg-[#0E291E] p-5 text-white shadow-2xl">
             <p className="text-sm font-black">Other payment</p>
             <p className="text-xs text-white/60">
               Payment link, bank transfer or app — only once the money has arrived. {gbp(entryPence > 0 ? Math.min(entryPence, remaining) : remaining)} will be recorded as “Payment link / online”.
@@ -563,7 +563,7 @@ export default function PaymentScreen({
 
       {confirmCancel && (
         <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true">
-          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-rose-500/40 bg-slate-900 p-5 text-white shadow-2xl">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-rose-500/40 bg-[#0E291E] p-5 text-white shadow-2xl">
             <p className="text-sm font-black">Cancel this payment?</p>
             <p className="text-xs text-white/70">
               {gbp(paid)} has been taken so far

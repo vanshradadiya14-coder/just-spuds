@@ -31,12 +31,12 @@ export default function FactsBand() {
   ]
 
   return (
-    <section className="on-dark relative overflow-hidden border-y border-white/[0.08] bg-[#1E1E1C] py-16 sm:py-22">
+    <section className="on-dark relative overflow-hidden border-y border-white/[0.08] bg-[#0E291E] py-16 sm:py-22">
       <div className="mx-auto max-w-[1400px] px-5 sm:px-8">
         <ul className="grid grid-cols-2 gap-y-10 sm:gap-y-12 lg:grid-cols-4 lg:divide-x lg:divide-white/10">
           {facts.map((f, i) => (
             <Reveal as="li" key={f.label} delay={i} className="px-4 text-center">
-              <p className="display display-tight text-[42px] sm:text-[58px] lg:text-[66px] text-[#E3B25A] tabular-nums">
+              <p className="display display-tight text-[42px] sm:text-[58px] lg:text-[66px] text-[#F5C044] tabular-nums">
                 {f.figure}
               </p>
               <p className="mx-auto mt-3 max-w-[18ch] font-body text-[10px] font-semibold uppercase leading-relaxed tracking-[0.22em] text-white/55">

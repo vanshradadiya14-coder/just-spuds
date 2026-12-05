@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useCart } from '../hooks/useCart'
@@ -157,7 +157,24 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const activeTip = isCustomTip ? Math.round(parseFloat(customTipInput || '0') * 100) : selectedTip
   const grandTotal = subtotal + (fulfilment === 'delivery' ? deliveryFee : 0) + SERVICE_FEE + activeTip
 
+  // A second tap while the first is still checking the postcode / sending would
+  // place the order twice — only one attempt at a time.
+  const placingRef = useRef(false)
   const handlePlaceOrder = async () => {
+    if (placingRef.current) return
+    placingRef.current = true
+    try {
+      await placeOrder()
+    } catch (err) {
+      console.error('Checkout failed', err)
+      setBusy(false)
+      setError("We couldn't send your order — check your connection and tap Confirm again. You have not been charged.")
+    } finally {
+      placingRef.current = false
+    }
+  }
+
+  const placeOrder = async () => {
     if (storeStatus.isKitchenPaused || kitchenPause.isPaused) {
       if (!isScheduled) {
         setError(`Kitchen Notice: Orders are temporarily paused by staff ("${storeStatus.pauseReason || 'Kitchen is catching up with orders'}"). Please select a scheduled time slot to order ahead.`)
@@ -237,7 +254,9 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     setBusy(true)
     setError(null)
 
-    const res = await processCheckout({
+    let res: Awaited<ReturnType<typeof processCheckout>>
+    try {
+      res = await processCheckout({
       lines,
       fulfilment,
       customer,
@@ -256,7 +275,15 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       scheduledFor: isScheduled ? formattedScheduledTime : undefined,
       scheduleDate: isScheduled ? scheduleDate : undefined,
       scheduleTime: isScheduled ? scheduleTime : undefined,
-    })
+      })
+    } catch (err) {
+      // A dropped connection or anything unexpected must not leave the button
+      // stuck on "Confirming Order…" with no way to try again.
+      console.error('Checkout failed', err)
+      setBusy(false)
+      setError("We couldn't send your order — check your connection and tap Confirm again. You have not been charged.")
+      return
+    }
 
     setBusy(false)
 
@@ -307,7 +334,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
             initial={{ opacity: 0, scale: 0.96, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 16 }}
-            className="relative w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl glass-modal overflow-hidden my-auto"
+            className="relative w-full max-w-xl max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh] flex flex-col rounded-3xl glass-modal overflow-hidden my-auto"
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-ink/10 px-6 py-4 bg-[#FAF8F4]/60">
@@ -1015,15 +1042,17 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 </div>
               </div>
 
+            </div>
+
+            {/* Modal Footer — the message sits right above the button, so a refused
+                order is never "the button did nothing" while the note is scrolled away. */}
+            <div className="sticky bottom-0 shrink-0 z-30 border-t border-ink/10 bg-white shadow-2xl">
               {error && (
-                <p className="rounded-xl bg-red-50 border border-red-200 p-3 font-body text-xs text-red-600 text-center">
+                <p role="alert" className="mx-4 mt-3 sm:mx-5 rounded-xl bg-red-50 border border-red-200 p-2.5 font-body text-xs text-red-600 text-center">
                   {error}
                 </p>
               )}
-            </div>
-
-            {/* Modal Footer */}
-            <div className="sticky bottom-0 shrink-0 z-30 border-t border-ink/10 p-4 sm:p-5 bg-white flex items-center justify-between gap-4 shadow-2xl">
+            <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
               <button
                 type="button"
                 onClick={onClose}
@@ -1036,19 +1065,21 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 type="button"
                 onClick={handlePlaceOrder}
                 disabled={busy || !isOnlineOrderingEnabled}
-                className="flex-1 rounded-full bg-[#F5C044] py-3.5 px-6 font-body text-[12px] font-black uppercase tracking-[0.14em] text-ink shadow-glow transition-all hover:bg-[#F7CC63] active:scale-95 disabled:opacity-60 flex items-center justify-between"
+                className="flex-1 min-w-0 rounded-full bg-[#F5C044] py-3 px-5 sm:px-6 font-body text-ink shadow-glow transition-all hover:bg-[#F7CC63] active:scale-95 disabled:opacity-60 flex items-center justify-between gap-3"
               >
-                <span>
-                  {!isOnlineOrderingEnabled
-                    ? '📢 Ordering Launching Soon'
-                    : busy
-                    ? 'Confirming Order...'
-                    : fulfilment === 'delivery'
-                    ? 'Confirm Order (Pay on Delivery) →'
-                    : 'Confirm Order (Pay In-Store) →'}
+                <span className="min-w-0 text-left leading-tight">
+                  <span className="block text-[12px] font-black uppercase tracking-[0.12em]">
+                    {!isOnlineOrderingEnabled ? '📢 Ordering soon' : busy ? 'Confirming…' : 'Confirm order →'}
+                  </span>
+                  {isOnlineOrderingEnabled && !busy && (
+                    <span className="block text-[11px] font-semibold text-ink/70">
+                      {fulfilment === 'delivery' ? 'Pay on delivery' : 'Pay in store'}
+                    </span>
+                  )}
                 </span>
-                <span className="tabular-nums">{gbp(grandTotal)}</span>
+                <span className="shrink-0 text-[13px] font-black tabular-nums">{gbp(grandTotal)}</span>
               </button>
+            </div>
             </div>
           </motion.div>
         </div>
