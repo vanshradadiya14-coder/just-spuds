@@ -1793,7 +1793,7 @@ await test('the till receipt is laid out EPOS-style, fits the paper and adds up'
   const blocks = receiptDoc.customerReceiptDoc(sale, { business: shopBiz, cashTendered: 5000, changeDue: 5000 - sale.payment.total })
   const text = receiptDoc.receiptText(blocks, 48)
   for (const l of text.split('\n')) assert.ok(l.length <= 48, `line wider than 48 columns: "${l}"`)
-  const order = ['JUST SPUDS', 'TAKEAWAY #', 'Served by Chloe', `2 x ${p.name}`, 'Subtotal', 'TOTAL', 'Cash', 'Change', 'Thank you']
+  const order = ['JUST SPUDS', 'TAKEAWAY', `#${receiptDoc.orderNumber(sale.shortId)}`, 'Served by', 'Chloe', sale.shortId, `2 x ${p.name}`, 'Subtotal', 'TOTAL', 'Cash', 'Change', 'Thank you']
   let at = -1
   for (const piece of order) {
     const i = text.indexOf(piece, at + 1)
@@ -1813,6 +1813,11 @@ await test('the till receipt is laid out EPOS-style, fits the paper and adds up'
 
   const narrow = receiptDoc.receiptText(blocks, 32)
   for (const l of narrow.split('\n')) assert.ok(l.length <= 32, `58 mm line too wide: "${l}"`)
+
+  // On paper: a black TAKEAWAY bar, then the order number as big as it goes; item names a size up.
+  assert.ok(blocks.some((b) => b.t === 'banner' && b.text === 'TAKEAWAY'), 'order type on a black bar')
+  assert.ok(blocks.some((b) => b.t === 'number' && b.text === `#${receiptDoc.orderNumber(sale.shortId)}`), 'big order number')
+  assert.ok(blocks.some((b) => b.t === 'row' && b.lg && b.left === `2 x ${p.name}`), 'item names printed larger')
 
   const bytes = receiptDoc.receiptEscPos(blocks, 48)
   assert.deepEqual([...bytes.slice(0, 2)], [0x1b, 0x40], 'starts by resetting the printer')

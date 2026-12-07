@@ -33,7 +33,7 @@ const COLS_OPTIONS: { cols: PrinterPrefs['cols']; label: string }[] = [
 ]
 const BAUDS = [9600, 19200, 38400, 115200]
 /** Printed widths for the Windows / built-in printer route (mm). */
-const WIDTHS = [72, 68, 64, 58, 48]
+const WIDTHS = [72, 68, 66, 62, 58, 46]
 const MARGINS = [0, 2, 4, 6]
 
 function testSlip(prefs: PrinterPrefs): ReceiptBlock[] {

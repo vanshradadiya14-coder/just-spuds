@@ -406,7 +406,17 @@ input, select, textarea { min-width: 0; }
     /* Till settings › Receipt printer: width and left gap per printer (built-in
        till printers often print narrower than a stand-alone 80 mm one). */
     margin: 0 0 0 var(--slip-ml, 0mm);
-    padding: 0;
+    /* Blank paper after the last line: the cutter sits above the print head, so
+       without it the last lines (payment, thank you) end up on the next slip. */
+    padding: 0 0 16mm;
+  }
+  /* A speck at the very end so drivers that trim blank paper keep the feed. */
+  body.printing-slip .print-slip-root.print-active::after {
+    content: '.';
+    display: block;
+    font-size: 4pt;
+    line-height: 1;
+    text-align: center;
   }
   body.printing-slip .print-slip-root.print-active .receipt-paper {
     width: 100% !important;

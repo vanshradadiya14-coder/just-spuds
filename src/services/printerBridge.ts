@@ -273,7 +273,9 @@ export function setPrinterPrefs(patch: Partial<PrinterPrefs>): PrinterPrefs {
 }
 
 /** Paper width in mm for the browser route, from the characters-per-line choice. */
-export const paperWidthMm = (cols: number) => (cols <= 32 ? 48 : cols <= 42 ? 64 : 72)
+// Kept inside what the print head reaches: an 80 mm till printer was measured
+// printing only ~69 mm, so a 72 mm slip lost its right edge.
+export const paperWidthMm = (cols: number) => (cols <= 32 ? 46 : cols <= 42 ? 62 : 66)
 
 /** The receipt width this till prints at (its own setting, else from the paper choice). */
 export const receiptWidthMm = (prefs: PrinterPrefs = getPrinterPrefs()) =>

@@ -23,12 +23,17 @@ import { parseKitchenNotes } from '../utils/kitchenNotes'
 export type ReceiptBlock =
   /** Shop name: double width & height, centred. */
   | { t: 'title'; text: string }
-  /** Double height, bold, centred — order number, TOTAL banner. */
+  /** Double height, bold, centred. */
   | { t: 'big'; text: string }
+  /** Black bar with white text across the slip: the order type (TAKEAWAY, DELIVERY…). */
+  | { t: 'banner'; text: string }
+  /** The order number, as large as the paper allows. */
+  | { t: 'number'; text: string }
   | { t: 'center'; text: string; bold?: boolean }
-  | { t: 'text'; text: string; bold?: boolean; indent?: number }
+  /** `lg`: a size up — item names, so the line the customer checks stands out. */
+  | { t: 'text'; text: string; bold?: boolean; indent?: number; lg?: boolean }
   /** Label on the left, amount on the right. */
-  | { t: 'row'; left: string; right: string; bold?: boolean; indent?: number; big?: boolean }
+  | { t: 'row'; left: string; right: string; bold?: boolean; indent?: number; big?: boolean; lg?: boolean }
   /** White on black, centred: allergy alerts, "NOT PAID". */
   | { t: 'inverse'; text: string }
   | { t: 'rule'; heavy?: boolean }
@@ -86,7 +91,7 @@ function lineBlocks(line: CartLine, withPrices: boolean): ReceiptBlock[] {
   const q = Math.max(1, line.qty || 1)
   const out: ReceiptBlock[] = []
   if (typeof line.priceOverridePence === 'number') {
-    out.push({ t: 'row', left: `${q} x ${line.name}`, right: withPrices ? money(line.priceOverridePence * q) : '', bold: true })
+    out.push({ t: 'row', left: `${q} x ${line.name}`, right: withPrices ? money(line.priceOverridePence * q) : '', bold: true, lg: true })
     if (line.priceOverrideReason) out.push({ t: 'text', text: `Price set: ${line.priceOverrideReason}`, indent: 4 })
   } else {
     const extras = lineExtras(line)
@@ -95,7 +100,7 @@ function lineBlocks(line: CartLine, withPrices: boolean): ReceiptBlock[] {
     const meal = line.meal ? MEAL_DEAL.price : 0
     // Whatever is left after the options is the item itself, so the column always adds up.
     const own = lineUnitPrice(line) - extrasCost - modCost - meal
-    out.push({ t: 'row', left: `${q} x ${line.name}`, right: withPrices ? money(own * q) : '', bold: true })
+    out.push({ t: 'row', left: `${q} x ${line.name}`, right: withPrices ? money(own * q) : '', bold: true, lg: true })
     for (const m of line.conversationalModifiers || []) {
       const cost = m.pricePence || (m.type === 'extra' ? 100 : 0)
       out.push({ t: 'row', left: `${m.type === 'no' ? '-' : '+'} ${modifierText(m)}`, right: withPrices && cost ? money(cost * q) : '', indent: 2 })
@@ -134,6 +139,17 @@ function headerBlocks(b: ReceiptBusiness): ReceiptBlock[] {
   return out
 }
 
+/** "JS-T-19846" → "19846": the number staff call out and customers listen for. */
+export const orderNumber = (shortId: string) => shortId.split('-').pop() || shortId
+
+/** Black TAKEAWAY / DELIVERY bar, then the order number big — like the delivery apps' slips. */
+function orderHeadBlocks(order: Order): ReceiptBlock[] {
+  return [
+    { t: 'banner', text: orderTypeLabel(order) },
+    { t: 'number', text: `#${orderNumber(order.shortId)}` },
+  ]
+}
+
 function calloutBlocks(order: Order): ReceiptBlock[] {
   const out: ReceiptBlock[] = []
   if (order.customer?.buzzerNumber) out.push({ t: 'inverse', text: `BUZZER ${order.customer.buzzerNumber}` })
@@ -154,11 +170,13 @@ export function customerReceiptDoc(order: Order, opts: CustomerReceiptOptions): 
 
   const out: ReceiptBlock[] = [...headerBlocks(opts.business), { t: 'rule' }]
 
-  out.push({ t: 'big', text: `${orderTypeLabel(order)}  #${order.shortId}` })
+  out.push(...orderHeadBlocks(order))
   if (isBill) out.push({ t: 'inverse', text: 'BILL - NOT YET PAID' })
   out.push(...calloutBlocks(order))
-  out.push({ t: 'row', left: `Date ${dateOf(order.createdAt)}`, right: `Time ${timeOf(order.createdAt)}` })
-  if (meta.till || server) out.push({ t: 'row', left: meta.till ? `Till: ${meta.till}` : '', right: server ? `Served by ${server}` : '' })
+  out.push({ t: 'row', left: dateOf(order.createdAt), right: timeOf(order.createdAt) })
+  if (meta.till) out.push({ t: 'row', left: 'Till', right: meta.till })
+  if (server) out.push({ t: 'row', left: 'Served by', right: server })
+  out.push({ t: 'row', left: 'Order ref', right: order.shortId })
   out.push({ t: 'rule' })
 
   // ---- items
@@ -229,7 +247,7 @@ export function customerReceiptDoc(order: Order, opts: CustomerReceiptOptions): 
 /** Kitchen ticket: no prices, big order number, everything the cooks need. */
 export function kitchenTicketDoc(order: Order): ReceiptBlock[] {
   const out: ReceiptBlock[] = [
-    { t: 'big', text: `${orderTypeLabel(order)}  #${order.shortId}` },
+    ...orderHeadBlocks(order),
     ...calloutBlocks(order),
     { t: 'row', left: `Placed ${timeOf(order.createdAt)}`, right: order.estimatedDeliveryTime ? `Due ${order.isScheduled ? order.scheduledFor || order.estimatedDeliveryTime : order.estimatedDeliveryTime}` : '' },
     { t: 'rule', heavy: true },
@@ -424,6 +442,8 @@ export function receiptText(blocks: ReceiptBlock[], cols: number): string {
         break
       case 'big':
       case 'center':
+      case 'number':
+      case 'banner':
         lines.push(...centre(b.text))
         break
       case 'inverse':
@@ -475,6 +495,26 @@ export function receiptEscPos(blocks: ReceiptBlock[], cols: number, opts: { cut?
         bold(false)
         align(0)
         break
+      case 'banner':
+        align(1)
+        bold(true)
+        size(0x11)
+        push(GS, 0x42, 1)
+        wrapText(` ${b.text} `, Math.floor(cols / 2)).forEach(line)
+        push(GS, 0x42, 0)
+        size(0)
+        bold(false)
+        align(0)
+        break
+      case 'number':
+        align(1)
+        bold(true)
+        size(0x22) // triple width & height
+        wrapText(b.text, Math.floor(cols / 3)).forEach(line)
+        size(0)
+        bold(false)
+        align(0)
+        break
       case 'center':
         align(1)
         if (b.bold) bold(true)
@@ -493,14 +533,16 @@ export function receiptEscPos(blocks: ReceiptBlock[], cols: number, opts: { cut?
         break
       case 'text':
         if (b.bold) bold(true)
+        if (b.lg) size(0x01)
         wrapText(b.text, cols - (b.indent || 0)).forEach((l) => line(' '.repeat(b.indent || 0) + l))
+        if (b.lg) size(0)
         if (b.bold) bold(false)
         break
       case 'row':
         if (b.bold) bold(true)
-        if (b.big) size(0x01)
+        if (b.big || b.lg) size(0x01) // double height keeps the column count
         rowText(b.left, b.right, cols, b.indent || 0).forEach(line)
-        if (b.big) size(0)
+        if (b.big || b.lg) size(0)
         if (b.bold) bold(false)
         break
       case 'rule':
@@ -512,8 +554,9 @@ export function receiptEscPos(blocks: ReceiptBlock[], cols: number, opts: { cut?
     }
   }
   if (opts.kickDrawer) push(ESC, 0x70, 0x00, 0x19, 0xfa)
-  // Feed past the cutter, then a partial cut (GS V 66 n).
-  push(ESC, 0x64, 0x04)
+  // Feed past the cutter (it sits a few lines above the print head, so too little
+  // feed cuts through the last lines and they end up on the next slip), then a partial cut.
+  push(ESC, 0x64, 0x06)
   if (opts.cut !== false) push(GS, 0x56, 0x42, 0x00)
   return new Uint8Array(bytes)
 }
