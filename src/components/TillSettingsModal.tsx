@@ -33,7 +33,7 @@ const COLS_OPTIONS: { cols: PrinterPrefs['cols']; label: string }[] = [
 ]
 const BAUDS = [9600, 19200, 38400, 115200]
 /** Printed widths for the Windows / built-in printer route (mm). */
-const WIDTHS = [72, 68, 66, 62, 58, 46]
+const WIDTHS = [72, 68, 66, 64, 62, 60, 58, 46]
 const MARGINS = [0, 2, 4, 6]
 
 function testSlip(prefs: PrinterPrefs): ReceiptBlock[] {
@@ -237,7 +237,7 @@ function PrinterSetup({
             ))}
           </div>
           <p className="text-[10px] leading-snug text-white/50">
-            Receipt cut off on the right? Choose a smaller width (built-in till printers are often 64–68 mm) and press Test print.
+            Receipt cut off on the right? Choose a smaller width (62 mm suits the built-in till printer) and press Test print.
           </p>
         </div>
       )}

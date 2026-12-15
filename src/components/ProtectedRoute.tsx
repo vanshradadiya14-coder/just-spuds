@@ -1,3 +1,4 @@
+import PinInput from './PinInput'
 import { useState, useEffect } from 'react'
 import { Navigate, useLocation, Link } from 'react-router-dom'
 import {
@@ -232,8 +233,7 @@ export default function ProtectedRoute({
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63] mb-1">
                     Store Admin PIN (Required to Enroll Hardware)
                   </label>
-                  <input
-                    type="password"
+                  <PinInput
                     inputMode="numeric"
                     maxLength={8}
                     value={adminPin}
@@ -249,8 +249,7 @@ export default function ProtectedRoute({
                   <label className="block text-[11px] font-bold uppercase tracking-wider text-[#F7CC63] mb-1">
                     Admin Master Passkey
                   </label>
-                  <input
-                    type="password"
+                  <PinInput inputMode="text"
                     value={adminPasskey}
                     onChange={(e) => setAdminPasskey(e.target.value)}
                     placeholder="Enter Admin Master Passkey"
@@ -292,6 +291,10 @@ export default function ProtectedRoute({
         </div>
       )
     }
+
+    // The customer's screen never shows anything about staff — no "change your
+    // PIN", no suspended account — whoever is or isn't signed in on the till.
+    if (/^\/(cfd|customer-display)(\/|$)/.test(location.pathname)) return <>{children}</>
 
     // If an operator IS signed in on a store terminal, enforce account status and temporary PIN change
     if (user && user.status !== 'ACTIVE') {

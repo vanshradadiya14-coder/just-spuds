@@ -245,6 +245,8 @@ export interface PrinterPrefs {
    * the paper choice. Too wide and the right side is cut off.
    */
   widthMm?: number
+  /** Saved since the default became 62 mm (older, wider choices are dropped once). */
+  widthChecked?: boolean
   /** Gap on the left (mm), for printers whose print head starts in from the edge. */
   marginMm?: number
 }
@@ -255,14 +257,18 @@ const DEFAULT_PREFS: PrinterPrefs = { mode: 'browser', cols: 48, baud: 9600, cop
 export function getPrinterPrefs(): PrinterPrefs {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(PREFS_KEY) : null
-    return raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : { ...DEFAULT_PREFS }
+    const prefs: PrinterPrefs = raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : { ...DEFAULT_PREFS }
+    // Widths picked before the real print width was known cut the prices off:
+    // go back to the safe default once. A width chosen after this is kept.
+    if (!prefs.widthChecked && typeof prefs.widthMm === 'number' && prefs.widthMm > 62) prefs.widthMm = undefined
+    return prefs
   } catch {
     return { ...DEFAULT_PREFS }
   }
 }
 
 export function setPrinterPrefs(patch: Partial<PrinterPrefs>): PrinterPrefs {
-  const next = { ...getPrinterPrefs(), ...patch }
+  const next = { ...getPrinterPrefs(), ...patch, widthChecked: true }
   try {
     localStorage.setItem(PREFS_KEY, JSON.stringify(next))
   } catch {
@@ -273,9 +279,10 @@ export function setPrinterPrefs(patch: Partial<PrinterPrefs>): PrinterPrefs {
 }
 
 /** Paper width in mm for the browser route, from the characters-per-line choice. */
-// Kept inside what the print head reaches: an 80 mm till printer was measured
-// printing only ~69 mm, so a 72 mm slip lost its right edge.
-export const paperWidthMm = (cols: number) => (cols <= 32 ? 46 : cols <= 42 ? 62 : 66)
+// Kept inside what the print head reaches. Measured from a printed slip: the
+// shop's built-in till printer stops at 64 mm (512 dots) on an 80 mm roll, so a
+// 66 mm slip lost the last digit of every price.
+export const paperWidthMm = (cols: number) => (cols <= 32 ? 46 : cols <= 42 ? 60 : 62)
 
 /** The receipt width this till prints at (its own setting, else from the paper choice). */
 export const receiptWidthMm = (prefs: PrinterPrefs = getPrinterPrefs()) =>

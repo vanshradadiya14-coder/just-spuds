@@ -18,9 +18,43 @@ const WINDOW_NAME = 'JustSpudsCFD'
 
 let displayWindow: Window | null = null
 
+/**
+ * 'single' also covers a second monitor that Windows is set to duplicate: it
+ * then shows the till itself to the customer, and no website can put anything
+ * else there until Windows is switched to "Extend".
+ */
+export function secondScreenState(): 'extended' | 'single' | 'unknown' {
+  const ext = typeof window === 'undefined' ? undefined : (window.screen as unknown as { isExtended?: boolean })?.isExtended
+  return ext === true ? 'extended' : ext === false ? 'single' : 'unknown'
+}
+
+export const MIRRORED_HELP =
+  'The customer screen is copying the till. In Windows: right-click the desktop › Display settings › "Extend these displays" (or press Windows + P › Extend). Then tap Customer screen again.'
+
+/** The message the display answers by going full screen. */
+export const CFD_FULLSCREEN = 'just-spuds-cfd-fullscreen'
+
+/**
+ * Fills the customer's monitor without anyone touching it: the tap on the till
+ * is passed on to the display window (Chrome / Edge "capability delegation").
+ */
+function askFullscreen(): boolean {
+  const w = displayWindow
+  if (!w || w.closed) return false
+  try {
+    if (w.document.readyState !== 'complete' || w.document.fullscreenElement) return false
+    ;(w as any).postMessage(CFD_FULLSCREEN, { targetOrigin: window.location.origin, delegate: 'fullscreen' })
+    return true
+  } catch {
+    return false // older browser: the display keeps its own "Full screen" button
+  }
+}
+
 export function isCustomerDisplayAuto(): boolean {
   try {
-    return localStorage.getItem(PREF_KEY) === '1'
+    const saved = localStorage.getItem(PREF_KEY)
+    // Nothing chosen yet: on when the till really has a second screen.
+    return saved === null ? secondScreenState() === 'extended' : saved === '1'
   } catch {
     return false
   }
@@ -28,8 +62,7 @@ export function isCustomerDisplayAuto(): boolean {
 
 export function setCustomerDisplayAuto(on: boolean) {
   try {
-    if (on) localStorage.setItem(PREF_KEY, '1')
-    else localStorage.removeItem(PREF_KEY)
+    localStorage.setItem(PREF_KEY, on ? '1' : '0')
   } catch {
     // private mode
   }
@@ -99,8 +132,10 @@ const moveTo = (w: Window, box: ScreenBox) => {
 export async function openCustomerDisplay(): Promise<{ ok: boolean; message: string }> {
   if (isCustomerDisplayOpen()) {
     displayWindow!.focus()
-    return { ok: true, message: 'Customer display is open.' }
+    askFullscreen()
+    return { ok: true, message: 'Customer screen is open.' }
   }
+  if (secondScreenState() === 'single') return { ok: false, message: MIRRORED_HELP }
   const box: ScreenBox = knownBox || {
     // Until the browser says where the second screen is: just right of this one.
     left: ((window.screen as any).availLeft || 0) + window.screen.availWidth,
@@ -131,7 +166,7 @@ export async function openCustomerDisplay(): Promise<{ ok: boolean; message: str
     }
   }
   const where = knownBox?.label ? ` on ${knownBox.label}` : knownBox ? ' on the second screen' : ''
-  return { ok: true, message: alreadyShowing ? 'Customer display is open.' : `Customer display opened${where}.` }
+  return { ok: true, message: alreadyShowing ? 'Customer screen is open.' : `Customer screen opened${where}.` }
 }
 
 let armed = false
@@ -145,8 +180,21 @@ export function armCustomerDisplayAutoOpen(onResult?: (r: { ok: boolean; message
   armed = true
   void prepareCustomerDisplay()
   let busy = false
+  let told = false
+  let fullscreenTries = 0
   const handler = () => {
-    if (busy || !isCustomerDisplayAuto() || isCustomerDisplayOpen()) return
+    if (busy || !isCustomerDisplayAuto()) return
+    if (isCustomerDisplayOpen()) {
+      // A few taps at most: someone may have left full screen on purpose.
+      if (fullscreenTries < 3 && askFullscreen()) fullscreenTries++
+      return
+    }
+    if (secondScreenState() === 'single') {
+      if (!told) onResult?.({ ok: false, message: MIRRORED_HELP })
+      told = true
+      return
+    }
+    fullscreenTries = 0
     busy = true
     // Called inside the tap itself, so the browser allows the window.
     void openCustomerDisplay()
@@ -155,11 +203,13 @@ export function armCustomerDisplayAutoOpen(onResult?: (r: { ok: boolean; message
         busy = false
       })
   }
-  window.addEventListener('pointerdown', handler, true)
+  // 'click', not 'pointerdown': on a touchscreen the press itself does not count
+  // as a user action, so the browser blocked the window every time.
+  window.addEventListener('click', handler, true)
   window.addEventListener('keydown', handler, true)
   return () => {
     armed = false
-    window.removeEventListener('pointerdown', handler, true)
+    window.removeEventListener('click', handler, true)
     window.removeEventListener('keydown', handler, true)
   }
 }

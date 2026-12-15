@@ -1,3 +1,4 @@
+import PinInput from '../components/PinInput'
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams, Link } from 'react-router-dom'
 import {
@@ -459,8 +460,7 @@ export default function LoginPage() {
             <form onSubmit={handleManualSubmit} className="space-y-2.5">
               {requirePasskey && (
                 <div>
-                  <input
-                    type="password"
+                  <PinInput inputMode="text"
                     value={passkey}
                     onChange={(e) => setPasskey(e.target.value)}
                     placeholder="Admin Master Passkey (Required)"

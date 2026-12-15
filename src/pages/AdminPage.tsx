@@ -1,3 +1,4 @@
+import PinInput from '../components/PinInput'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -907,8 +908,7 @@ export default function AdminPage() {
           )}
 
           <form onSubmit={handleAdminPinSubmit} className="space-y-4">
-            <input
-              type="password"
+            <PinInput
               maxLength={8}
               value={adminPin}
               onChange={(e) => setAdminPin(e.target.value)}
@@ -3491,10 +3491,8 @@ export default function AdminPage() {
                   <label className="block text-[11px] uppercase font-bold text-white/60 mb-1">
                     {editingDriver ? 'New PIN (blank = keep)' : isServerAuth() ? 'Temporary PIN' : 'Sign-in PIN'}
                   </label>
-                  <input
-                    type="password"
+                  <PinInput
                     inputMode="numeric"
-                    autoComplete="new-password"
                     required={!editingDriver}
                     maxLength={8}
                     placeholder="4–8 digits"

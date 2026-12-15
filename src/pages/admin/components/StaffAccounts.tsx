@@ -1,3 +1,4 @@
+import PinInput from '../../../components/PinInput'
 import { useEffect, useState } from 'react'
 import {
   addStaffMember,
@@ -82,10 +83,8 @@ function PinFields({
         }
       }}
     >
-      <input
-        type="password"
+      <PinInput
         inputMode="numeric"
-        autoComplete="new-password"
         maxLength={8}
         value={pin}
         onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
@@ -93,10 +92,8 @@ function PinFields({
         aria-label="New PIN"
         className="w-28 rounded-lg border border-white/15 bg-black/50 px-2.5 py-1.5 font-mono text-sm text-white focus:border-[#F5C044] focus:outline-none"
       />
-      <input
-        type="password"
+      <PinInput
         inputMode="numeric"
-        autoComplete="new-password"
         maxLength={8}
         value={confirm}
         onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ''))}
@@ -682,15 +679,13 @@ export default function StaffAccounts({ user }: StaffAccountsProps) {
               }}
               className="flex flex-wrap items-center gap-2 pt-1"
             >
-              <input
-                type="password"
+              <PinInput inputMode="text"
                 value={newPasskey}
                 onChange={(e) => setNewPasskey(e.target.value)}
                 placeholder={passkeyActive ? 'New Master Passkey' : 'Set Master Passkey (min 4 chars)'}
                 className="w-52 rounded-lg border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white focus:border-[#F5C044] focus:outline-none"
               />
-              <input
-                type="password"
+              <PinInput inputMode="text"
                 value={confirmPasskey}
                 onChange={(e) => setConfirmPasskey(e.target.value)}
                 placeholder="Confirm Passkey"

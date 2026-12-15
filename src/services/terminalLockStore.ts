@@ -437,14 +437,23 @@ color 0E
 echo ===================================================
 echo     JUST SPUDS AYLESBURY - MASTER POS TILL
 echo ===================================================
-echo Starting dedicated POS App window...
+echo Starting the till...
 
-start msedge --app=https://pos.justspuds.uk --start-maximized 2>nul
+rem Customer screen: use the second monitor as its own screen, not a copy of the till.
+DisplaySwitch.exe /extend
+rem Keep the till switched on while it is plugged in.
+powercfg /change monitor-timeout-ac 0
+powercfg /change standby-timeout-ac 0
+timeout /t 4 /nobreak >nul
+
+rem Receipts print straight away (no print window) when the browser was not already open.
+set FLAGS=--kiosk-printing --disable-popup-blocking --start-maximized --app=https://pos.justspuds.uk
+start "" msedge %FLAGS% 2>nul
 if %errorlevel% neq 0 (
-    start chrome --app=https://pos.justspuds.uk --start-maximized 2>nul
+    start "" chrome %FLAGS% 2>nul
 )
 if %errorlevel% neq 0 (
-    start https://pos.justspuds.uk
+    start "" https://pos.justspuds.uk
 )
 exit
 `
@@ -462,6 +471,7 @@ chromium --app="https://pos.justspuds.uk" --start-maximized 2>/dev/null || googl
 `
   }
 
+  if (platform === 'windows') content = content.replace(/\r?\n/g, '\r\n')
   const blob = new Blob([content], { type: mimeType })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')

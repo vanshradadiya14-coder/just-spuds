@@ -115,6 +115,9 @@ export default function UpdateBanner() {
     }
   }, [latest])
 
+  // The customer's screen updates itself quietly: no staff messages on it.
+  if (/^\/(cfd|customer-display)(\/|$)/.test(window.location.pathname)) return null
+
   if (justUpdated) {
     return (
       <div role="status" className="pointer-events-none fixed left-1/2 top-2 z-[200] -translate-x-1/2 rounded-full border border-emerald-300/60 bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-2xl">

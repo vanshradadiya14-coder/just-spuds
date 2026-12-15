@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import PinPad from './PinPad'
 import { verifyPinAsync, type AuthUser } from '../../services/authStore'
 import {
   clockIn,
@@ -41,8 +42,7 @@ export default function TimeclockModal({ onClose, user }: TimeclockModalProps) {
     return subscribeTimeclock(() => setEntry(getActiveTimeclockEntry(who.id)))
   }, [who])
 
-  const identify = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const identify = async () => {
     // Counts towards the PIN lockout like every other prompt — the time clock must
     // not be a way to try PINs without limit.
     const typed = pin
@@ -72,23 +72,11 @@ export default function TimeclockModal({ onClose, user }: TimeclockModalProps) {
         </div>
 
         {!who ? (
-          <form onSubmit={identify} className="space-y-3">
-            <p className="text-xs text-white/60">Enter your staff PIN to clock in or out. This does not open the till.</p>
-            <input
-              type="password"
-              inputMode="numeric"
-              maxLength={8}
-              autoFocus
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-              placeholder="••••"
-              className="w-full rounded-2xl border border-white/20 bg-black/60 py-3 text-center font-mono text-3xl tracking-[0.5em] text-white focus:border-[#F5C044] focus:outline-none"
-            />
-            {error && <p className="text-xs font-bold text-rose-300">{error}</p>}
-            <button type="submit" className="w-full rounded-xl bg-[#F5C044] py-3 text-xs font-black uppercase tracking-wider text-ink hover:bg-[#F7CC63]">
-              Continue →
-            </button>
-          </form>
+          <div className="space-y-3">
+            <p className="text-center text-sm text-white/70">Enter your PIN to clock in or out.</p>
+            {error && <p role="alert" className="text-center text-xs font-bold text-rose-300">{error}</p>}
+            <PinPad label="Staff PIN" value={pin} onChange={setPin} onSubmit={() => void identify()} submitLabel="Continue" />
+          </div>
         ) : (
           <div className="space-y-3">
             <div className="rounded-2xl border border-white/10 bg-black/40 p-3">

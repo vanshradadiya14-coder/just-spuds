@@ -1,3 +1,4 @@
+import PinInput from '../PinInput'
 import { useState, useEffect } from 'react'
 import {
   getLocalDeviceId,
@@ -156,9 +157,8 @@ export default function TerminalSoftwareEnrollmentModal({
             </div>
 
             <form onSubmit={handleVerifyManagerPin} className="max-w-xs mx-auto space-y-3">
-              <input
-                type="password"
-                maxLength={6}
+              <PinInput
+                maxLength={8}
                 value={managerPin}
                 onChange={(e) => setManagerPin(e.target.value)}
                 placeholder="Manager PIN"

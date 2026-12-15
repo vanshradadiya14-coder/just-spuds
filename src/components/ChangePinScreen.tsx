@@ -1,3 +1,4 @@
+import PinInput from './PinInput'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { changeMyPin, isManagerOrAdmin, logout, type AuthUser } from '../services/authStore'
@@ -60,10 +61,8 @@ export default function ChangePinScreen({ user }: { user: AuthUser }) {
           <li>Not repeated or in sequence (no 1111, 1234, 121212).</li>
           <li>Never tell anyone your PIN — managers can set a new one if you forget it.</li>
         </ul>
-        <input
-          type="password"
+        <PinInput
           inputMode="numeric"
-          autoComplete="new-password"
           autoFocus
           maxLength={8}
           value={pin}
@@ -72,10 +71,8 @@ export default function ChangePinScreen({ user }: { user: AuthUser }) {
           aria-label="New PIN"
           className={field}
         />
-        <input
-          type="password"
+        <PinInput
           inputMode="numeric"
-          autoComplete="new-password"
           maxLength={8}
           value={confirm}
           onChange={(e) => setConfirm(e.target.value.replace(/\D/g, ''))}

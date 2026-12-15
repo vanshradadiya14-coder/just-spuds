@@ -1,3 +1,5 @@
+import { useScreenAwake } from '../hooks/useScreenAwake'
+import PinInput from '../components/PinInput'
 import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -69,6 +71,7 @@ const REJECTION_REASON_PRESETS = [
 ]
 
 export default function StaffKDSPage() {
+  useScreenAwake()
   const [user, setUser] = useState<AuthUser | null>(() => getCurrentUser())
 
   useDocumentMeta({
@@ -307,8 +310,7 @@ export default function StaffKDSPage() {
           </p>
 
           <form onSubmit={handlePinSubmit} className="space-y-4">
-            <input
-              type="password"
+            <PinInput
               maxLength={8}
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value)}

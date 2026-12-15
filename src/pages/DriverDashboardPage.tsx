@@ -1,3 +1,4 @@
+import PinInput from '../components/PinInput'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { getBusinessDetails } from '../services/menuStore'
 import {
@@ -312,8 +313,7 @@ export default function DriverDashboardPage() {
               <label className="block font-body text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
                 Driver PIN
               </label>
-              <input
-                type="password"
+              <PinInput
                 inputMode="numeric"
                 maxLength={8}
                 autoFocus
@@ -1076,8 +1076,7 @@ export default function DriverDashboardPage() {
             </div>
 
             <div>
-              <input
-                type="password"
+              <PinInput
                 inputMode="numeric"
                 maxLength={4}
                 autoFocus

@@ -170,13 +170,15 @@ export function customerReceiptDoc(order: Order, opts: CustomerReceiptOptions): 
 
   const out: ReceiptBlock[] = [...headerBlocks(opts.business), { t: 'rule' }]
 
-  out.push(...orderHeadBlocks(order))
+  // A bill printed before the sale has no order number yet (it used to print "#BILL").
+  const numbered = order.shortId !== 'BILL'
+  out.push(...(numbered ? orderHeadBlocks(order) : orderHeadBlocks(order).slice(0, 1)))
   if (isBill) out.push({ t: 'inverse', text: 'BILL - NOT YET PAID' })
   out.push(...calloutBlocks(order))
   out.push({ t: 'row', left: dateOf(order.createdAt), right: timeOf(order.createdAt) })
   if (meta.till) out.push({ t: 'row', left: 'Till', right: meta.till })
   if (server) out.push({ t: 'row', left: 'Served by', right: server })
-  out.push({ t: 'row', left: 'Order ref', right: order.shortId })
+  if (numbered) out.push({ t: 'row', left: 'Order ref', right: order.shortId })
   out.push({ t: 'rule' })
 
   // ---- items

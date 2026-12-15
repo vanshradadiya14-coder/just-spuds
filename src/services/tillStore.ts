@@ -167,6 +167,7 @@ export interface TillSettings {
 const STORAGE_ACTIVE_SHIFT = 'just_spuds_till_active_shift_v1'
 const STORAGE_PAST_SHIFTS = 'just_spuds_till_past_shifts_v1'
 const STORAGE_TILL_SETTINGS = 'just_spuds_till_settings_v1'
+const AUTO_LOCK_OFF_KEY = 'just_spuds_till_autolock_off_v1'
 const STORAGE_LAST_TILL_ORDER = 'just_spuds_till_last_order_v1'
 /** Persistent active cart/ticket so even if tab closes, till reopens right where sale was */
 const STORAGE_ACTIVE_TILL_TICKET = 'just_spuds_till_active_ticket_v1'
@@ -241,7 +242,7 @@ const DEFAULT_SETTINGS: TillSettings = {
   blindShiftClose: false,
   touchSounds: true,
   tipPrompt: false,
-  autoLockMinutes: 5,
+  autoLockMinutes: 0,
   lockAfterSale: false,
   tillName: 'Till 1',
 }
@@ -278,6 +279,16 @@ function reloadFromStorage() {
 
     const rawSettings = localStorage.getItem(STORAGE_TILL_SETTINGS)
     tillSettings = rawSettings ? { ...DEFAULT_SETTINGS, ...JSON.parse(rawSettings) } : DEFAULT_SETTINGS
+    // Tills used to lock after 5 idle minutes by default; the shop asked for the
+    // till to stay signed in. Switch saved settings over once — a time picked
+    // afterwards in Till settings is respected.
+    if (!localStorage.getItem(AUTO_LOCK_OFF_KEY)) {
+      localStorage.setItem(AUTO_LOCK_OFF_KEY, '1')
+      if (rawSettings && tillSettings.autoLockMinutes > 0) {
+        tillSettings = { ...tillSettings, autoLockMinutes: 0 }
+        localStorage.setItem(STORAGE_TILL_SETTINGS, JSON.stringify(tillSettings))
+      }
+    }
   } catch (err) {
     console.error('Failed reading till store from localStorage:', err)
   }

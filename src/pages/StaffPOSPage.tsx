@@ -96,6 +96,8 @@ import RefreshButton, { refreshScreen } from '../components/RefreshButton'
 import TerminalSoftwareEnrollmentModal from '../components/pos/TerminalSoftwareEnrollmentModal'
 import TerminalAuthorityBanner from '../components/pos/TerminalAuthorityBanner'
 import PosOperatorStandby from '../components/pos/PosOperatorStandby'
+import PinPad from '../components/pos/PinPad'
+import { useScreenAwake } from '../hooks/useScreenAwake'
 
 const REJECTION_REASON_PRESETS = [
   { id: 'out_of_stock', label: '🥔 Out of fresh King Edward potato stock', defaultText: 'We have temporarily run out of fresh jacket potato stock for this batch.' },
@@ -244,6 +246,10 @@ export default function StaffPOSPage() {
   const [onManagerApproved, setOnManagerApproved] = useState<((mgrName: string) => void) | null>(null)
   const [managerPinInput, setManagerPinInput] = useState('')
   const [managerPinError, setManagerPinError] = useState<string | null>(null)
+  const [managerPinBusy, setManagerPinBusy] = useState(false)
+  const [managerActionButton, setManagerActionButton] = useState('Approve')
+  /** Who signed in to close the till — their name goes on the end-of-day report. */
+  const [closingBy, setClosingBy] = useState<string | null>(null)
 
   // Orders, held tickets, staff clock, connectivity
   const [allOrdersList, setAllOrdersList] = useState<Order[]>([])
@@ -334,6 +340,7 @@ export default function StaffPOSPage() {
   }, [])
 
   const isAuthorized = hasRole(user, SHOP_FLOOR_ROLES)
+  useScreenAwake()
 
   // Square / Toast behaviour: an idle register locks itself. Never mid-payment.
   const lastActivityRef = useRef(Date.now())
@@ -388,7 +395,7 @@ export default function StaffPOSPage() {
 
   useEffect(() => {
     if (!flash) return
-    const id = setTimeout(() => setFlash(null), 4000)
+    const id = setTimeout(() => setFlash(null), Math.max(4000, flash.length * 80))
     return () => clearTimeout(id)
   }, [flash])
 
@@ -475,7 +482,26 @@ export default function StaffPOSPage() {
 
   // Customer-facing display mirrors the ticket.
   useEffect(() => {
+    // Paid: "thank you", the order number and the change stay up until the next
+    // sale starts (clearing the ticket used to wipe them the same instant).
+    if (saleComplete && cartLines.length === 0) {
+      const { order, changeDuePence, tenderLabel } = saleComplete
+      broadcastCFDState({
+        lines: order.lines,
+        subtotalPence: order.payment.subtotal,
+        discountPence: order.payment.discount || 0,
+        totalDuePence: order.payment.total,
+        buzzerNumber: order.customer.buzzerNumber || '',
+        status: 'paid',
+        completedOrderShortId: order.shortId,
+        changeDuePence,
+        tenderMethod: tenderLabel,
+      })
+      return
+    }
     broadcastCFDState({
+      completedOrderShortId: undefined,
+      changeDuePence: undefined,
       lines: cartLines,
       subtotalPence,
       discountPence,
@@ -486,7 +512,7 @@ export default function StaffPOSPage() {
       tableNumber,
       status: paying ? 'tender' : cartLines.length > 0 ? 'ordering' : 'idle',
     })
-  }, [cartLines, subtotalPence, discountPence, totalDuePence, orderType, customerName, buzzerNumber, tableNumber, paying])
+  }, [cartLines, subtotalPence, discountPence, totalDuePence, orderType, customerName, buzzerNumber, tableNumber, paying, saleComplete])
 
   // -------------------------------------------------------------- sign-off / switch operator
   const handleSignOffOperator = (customReason?: string) => {
@@ -533,14 +559,16 @@ export default function StaffPOSPage() {
   })
 
   // ----------------------------------------------------------- manager PIN
-  const requireManagerAuth = (title: string, desc: string, onSuccess: (mgrName: string) => void) => {
-    if (isManagerOrAdmin(user?.role)) {
+  // `alwaysAsk`: a fresh PIN even when a manager is already signed in (closing the till).
+  const requireManagerAuth = (title: string, desc: string, onSuccess: (mgrName: string) => void, alwaysAsk?: { button: string }) => {
+    if (!alwaysAsk && isManagerOrAdmin(user?.role)) {
       onSuccess(user?.name || 'Authorized Manager')
       logAuditEvent(user?.name || 'Manager', 'manager.override', title, desc)
       return
     }
     setManagerActionTitle(title)
     setManagerActionDescription(desc)
+    setManagerActionButton(alwaysAsk?.button || 'Approve')
     setManagerPinInput('')
     setManagerPinError(null)
     setOnManagerApproved(() => (mgrName: string) => {
@@ -922,7 +950,6 @@ export default function StaffPOSPage() {
   const finishSale = (order: Order, changeDue: number, tenderLabel: string, cashTendered?: number) => {
     setLastCompletedTillOrder(order)
     setLastOrder(order)
-    broadcastCFDState({ status: 'paid', completedOrderShortId: order.shortId, changeDuePence: changeDue, tenderMethod: tenderLabel })
     let printStatus: string | undefined
     if (tillSettings.autoPrintTillReceipt) {
       // Straight to the printer — no preview, no extra click (EPOS behaviour).
@@ -1040,10 +1067,16 @@ export default function StaffPOSPage() {
         if (shift) setEodReport({ report: buildLiveReport(shift), autoPrint: false })
         break
       case 'close_till':
-        requireManagerAuth('Close Till (Z-Read)', 'Count the drawer, close the shift and print the end-of-day Z-report', () => {
-          if (cartLines.length > 0 && !settlingOrder) handleHoldTicket()
-          setIsCloseTillOpen(true)
-        })
+        requireManagerAuth(
+          'Sign in to close the till',
+          `${tillName} — manager or supervisor PIN`,
+          (closer) => {
+            if (cartLines.length > 0 && !settlingOrder) handleHoldTicket()
+            setClosingBy(closer)
+            setIsCloseTillOpen(true)
+          },
+          { button: 'Sign in & close till' },
+        )
         break
       case 'history':
         setIsHistoryOpen(true)
@@ -1188,6 +1221,24 @@ export default function StaffPOSPage() {
     </>
   )
 
+  const approveWithPin = async () => {
+    if (managerPinBusy) return
+    setManagerPinBusy(true)
+    try {
+      const check = await verifyManagerPinAsync(managerPinInput)
+      if (check.ok) {
+        playPOSTouchTone('action')
+        setIsManagerAuthModalOpen(false)
+        onManagerApproved?.(check.managerName || 'Manager')
+      } else {
+        setManagerPinError(check.message || 'That PIN is not a supervisor or manager PIN.')
+      }
+    } finally {
+      setManagerPinInput('')
+      setManagerPinBusy(false)
+    }
+  }
+
   const managerAuthModal = isManagerAuthModalOpen ? (
     <div className="fixed inset-0 z-[80] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Manager approval">
       <div className="w-full max-w-sm rounded-3xl border border-[#F5C044]/50 bg-[#0E291E] p-6 shadow-2xl space-y-4 text-white font-body text-center">
@@ -1203,69 +1254,21 @@ export default function StaffPOSPage() {
             ✕
           </button>
         </div>
-        <p className="text-xs text-[#F7CC63] font-bold">Supervisor or manager PIN</p>
-        <input
-          type="password"
-          maxLength={8}
+        {managerPinError && <p role="alert" className="rounded-xl bg-rose-500/15 p-2.5 text-xs font-bold text-rose-200">{managerPinError}</p>}
+        <PinPad
+          label="Manager PIN"
           value={managerPinInput}
-          onChange={(e) => setManagerPinInput(e.target.value)}
-          placeholder="••••"
-          autoFocus
-          className="w-full rounded-2xl border border-white/20 bg-black/60 py-3 text-center font-mono text-3xl tracking-[0.5em] text-white focus:border-[#F5C044] focus:outline-none"
+          onChange={(p) => {
+            if (p) setManagerPinError(null)
+            setManagerPinInput(p)
+          }}
+          busy={managerPinBusy}
+          submitLabel={managerActionButton}
+          onSubmit={() => void approveWithPin()}
         />
-        {managerPinError && <p className="rounded-xl bg-red-950/50 border border-red-500/40 p-2 text-xs text-red-300">{managerPinError}</p>}
-        <div className="grid grid-cols-3 gap-1.5 pt-1">
-          {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-            <button
-              key={num}
-              type="button"
-              onClick={() => {
-                playPOSTouchTone('numpad')
-                setManagerPinInput((prev) => (prev.length < 8 ? prev + num : prev))
-              }}
-              className="rounded-xl border border-white/10 bg-white/5 py-3 font-mono text-lg font-bold text-white hover:bg-white/15"
-            >
-              {num}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => {
-              setManagerPinInput('')
-              setManagerPinError(null)
-            }}
-            className="rounded-xl border border-red-500/30 bg-red-950/20 py-2.5 text-xs font-bold text-red-400 hover:bg-red-900/40"
-          >
-            Clear
-          </button>
-          <button type="button" onClick={() => setManagerPinInput((prev) => (prev.length < 8 ? prev + '0' : prev))} className="rounded-xl border border-white/10 bg-white/5 py-3 font-mono text-lg font-bold text-white hover:bg-white/15">
-            0
-          </button>
-          <button type="button" onClick={() => setManagerPinInput((prev) => prev.slice(0, -1))} className="rounded-xl border border-white/10 bg-white/5 py-2.5 text-xs font-bold text-white/70 hover:bg-white/15" aria-label="Delete digit">
-            ⌫
-          </button>
-        </div>
-        <div className="pt-2 flex gap-2">
-          <button type="button" onClick={() => setIsManagerAuthModalOpen(false)} className="flex-1 rounded-xl border border-white/10 bg-white/5 py-3 text-xs font-bold text-white/60 hover:bg-white/15">
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={async () => {
-              const check = await verifyManagerPinAsync(managerPinInput)
-              if (check.ok) {
-                playPOSTouchTone('action')
-                onManagerApproved?.(check.managerName || 'Manager')
-                setIsManagerAuthModalOpen(false)
-              } else {
-                setManagerPinError(check.message || 'That PIN is not a supervisor or manager PIN.')
-              }
-            }}
-            className="flex-[2] rounded-xl bg-[#F5C044] py-3 text-xs font-black uppercase text-ink hover:bg-[#F7CC63] shadow-glow"
-          >
-            Approve →
-          </button>
-        </div>
+        <button type="button" onClick={() => setIsManagerAuthModalOpen(false)} className="w-full rounded-2xl border border-white/10 bg-white/5 py-3 text-sm font-bold text-white/70 hover:bg-white/15">
+          Cancel
+        </button>
       </div>
     </div>
   ) : null
@@ -1279,9 +1282,6 @@ export default function StaffPOSPage() {
           shift={shift}
           cartItemCount={itemCount}
           cartTotalPence={totalDuePence}
-          activeKitchenCount={activeKitchenCount}
-          openChecksCount={openChecksCount}
-          heldTicketsCount={heldTickets.length}
           activeAlertsCount={activeAlerts.length}
           lockReason={pinError}
           onClearLockReason={() => setPinError(null)}
@@ -2418,7 +2418,7 @@ export default function StaffPOSPage() {
       {isCloseTillOpen && (
         <CloseTillScreen
           shift={shift}
-          userName={actor}
+          userName={closingBy || actor}
           blindClose={tillSettings.blindShiftClose}
           heldCount={heldTickets.length}
           openChecksDue={getOpenChecksDueToday()}

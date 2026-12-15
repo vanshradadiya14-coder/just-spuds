@@ -1850,6 +1850,34 @@ await test('special offer: plain mini spud £1.99 on the till only, every toppin
   assert.match(text, /TOTAL\s+£4\.24/)
 })
 
+await test('a bill printed before the sale has no made-up order number, and slips fit the till printer', async () => {
+  const p = firstSpud()
+  const bill = {
+    id: 'bill-preview', shortId: 'BILL', source: 'TILL', createdAt: new Date().toISOString(), status: 'accepted', fulfilment: 'pickup',
+    customer: { name: 'Counter customer', phone: '', email: '' }, lines: [line(p, 1)],
+    payment: { method: 'in_store', status: 'pending_store', subtotal: p.price, deliveryFee: 0, serviceFee: 0, tip: 0, discount: 0, total: p.price },
+    timeline: [],
+  }
+  const text = receiptDoc.receiptText(receiptDoc.customerReceiptDoc(bill, { business: shopBiz, kind: 'bill' }), 48)
+  assert.ok(!text.includes('#BILL') && !text.includes('Order ref'), text)
+  assert.match(text, /BILL - NOT YET PAID/)
+
+  // The shop's printer stops at 64 mm. An older, wider choice is dropped once; a new one is kept.
+  const bridge = await load('/src/services/printerBridge.ts')
+  assert.equal(bridge.paperWidthMm(48), 62)
+  const before = localStorage.getItem('just_spuds_printer_v1')
+  localStorage.setItem('just_spuds_printer_v1', JSON.stringify({ mode: 'browser', cols: 48, baud: 9600, copies: 1, widthMm: 66 }))
+  assert.equal(bridge.receiptWidthMm(), 62)
+  bridge.setPrinterPrefs({ widthMm: 68 })
+  assert.equal(bridge.receiptWidthMm(), 68)
+  if (before === null) localStorage.removeItem('just_spuds_printer_v1')
+  else localStorage.setItem('just_spuds_printer_v1', before)
+})
+
+await test('the till stays signed in unless a manager picks a lock time', () => {
+  assert.equal(tillStore.getTillSettings().autoLockMinutes, 0)
+})
+
 await test('kitchen tickets carry no prices; a web delivery receipt says who pays and where it goes', () => {
   const p = firstSpud()
   menuStore.adjustProductStock(p.id, 10, 'test', 'seed')

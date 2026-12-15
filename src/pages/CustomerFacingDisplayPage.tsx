@@ -1,315 +1,199 @@
-import { useState, useEffect } from 'react'
-import { computeVat, isVatRegistered } from '../services/vat'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
 import { subscribeCFDState, type CFDTicketState, EMPTY_CFD_STATE } from '../services/cfdBus'
-import { lineUnitPrice } from '../hooks/useCart'
-import { MEAL_DEAL } from '../data/menu'
+import { CFD_FULLSCREEN } from '../services/customerDisplay'
+import { computeVat, isVatRegistered } from '../services/vat'
+import { lineUnitPrice, type CartLine } from '../hooks/useCart'
+import { MEAL_DEAL, MINI_SPUD_OFFER } from '../data/menu'
 import { gbp } from '../utils/format'
-import { extrasText, mealText, saladsText, saucesText } from '../utils/lineText'
+import { extrasText, mealText, modifierText, saladsText, saucesText } from '../utils/lineText'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
-import { SITE } from '../data/site'
-import FixedAmbientBackdrop from '../components/FixedAmbientBackdrop'
+import { useScreenAwake } from '../hooks/useScreenAwake'
+
+/**
+ * THE CUSTOMER'S SCREEN (second monitor on the till).
+ *
+ * Only ever shows things meant for the customer: a welcome with the offers, the
+ * order as it is rung up, "please pay", then thank you with the order number
+ * and change. No links, staff names or till controls.
+ */
+
+const FOOD = '/assets/food/spuds'
+const SLIDES = [
+  { image: `${FOOD}/great-british-classic.jpg`, title: 'Loaded jacket potatoes', text: 'Baked fresh and filled your way.' },
+  { image: `${FOOD}/just-a-spud.png`, title: `Mini spud bowl ${gbp(MINI_SPUD_OFFER.price)}`, text: 'Extra toppings 75p each.' },
+  { image: `${FOOD}/chilli-con-carne.png`, title: `Make it a meal +${gbp(MEAL_DEAL.price)}`, text: 'Add a cold drink and a snack to any main.' },
+]
+const SLIDE_MS = 9000
+/** The thank-you goes back to the welcome after this long, even if the till is left on it. */
+const THANKS_MS = 45_000
+
+function lineDetails(line: CartLine): string[] {
+  return [
+    (line.conversationalModifiers || []).map((m) => modifierText(m)).join(', '),
+    line.extras?.length ? extrasText(line) : '',
+    line.salads?.length ? `Salad: ${saladsText(line)}` : '',
+    line.sauces?.length ? `Sauce: ${saucesText(line)}` : '',
+    line.meal ? `Meal: ${mealText(line) || 'drink + snack'}` : '',
+  ].filter(Boolean)
+}
+
+function Welcome() {
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    const t = window.setInterval(() => setI((n) => (n + 1) % SLIDES.length), SLIDE_MS)
+    return () => window.clearInterval(t)
+  }, [])
+  return (
+    <div className="relative flex-1">
+      {SLIDES.map((s, n) => (
+        <div key={s.title} className={`absolute inset-0 transition-opacity duration-1000 ${n === i ? 'opacity-100' : 'opacity-0'}`} aria-hidden={n !== i}>
+          <img src={s.image} alt="" className="h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#081A12] via-[#081A12]/45 to-[#081A12]/25" />
+          <div className="absolute inset-x-0 bottom-0 p-[5vw]">
+            <p className="display text-[clamp(2.25rem,6.5vw,6rem)] font-black leading-[1.05] text-white">{s.title}</p>
+            <p className="mt-3 text-[clamp(1.1rem,2.2vw,2.1rem)] text-[#EFE0B0]">{s.text}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ThankYou({ state }: { state: CFDTicketState }) {
+  const change = state.changeDuePence || 0
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-[3vh] p-8 text-center">
+      <p className="display text-[clamp(2.25rem,5.5vw,5rem)] font-black leading-none">Thank you!</p>
+      {state.completedOrderShortId && (
+        <div className="rounded-3xl bg-[#F5C044] px-[5vw] py-[3vh] text-[#0E291E]">
+          <p className="text-[clamp(1rem,1.8vw,1.6rem)] font-bold">Your order number</p>
+          <p className="text-[clamp(3.5rem,10vw,9rem)] font-black leading-none tabular-nums">{state.completedOrderShortId.split('-').pop()}</p>
+        </div>
+      )}
+      {change > 0 && (
+        <p className="text-[clamp(1.5rem,3vw,2.75rem)] font-bold">
+          Your change: <span className="tabular-nums text-[#F5C044]">{gbp(change)}</span>
+        </p>
+      )}
+      <p className="text-[clamp(1.1rem,2vw,1.9rem)] text-white/75">
+        {state.buzzerNumber ? `We'll buzz number ${state.buzzerNumber} when it's ready.` : "We'll call your number when it's ready."}
+      </p>
+    </div>
+  )
+}
+
+function Basket({ state }: { state: CFDTicketState }) {
+  const paying = state.status === 'tender'
+  const listRef = useRef<HTMLUListElement>(null)
+  // Keep the item just added in view.
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
+  }, [state.lines.length])
+  const vat = isVatRegistered() ? computeVat({ lines: state.lines, discount: state.discountPence, eatIn: state.orderType === 'eat_in' }).vat : 0
+
+  return (
+    <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-rows-1">
+      <ul ref={listRef} className="min-h-0 divide-y divide-[#E2DDD2] overflow-y-auto bg-[#FAF8F4] px-[3vw] py-3 text-[#0E291E]">
+        {state.lines.map((line) => (
+          <li key={line.lineId} className="flex items-start gap-4 py-4">
+            <span className="w-[2.2em] shrink-0 text-[clamp(1.1rem,1.9vw,1.8rem)] font-black tabular-nums text-[#1D5C3E]">{line.qty}×</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[clamp(1.1rem,1.9vw,1.8rem)] font-bold leading-snug">{line.name}</span>
+              {lineDetails(line).map((d) => (
+                <span key={d} className="block text-[clamp(0.9rem,1.25vw,1.2rem)] leading-snug text-[#4E5C55]">
+                  {d}
+                </span>
+              ))}
+            </span>
+            <span className="shrink-0 text-[clamp(1.1rem,1.9vw,1.8rem)] font-bold tabular-nums">{gbp(lineUnitPrice(line) * line.qty)}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="flex flex-col justify-center gap-[2vh] bg-[#0E291E] p-[3vw]">
+        {state.discountPence > 0 && (
+          <div className="space-y-1 text-[clamp(1rem,1.5vw,1.4rem)] text-white/80">
+            <p className="flex justify-between gap-3">
+              <span>Subtotal</span>
+              <span className="tabular-nums">{gbp(state.subtotalPence)}</span>
+            </p>
+            <p className="flex justify-between gap-3 text-[#F5C044]">
+              <span>Discount</span>
+              <span className="tabular-nums">-{gbp(state.discountPence)}</span>
+            </p>
+          </div>
+        )}
+        <div>
+          <p className="text-[clamp(1.1rem,1.8vw,1.7rem)] font-bold text-white/75">{paying ? 'To pay' : 'Total'}</p>
+          <p className="text-[clamp(3rem,7.5vw,7rem)] font-black leading-none tabular-nums text-[#F5C044]">{gbp(state.totalDuePence)}</p>
+          {vat > 0 && <p className="mt-2 text-sm text-white/55">Includes {gbp(vat)} VAT</p>}
+        </div>
+        <p className={`rounded-2xl px-5 py-4 text-[clamp(1rem,1.5vw,1.45rem)] font-bold leading-snug ${paying ? 'bg-[#F5C044] text-[#0E291E]' : 'bg-white/10 text-white'}`}>
+          {paying ? 'Please pay by card or cash.' : 'Please check your order. Any allergies? Tell us now.'}
+        </p>
+      </div>
+    </div>
+  )
+}
 
 export default function CustomerFacingDisplayPage() {
-  useDocumentMeta({
-    title: 'Customer Display | Just Spuds',
-    description: 'Real-time customer-facing counter display for order review and contactless payment.',
-  })
+  useDocumentMeta({ title: 'Just Spuds', description: 'Your order at the Just Spuds counter.' })
+  useScreenAwake()
 
   const [state, setState] = useState<CFDTicketState>(() => EMPTY_CFD_STATE)
+  useEffect(() => subscribeCFDState(setState), [])
 
-  useEffect(() => {
-    return subscribeCFDState((st) => setState(st))
-  }, [])
-
-  // Full screen on the customer's monitor: browsers need one click/tap on the
-  // display itself, so offer it until it is full screen.
-  const [isFull, setIsFull] = useState(() => typeof document !== 'undefined' && Boolean(document.fullscreenElement))
-  useEffect(() => {
-    const on = () => setIsFull(Boolean(document.fullscreenElement))
-    document.addEventListener('fullscreenchange', on)
-    return () => document.removeEventListener('fullscreenchange', on)
-  }, [])
+  // Full screen: asked for by the till (its tap is passed on), or by a tap here.
+  const [isFull, setIsFull] = useState(() => Boolean(document.fullscreenElement))
   const goFull = () => {
     if (!document.fullscreenElement) void document.documentElement.requestFullscreen?.().catch(() => {})
   }
+  useEffect(() => {
+    const onChange = () => setIsFull(Boolean(document.fullscreenElement))
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin === window.location.origin && e.data === CFD_FULLSCREEN) goFull()
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    window.addEventListener('message', onMessage)
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange)
+      window.removeEventListener('message', onMessage)
+    }
+  }, [])
 
-  const hasItems = state.lines.length > 0
   const isPaid = state.status === 'paid'
+  const [, recheck] = useState(0)
+  useEffect(() => {
+    if (!isPaid) return
+    const t = window.setTimeout(() => recheck((n) => n + 1), THANKS_MS + 500)
+    return () => window.clearTimeout(t)
+  }, [isPaid, state.timestamp])
+  const thanksOver = isPaid && Date.now() - new Date(state.timestamp).getTime() > THANKS_MS
+  const view = isPaid && !thanksOver ? 'thanks' : !isPaid && state.lines.length > 0 ? 'basket' : 'welcome'
 
   return (
-    <div className="relative min-h-screen bg-portal-dark text-slate-100 font-body flex flex-col select-none overflow-hidden" onDoubleClick={goFull}>
-      {/* Appetizing Golden Aurora & Hearth Ambient Backdrop */}
-      <FixedAmbientBackdrop variant="cfd" />
-      <div className="fixed top-[72px] right-3 z-50 flex gap-1.5">
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          className="rounded-full border border-white/20 bg-black/60 px-3 py-1.5 text-[11px] font-bold text-white/80 hover:bg-black/80"
-          title="Refresh the customer display"
-        >
-          ⟳ Refresh
-        </button>
-        {!isFull && (
-          <button
-            type="button"
-            onClick={goFull}
-            className="rounded-full border border-white/20 bg-black/60 px-3 py-1.5 text-[11px] font-bold text-white/80 hover:bg-black/80"
-          >
-            ⛶ Full screen
-          </button>
-        )}
-      </div>
-      {/* Top Status Bar */}
-      <header className="h-16 px-6 bg-[#0E291E] border-b border-white/10 flex items-center justify-between shrink-0">
+    <div className="flex h-screen select-none flex-col overflow-hidden bg-[#0E291E] font-body text-white supports-[height:100dvh]:h-dvh" onClick={goFull}>
+      <header className="relative z-10 flex shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-[#0E291E] px-[3vw] py-3">
         <div className="flex items-center gap-3">
-          <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#F5C044] text-ink font-black text-lg shadow-glow">
-            🥔
-          </div>
-          <div>
-            <h1 className="display text-base font-black tracking-wide text-white">
-              {SITE.name}
-            </h1>
-            <p className="text-[11px] text-white/60 font-medium">Market Square &bull; Aylesbury</p>
-          </div>
+          <img src="/assets/brand/logo.png" alt="" className="h-14 w-14 rounded-full" />
+          <p className="display text-[clamp(1.4rem,2.4vw,2.2rem)] font-black">Just Spuds</p>
         </div>
-
-        {/* Order Badges (Type, Buzzer, Table) */}
-        <div className="flex items-center gap-2">
-          {state.buzzerNumber && (
-            <div className="rounded-xl border border-[#F5C044] bg-[#F5C044]/20 px-3 py-1 font-mono text-xs font-black text-[#F7CC63] flex items-center gap-1.5 animate-pulse">
-              <span>🔔</span>
-              <span>BUZZER #{state.buzzerNumber}</span>
-            </div>
-          )}
-
-          {state.tableNumber && (
-            <div className="rounded-xl border border-indigo-400 bg-indigo-500/20 px-3 py-1 font-mono text-xs font-black text-indigo-300 flex items-center gap-1.5">
-              <span>🪑</span>
-              <span>TABLE #{state.tableNumber}</span>
-            </div>
-          )}
-
-          <div className="rounded-xl bg-white/10 px-3 py-1 font-body text-xs font-bold uppercase tracking-wider text-white">
-            {state.orderType === 'eat_in' ? '🍽️ Dine In' : state.orderType === 'phone' ? '📞 Phone Collection' : '🛍️ Takeaway'}
-          </div>
-
-          <Link
-            to="/pos"
-            className="text-[10px] text-white/30 hover:text-white/70 ml-2"
-            title="Open Cashier POS Till"
-          >
-            Terminal ↗
-          </Link>
-        </div>
+        {view === 'basket' ? (
+          <p className="text-[clamp(1rem,1.5vw,1.4rem)] font-bold text-[#F5C044]">
+            {state.tableNumber ? `Table ${state.tableNumber}` : state.orderType === 'eat_in' ? 'Eat in' : 'Takeaway'}
+          </p>
+        ) : (
+          <p className="text-[clamp(1rem,1.5vw,1.4rem)] text-white/70">Order at the counter</p>
+        )}
       </header>
 
-      {/* Main Split Screen */}
-      <div className="flex-1 grid grid-cols-1 md:grid-cols-12 overflow-hidden">
-        {/* Left Hero & Promotions (5 cols) */}
-        <div className="md:col-span-5 bg-gradient-to-b from-[#0E291E] via-[#0A1F17]/20 to-black p-8 flex flex-col justify-between border-r border-white/10">
-          <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#F5C044]/30 bg-[#F5C044]/10 px-3.5 py-1 text-xs font-bold text-[#F7CC63]">
-              <span>✨</span>
-              <span>Oven-Baked Fresh Daily</span>
-            </div>
+      {view === 'thanks' ? <ThankYou state={state} /> : view === 'basket' ? <Basket state={state} /> : <Welcome />}
 
-            <div className="space-y-2">
-              <h2 className="display text-3xl sm:text-4xl font-black text-white leading-tight">
-                Authentic British <span className="text-[#F5C044]">Jacket Potatoes</span>
-              </h2>
-              <p className="text-sm text-white/70 leading-relaxed">
-                Crispy sea-salted King Edward skins packed with rich melted fillings, fresh salads, and house sauces.
-              </p>
-            </div>
-
-            {/* Meal Deal Banner */}
-            <div className="rounded-3xl border border-[#F5C044]/30 bg-gradient-to-r from-[#D9A430]/15 to-orange-500/15 p-4 shadow-lg space-y-1">
-              <div className="flex items-center justify-between">
-                <span className="rounded-md bg-[#F5C044] px-2 py-0.5 text-[10px] font-black uppercase text-ink">
-                  Deal Saver
-                </span>
-                <span className="font-mono text-xs font-bold text-[#F7CC63]">+{gbp(MEAL_DEAL.price)} Only</span>
-              </div>
-              <h3 className="font-black text-sm text-white">Upgrade to a Meal Deal</h3>
-              <p className="text-xs text-white/60">
-                Add any cold drink can + Walkers crisp snack to your spud or wrap and save!
-              </p>
-            </div>
-          </div>
-
-          {/* Customer Assistance Footer */}
-          <div className="rounded-2xl bg-white/5 border border-white/10 p-4 text-xs text-white/60 space-y-1">
-            <p className="font-bold text-white flex items-center gap-1.5">
-              <span>🌱</span>
-              <span>Dietary or Allergen requirements?</span>
-            </p>
-            <p>Please notify our team at the counter before completing your order.</p>
-          </div>
-        </div>
-
-        {/* Right Live Itemized Basket & Payment Display (7 cols) */}
-        <div className="md:col-span-7 bg-black flex flex-col justify-between h-full">
-          {/* Basket Header */}
-          <div className="p-4 border-b border-white/10 flex items-center justify-between bg-[#081A12]">
-            <span className="font-black text-xs uppercase tracking-wider text-white/60">
-              Your Order Summary ({state.lines.reduce((a, b) => a + b.qty, 0)} items)
-            </span>
-            {state.customerName && (
-              <span className="font-bold text-xs text-[#F7CC63]">
-                Guest: {state.customerName}
-              </span>
-            )}
-          </div>
-
-          {/* Line Items List */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-2">
-            {!hasItems ? (
-              <div className="h-full flex flex-col items-center justify-center text-center p-8 text-white/40 space-y-3">
-                <span className="text-5xl">🥔</span>
-                <p className="text-base font-bold text-white/80">Welcome to Just Spuds!</p>
-                <p className="text-xs max-w-xs">Your items will appear here as the cashier rings them up.</p>
-              </div>
-            ) : (
-              state.lines.map((line) => {
-                const totalItemPrice = lineUnitPrice(line) * line.qty
-                return (
-                  <div
-                    key={line.lineId}
-                    className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-3 flex items-start justify-between gap-3 shadow-sm transition animate-fadeIn"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#F5C044]/20 font-mono text-xs font-black text-[#F7CC63]">
-                          {line.qty}x
-                        </span>
-                        <h4 className="font-bold text-sm text-white">{line.name}</h4>
-                      </div>
-
-                      {/* Conversational Modifiers Display */}
-                      {line.conversationalModifiers && line.conversationalModifiers.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pl-8">
-                          {line.conversationalModifiers.map((mod, idx) => {
-                            let badgeStyle = 'bg-white/10 text-white/80 border-white/10'
-                            if (mod.type === 'extra') badgeStyle = 'bg-[#F5C044]/20 text-[#F7CC63] border-[#F5C044]/40 font-black'
-                            if (mod.type === 'no') badgeStyle = 'bg-red-500/20 text-red-300 border-red-500/40 font-bold line-through'
-                            if (mod.type === 'lite') badgeStyle = 'bg-blue-500/20 text-blue-300 border-blue-500/40'
-                            if (mod.type === 'side') badgeStyle = 'bg-purple-500/20 text-purple-300 border-purple-500/40'
-
-                            return (
-                              <span
-                                key={idx}
-                                className={`rounded-md border px-2 py-0.5 text-[10px] uppercase ${badgeStyle}`}
-                              >
-                                {mod.type === 'extra' && '+ '}
-                                {mod.type === 'no' && 'NO '}
-                                {mod.type === 'lite' && 'LITE '}
-                                {mod.name}
-                                {mod.type === 'side' && ' (ON SIDE)'}
-                              </span>
-                            )
-                          })}
-                        </div>
-                      )}
-
-                      {/* Extras, Salads & Sauces */}
-                      {line.extras && line.extras.length > 0 && (
-                        <p className="text-[11px] text-white/60 pl-8">
-                          + {extrasText(line)}
-                        </p>
-                      )}
-
-                      {line.salads && line.salads.length > 0 && (
-                        <p className="text-[11px] text-emerald-300/90 pl-8">
-                          🥗 Salad: {saladsText(line)}
-                        </p>
-                      )}
-
-                      {line.sauces && line.sauces.length > 0 && (
-                        <p className="text-[11px] text-white/60 pl-8">
-                          Sauce: {saucesText(line)}
-                        </p>
-                      )}
-
-                      {/* Meal Deal */}
-                      {line.meal && (
-                        <div className="rounded-lg bg-[#D9A430]/10 border border-[#F5C044]/30 px-2 py-1 text-[11px] text-[#F7CC63] font-bold ml-8 inline-block">
-                          ✓ Meal deal: {mealText(line) || 'drink + snack'}
-                        </div>
-                      )}
-                    </div>
-
-                    <span className="font-mono text-sm font-black text-white shrink-0">
-                      {gbp(totalItemPrice)}
-                    </span>
-                  </div>
-                )
-              })
-            )}
-          </div>
-
-          {/* Payment & Totals Footer */}
-          <div className="p-5 border-t border-white/10 bg-[#081A12] space-y-3 shrink-0">
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between text-white/60">
-                <span>Subtotal</span>
-                <span className="font-mono font-bold text-white">{gbp(state.subtotalPence)}</span>
-              </div>
-              {state.discountPence > 0 && (
-                <div className="flex justify-between font-bold text-[#F5C044]">
-                  <span>Discount Applied</span>
-                  <span className="font-mono">-{gbp(state.discountPence)}</span>
-                </div>
-              )}
-              {isVatRegistered() && (
-                <div className="flex justify-between text-white/40 text-[11px]">
-                  <span>VAT included</span>
-                  <span className="font-mono">
-                    {gbp(computeVat({ lines: state.lines, discount: state.discountPence, eatIn: state.orderType === 'eat_in' }).vat)}
-                  </span>
-                </div>
-              )}
-              <div className="flex justify-between items-baseline pt-2 border-t border-white/15">
-                <span className="display text-lg font-black uppercase text-white">TOTAL DUE</span>
-                <span className="font-mono text-3xl sm:text-4xl font-black text-[#F5C044]">
-                  {gbp(state.totalDuePence)}
-                </span>
-              </div>
-            </div>
-
-            {/* Dynamic Status / Instruction Banner */}
-            {isPaid ? (
-              <div className="rounded-2xl border-2 border-emerald-400 bg-emerald-950/80 p-4 text-center space-y-1 shadow-glow animate-bounce">
-                <div className="text-2xl">🎉</div>
-                <h4 className="display text-base font-black text-emerald-300">
-                  PAYMENT SUCCESSFUL &bull; ORDER #{state.completedOrderShortId}
-                </h4>
-                <p className="text-xs text-white/80">
-                  Thank you! Your hot food is now oven-baking fresh in the kitchen.
-                  {state.buzzerNumber && <strong className="block text-[#F7CC63] mt-1">Please keep Buzzer #{state.buzzerNumber} handy.</strong>}
-                </p>
-                {state.changeDuePence && state.changeDuePence > 0 ? (
-                  <p className="text-sm font-black text-emerald-300 pt-1">
-                    CASH CHANGE DUE: {gbp(state.changeDuePence)}
-                  </p>
-                ) : null}
-              </div>
-            ) : state.status === 'tender' ? (
-              <div className="rounded-2xl border border-blue-400 bg-blue-950/60 p-3.5 text-center space-y-1">
-                <div className="flex items-center justify-center gap-2 text-sm font-black text-blue-300">
-                  <span>💳</span>
-                  <span>Please Tap Card, Phone, or Hand Cash to Cashier</span>
-                </div>
-                <p className="text-[11px] text-white/60">Contactless, Apple Pay, Google Pay, and Cash accepted.</p>
-              </div>
-            ) : hasItems ? (
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center text-xs text-white/60">
-                Please review your order with the cashier &bull; Modifiers &amp; sides itemized above
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </div>
+      {!isFull && (
+        <button type="button" onClick={goFull} className="fixed right-3 top-3 z-20 rounded-full bg-black/50 px-3 py-1.5 text-xs font-bold text-white/70 opacity-0 transition hover:opacity-100 focus:opacity-100">
+          Full screen
+        </button>
+      )}
     </div>
   )
 }
