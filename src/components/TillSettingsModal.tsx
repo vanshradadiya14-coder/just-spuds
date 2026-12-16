@@ -18,6 +18,8 @@ import {
   type PrinterDeviceStatus,
   type PrinterPrefs,
 } from '../services/printerBridge'
+import { downloadDesktopLauncher } from '../services/terminalLockStore'
+import { isWindows, startedSilently } from '../services/silentPrint'
 import { printBlocks, printDrawerSlip } from '../services/receiptPrinter'
 import { isCustomerDisplayAuto, openCustomerDisplay, screenPermission, setCustomerDisplayAuto } from '../services/customerDisplay'
 import type { ReceiptBlock } from '../services/receiptDoc'
@@ -130,8 +132,7 @@ function PrinterSetup({
 }) {
   const [prefs, setPrefs] = useState<PrinterPrefs>(() => getPrinterPrefs())
   const [message, setMessage] = useState<string | null>(null)
-  const [showSilent, setShowSilent] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [downloaded, setDownloaded] = useState(false)
 
   // Prefs change in printerBridge (connect / disconnect) — keep the switches in step.
   useEffect(() => setPrefs(getPrinterPrefs()), [printer])
@@ -147,9 +148,6 @@ function PrinterSetup({
       setBusy(null)
     }
   }
-
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://pos.justspuds.uk'
-  const edgeCmd = `"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe" --kiosk-printing --app=${origin}`
 
   const modeBtn = (mode: PrinterPrefs['mode'], label: string, hint: string, onClick: () => void) => (
     <button
@@ -177,7 +175,7 @@ function PrinterSetup({
       {prefs.mode !== 'browser' && <p className="text-[10px] text-white/50">{printer.name} — {printer.lastStatusText}</p>}
 
       <div className="grid grid-cols-3 gap-1.5">
-        {modeBtn('browser', 'Windows printer', 'Recommended. Silent with the shortcut below.', () => void disconnectDirectPrinter())}
+        {modeBtn('browser', 'Windows printer', 'Recommended. Works with the built-in printer.', () => void disconnectDirectPrinter())}
         {modeBtn('usb', 'USB direct', 'Straight to the printer. Chrome / Edge.', () => void run('usb', connectUsbPrinter))}
         {modeBtn('serial', 'Serial / BT', 'COM port or Bluetooth printer.', () => void run('serial', () => connectSerialPrinter(prefs.baud)))}
       </div>
@@ -277,40 +275,28 @@ function PrinterSetup({
       </div>
       {message && <p className="text-[10px] font-bold text-[#EFE0B0]">{message}</p>}
 
-      {prefs.mode === 'browser' && (
-        <div className="rounded-lg border border-emerald-400/25 bg-emerald-500/5 p-2.5">
-          <button type="button" onClick={() => setShowSilent((v) => !v)} className="flex w-full items-center justify-between text-left">
-            <span className="text-[11px] font-black text-emerald-200">Stop the "choose printer" box (one-time setup)</span>
-            <span className="text-white/50">{showSilent ? '▲' : '▼'}</span>
-          </button>
-          {showSilent && (
-            <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-[10px] leading-snug text-white/70">
-              <li>
-                Windows <b>Settings › Bluetooth &amp; devices › Printers</b>: turn off &quot;Let Windows manage my default printer&quot;, open the
-                receipt printer and choose <b>Set as default</b>.
-              </li>
-              <li>
-                In the printer&apos;s <b>Printing preferences</b> pick the 80 mm (or 58 mm) receipt paper and turn on &quot;open cash drawer&quot; if
-                it has one.
-              </li>
-              <li>
-                Right-click the desktop › <b>New › Shortcut</b>, paste this, name it &quot;Just Spuds Till&quot;:
-                <div className="mt-1 flex items-start gap-1">
-                  <code className="min-w-0 flex-1 break-all rounded bg-black/60 p-1.5 font-mono text-[9px] text-[#EFE0B0]">{edgeCmd}</code>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(edgeCmd).then(() => setCopied(true))
-                    }}
-                    className="shrink-0 rounded bg-white/10 px-2 py-1 text-[10px] font-bold text-white hover:bg-white/20"
-                  >
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-              </li>
-              <li>Close every Edge window, then open the till from that shortcut. Receipts now print straight to the default printer with no box.</li>
+      {prefs.mode === 'browser' && isWindows() && (
+        <div className="space-y-2 rounded-lg border border-emerald-400/25 bg-emerald-500/5 p-2.5">
+          <p className="text-[11px] font-black text-emerald-200">
+            {startedSilently() ? '✓ Receipts print straight away on this till' : 'Print without the "choose printer" box'}
+          </p>
+          {!startedSilently() && (
+            <ol className="list-decimal space-y-1 pl-4 text-[11px] leading-snug text-white/75">
+              <li>Press the button and open the downloaded file. If Windows warns you, choose Keep, then Run.</li>
+              <li>Choose the receipt printer when it asks.</li>
+              <li>From then on open the till with the <b>Just Spuds Till</b> icon on the desktop.</li>
             </ol>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              downloadDesktopLauncher('windows')
+              setDownloaded(true)
+            }}
+            className={`w-full rounded-lg px-3 py-2.5 text-xs font-black transition ${startedSilently() ? 'border border-white/20 text-white/70 hover:bg-white/10' : 'bg-[#F5C044] text-ink hover:bg-[#F7CC63]'}`}
+          >
+            {downloaded ? 'Downloaded. Now open “Just Spuds Till Setup”' : startedSilently() ? 'Change the receipt printer' : 'Set up this till (once)'}
+          </button>
         </div>
       )}
     </div>

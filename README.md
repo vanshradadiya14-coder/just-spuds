@@ -109,12 +109,12 @@ screen.
 
 Set up per till in ⚙️ › Receipt printer (saved on that device only):
 
-- **Windows printer (recommended).** Make the receipt printer the Windows
-  default printer, then start the till from the shortcut shown there
-  (`msedge.exe --kiosk-printing --app=https://pos.justspuds.uk`). With that
-  flag the browser prints straight to the default printer with no "choose a
-  printer" box. Turn on "open cash drawer" in the printer's own printing
-  preferences.
+- **Windows printer (recommended, built-in printers too).** Press "Set up this
+  till" there once and open the downloaded file. It asks which printer prints
+  receipts, makes it the Windows default and puts a "Just Spuds Till" icon on
+  the desktop. Opened with that icon, the till prints with no "choose a
+  printer" box (`--kiosk-printing`; a web page cannot do this by itself). Turn
+  on "open cash drawer" in the printer's own printing preferences.
 - **USB direct / Serial–Bluetooth.** Chrome or Edge talk to the printer
   themselves (ESC/POS): instant, auto-cut, drawer kick, reconnects by itself.
   On Windows a USB printer with its normal driver installed can't be reached

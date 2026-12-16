@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { ReceiptBlock } from '../services/receiptDoc'
+import { printable, type ReceiptBlock } from '../services/receiptDoc'
 
 /**
  * A slip drawn at the printer's printable width (66 mm by default on an 80 mm
@@ -13,11 +13,13 @@ import type { ReceiptBlock } from '../services/receiptDoc'
 export default function ReceiptPaper({ blocks, widthMm = 66 }: { blocks: ReceiptBlock[]; widthMm?: number }) {
   const narrow = widthMm < 56
   const sz = narrow
-    ? { base: '9pt', lg: '10.5pt', big: '12pt', title: '13pt', banner: '13pt', number: '26pt' }
-    : { base: '10.5pt', lg: '12.5pt', big: '14pt', title: '17pt', banner: '16pt', number: '34pt' }
+    ? { base: '9pt', sm: '8.5pt', lg: '10.5pt', big: '12pt', title: '13pt', banner: '13pt', number: '26pt' }
+    : { base: '10.5pt', sm: '9.5pt', lg: '12.5pt', big: '14pt', title: '17pt', banner: '16pt', number: '34pt' }
   // Black areas must print even with the browser's "background graphics" off.
   const ink: CSSProperties = { WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }
-  const indent = (n?: number) => (n ? `${n * 0.45}em` : 0)
+  // Options (indent 4) start exactly under the item name: the quantity column is 7 mm (6 on narrow paper).
+  const qtyMm = narrow ? 6 : 7
+  const indent = (n?: number) => (n ? `${(n * qtyMm) / 4}mm` : 0)
 
   return (
     <div
@@ -75,8 +77,8 @@ export default function ReceiptPaper({ blocks, widthMm = 66 }: { blocks: Receipt
             )
           case 'center':
             return (
-              <p key={i} style={{ textAlign: 'center', fontWeight: b.bold ? 700 : 400, margin: 0, overflowWrap: 'anywhere' }}>
-                {b.text}
+              <p key={i} style={{ textAlign: 'center', fontWeight: b.bold ? 700 : 400, fontSize: b.sm ? sz.sm : undefined, margin: 0, textWrap: 'balance', overflowWrap: 'anywhere' }}>
+                {printable(b.text)}
               </p>
             )
           case 'text':
@@ -85,8 +87,30 @@ export default function ReceiptPaper({ blocks, widthMm = 66 }: { blocks: Receipt
                 key={i}
                 style={{ fontWeight: b.bold || b.lg ? 700 : 400, fontSize: b.lg ? sz.lg : undefined, paddingLeft: indent(b.indent), margin: 0, overflowWrap: 'anywhere' }}
               >
-                {b.text}
+                {printable(b.text)}
               </p>
+            )
+          case 'item':
+            return (
+              <div
+                key={i}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: `${qtyMm}mm minmax(0, 1fr) auto`,
+                  alignItems: 'baseline',
+                  fontWeight: 700,
+                  fontSize: sz.lg,
+                  lineHeight: 1.2,
+                  // Space between dishes, so each one reads as a block with its options.
+                  marginTop: i > 0 && blocks[i - 1].t !== 'rule' ? '2mm' : 0,
+                  marginBottom: '0.4mm',
+                  breakInside: 'avoid',
+                }}
+              >
+                <span>{b.qty}</span>
+                <span style={{ overflowWrap: 'anywhere' }}>{printable(b.name)}</span>
+                <span style={{ paddingLeft: '2mm', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{b.right}</span>
+              </div>
             )
           case 'row':
             return (
@@ -103,7 +127,7 @@ export default function ReceiptPaper({ blocks, widthMm = 66 }: { blocks: Receipt
                   marginTop: b.lg ? '0.8mm' : undefined,
                 }}
               >
-                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{b.left}</span>
+                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{printable(b.left)}</span>
                 {b.right && <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{b.right}</span>}
               </div>
             )
@@ -114,7 +138,7 @@ export default function ReceiptPaper({ blocks, widthMm = 66 }: { blocks: Receipt
               </p>
             )
           case 'rule':
-            return <div key={i} style={{ borderTop: b.heavy ? '0.5mm solid #000' : '0.3mm dashed #000', margin: '1.4mm 0' }} />
+            return <div key={i} style={{ borderTop: b.heavy ? '0.6mm solid #000' : '0.25mm solid #000', margin: b.heavy ? '1.4mm 0' : '1.8mm 0' }} />
           case 'gap':
             return <div key={i} style={{ height: '1.5mm' }} />
           default:

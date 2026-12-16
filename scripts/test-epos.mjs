@@ -2129,7 +2129,7 @@ await test('the till receipt is laid out EPOS-style, fits the paper and adds up'
   const rules = blocks.map((b, i) => (b.t === 'rule' ? i : -1)).filter((i) => i >= 0)
   const summed = blocks
     .slice(rules[1] + 1, rules[2])
-    .filter((b) => b.t === 'row' && /^\d+\.\d\d$/.test(b.right))
+    .filter((b) => (b.t === 'row' || b.t === 'item') && /^\d+\.\d\d$/.test(b.right))
     .reduce((n, b) => n + Math.round(parseFloat(b.right) * 100), 0)
   assert.equal(summed, sale.payment.subtotal, 'item lines add up to the subtotal')
 
@@ -2139,7 +2139,7 @@ await test('the till receipt is laid out EPOS-style, fits the paper and adds up'
   // On paper: a black TAKEAWAY bar, then the order number as big as it goes; item names a size up.
   assert.ok(blocks.some((b) => b.t === 'banner' && b.text === 'TAKEAWAY'), 'order type on a black bar')
   assert.ok(blocks.some((b) => b.t === 'number' && b.text === `#${receiptDoc.orderNumber(sale.shortId)}`), 'big order number')
-  assert.ok(blocks.some((b) => b.t === 'row' && b.lg && b.left === `2 x ${p.name}`), 'item names printed larger')
+  assert.ok(blocks.some((b) => b.t === 'item' && b.qty === 2 && b.name === p.name), 'dishes have their own quantity / name / price columns')
 
   const bytes = receiptDoc.receiptEscPos(blocks, 48)
   assert.deepEqual([...bytes.slice(0, 2)], [0x1b, 0x40], 'starts by resetting the printer')
@@ -3751,6 +3751,30 @@ await test('a held ticket keeps tip, discount and phone; a full till refuses to 
   assert.equal(back.tipPence, 100)
   await withFullStorage((k) => k.includes('held_tickets'), () => assert.equal(held.holdTicket(ticket), null))
   assert.equal(held.getHeldTickets().length, 0)
+})
+
+await test('receipts: no emoji, and a long dish name wraps under itself', () => {
+  assert.equal(receiptDoc.printable('🥔 Cheesy Spud ⭐').trim(), 'Cheesy Spud')
+  assert.equal(receiptDoc.printable('Crème brûlée £2'), 'Crème brûlée £2')
+  const rows = receiptDoc.receiptText([{ t: 'item', qty: 2, name: 'Chicken Peri Peri Tikka Loaded Jacket Potato', right: '17.98' }], 32).split('\n').filter(Boolean)
+  assert.ok(rows.length > 1 && rows.every((l) => l.length <= 32))
+  assert.match(rows[0], /^2 x Chicken/)
+  assert.match(rows.at(-1), /17\.98$/)
+  assert.match(rows[1], /^ {4}\S/)
+})
+
+await test('the Windows till setup file starts silent printing on the till\'s own address', async () => {
+  const w = await load('/src/services/windowsLauncher.ts')
+  const bat = w.windowsLauncher({ url: w.tillUrl('https://pos.justspuds.uk'), browser: 'chrome' })
+  assert.ok(bat.startsWith('<# :\r\n@echo off\r\n'))
+  assert.ok(!/[^\r]\n/.test(bat) && !/[^\x00-\x7f]/.test(bat), 'Windows line endings, plain ASCII')
+  assert.ok(!bat.includes('__URL__') && !bat.includes('__BROWSER__'))
+  assert.ok(bat.includes("'https://pos.justspuds.uk/?silentprint=1'"))
+  for (const flag of ['--kiosk-printing', '--use-system-default-printer']) assert.ok(bat.includes(flag))
+  assert.equal(w.tillUrl('https://www.justspuds.uk'), 'https://www.justspuds.uk/pos')
+  assert.equal(w.tillUrl('https://admin.justspuds.uk'), 'https://pos.justspuds.uk/')
+  assert.equal(w.currentBrowser('Mozilla/5.0 Chrome/150 Safari/537.36 Edg/150'), 'msedge')
+  assert.equal(w.currentBrowser('Mozilla/5.0 Chrome/150 Safari/537.36'), 'chrome')
 })
 
 // ---------------------------------------------------------------------------

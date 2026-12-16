@@ -44,5 +44,5 @@ if not "%~1"=="local" (
 
 :: Launch in Dedicated Standalone Window (Zero Browser UI / No address bar)
 :: --kiosk-printing: receipts and kitchen tickets print straight away, no print window.
-start "" "%BROWSER%" --app="%TARGET_URL%" --kiosk-printing --disable-popup-blocking --start-maximized --disable-pinch --overscroll-history-navigation=0 --no-first-run
+start "" "%BROWSER%" --app="%TARGET_URL%" --kiosk-printing --use-system-default-printer --disable-popup-blocking --start-maximized --disable-pinch --overscroll-history-navigation=0 --no-first-run
 exit /b

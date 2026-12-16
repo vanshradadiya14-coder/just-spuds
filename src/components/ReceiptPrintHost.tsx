@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import SilentPrintBanner from './SilentPrintBanner'
 import PrintSlip, { printSlip } from './PrintSlip'
 import ReceiptPaper from './ReceiptPaper'
 import { finishPrintJob, subscribePrintJobs, type PrintJob } from '../services/receiptPrinter'
@@ -39,5 +40,10 @@ export default function ReceiptPrintHost() {
     return () => cancelAnimationFrame(raf)
   }, [job])
 
-  return <PrintSlip id="receipt-job" widthMm={job?.widthMm} marginMm={job?.marginMm}>{job ? <ReceiptPaper blocks={job.blocks} widthMm={job.widthMm} /> : null}</PrintSlip>
+  return (
+    <>
+      <PrintSlip id="receipt-job" widthMm={job?.widthMm} marginMm={job?.marginMm}>{job ? <ReceiptPaper blocks={job.blocks} widthMm={job.widthMm} /> : null}</PrintSlip>
+      <SilentPrintBanner />
+    </>
+  )
 }

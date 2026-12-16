@@ -45,6 +45,7 @@ const flags = [
   `--app=${TARGET_URL}`,
   // Receipts and kitchen tickets print straight away, no print window.
   '--kiosk-printing',
+  '--use-system-default-printer',
   '--disable-popup-blocking',
   '--start-maximized',
   '--disable-pinch',

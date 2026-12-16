@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { reportPrintTime } from '../services/silentPrint'
 import { receiptMarginMm, receiptWidthMm } from '../services/printerBridge'
 
 /**
@@ -68,7 +69,9 @@ export function printSlip(id: string, onDone: () => void = () => {}) {
   endPrevious = cleanup
   window.addEventListener('afterprint', cleanup)
   try {
+    const started = performance.now()
     window.print()
+    reportPrintTime(performance.now() - started)
   } catch (err) {
     console.warn('Printing failed:', err)
     cleanup()

@@ -104,7 +104,7 @@ export default function TerminalSoftwareEnrollmentModal({
   const handleDownloadLauncher = (platform: 'windows' | 'mac' | 'linux') => {
     playPOSTouchTone('tap')
     downloadDesktopLauncher(platform)
-    onFlash?.(`📥 Downloaded ${platform.toUpperCase()} till launcher script!`)
+    onFlash?.('Downloaded. Open the file from your downloads to finish.')
   }
 
   const enrollmentToken = getLocalEnrollmentToken()
@@ -289,13 +289,13 @@ export default function TerminalSoftwareEnrollmentModal({
             {/* SECTION 3: DOWNLOAD DESKTOP LAUNCHERS (.BAT / .COMMAND / .SH) */}
             <div className="rounded-2xl border border-white/10 bg-[#081A12]/70 p-4 space-y-3">
               <span className="text-xs font-black uppercase tracking-wider text-[#F5C044]">
-                3. Download Native Desktop Launchers
+                3. Print without the “choose printer” box
               </span>
               <p className="text-xs text-slate-300">
-                Download a pre-configured 1-click startup shortcut for Windows, macOS, or Linux kiosks:
+                Download this once on the till and open it. It asks which printer prints receipts, then puts a Just Spuds Till icon on the desktop.
               </p>
               <p className="rounded-xl border border-[#F5C044]/40 bg-[#D9A430]/15 p-2.5 text-xs font-bold text-[#F7CC63]">
-                Close all Edge (or Chrome) windows before you start it. If one is still open, every receipt asks which printer to use.
+                Always open the till with that icon. Receipts then print as soon as you press Print.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -309,7 +309,7 @@ export default function TerminalSoftwareEnrollmentModal({
                     <span className="text-[10px] font-bold text-[#F5C044] uppercase">.BAT</span>
                   </div>
                   <p className="text-xs font-bold text-white group-hover:text-[#F7CC63]">Windows Till</p>
-                  <p className="text-[10px] text-slate-400">Launch-Store-POS.bat</p>
+                  <p className="text-[10px] text-slate-400">Just Spuds Till Setup.bat</p>
                 </button>
 
                 <button

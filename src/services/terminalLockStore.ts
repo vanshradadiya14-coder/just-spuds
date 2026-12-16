@@ -428,43 +428,17 @@ if (typeof window !== 'undefined') {
 export function downloadDesktopLauncher(platform: 'windows' | 'mac' | 'linux'): void {
   if (typeof window === 'undefined') return
 
-  let filename = 'Launch-Store-POS.bat'
-  let mimeType = 'text/plain'
-  let content = ''
-
   if (platform === 'windows') {
-    filename = 'Launch-Store-POS.bat'
-    content = `@echo off
-title Just Spuds In-Store Master POS Terminal
-color 0E
-echo ===================================================
-echo     JUST SPUDS AYLESBURY - MASTER POS TILL
-echo ===================================================
-echo Starting the till...
-echo.
-echo Receipts only print without a print window if every Edge window was
-echo closed first. If one is open, close it and start this again.
-echo.
+    const brave = 'brave' in navigator
+    void import('./windowsLauncher').then(({ windowsLauncher, currentBrowser, tillUrl }) =>
+      saveFile('Just Spuds Till Setup.bat', windowsLauncher({ url: tillUrl(window.location.origin), browser: currentBrowser(navigator.userAgent, brave) })),
+    )
+    return
+  }
 
-rem Customer screen: use the second monitor as its own screen, not a copy of the till.
-DisplaySwitch.exe /extend
-rem Keep the till switched on while it is plugged in.
-powercfg /change monitor-timeout-ac 0
-powercfg /change standby-timeout-ac 0
-timeout /t 4 /nobreak >nul
-
-rem Receipts print straight away (no print window) when the browser was not already open.
-set FLAGS=--kiosk-printing --disable-popup-blocking --start-maximized --app=https://pos.justspuds.uk
-start "" msedge %FLAGS% 2>nul
-if %errorlevel% neq 0 (
-    start "" chrome %FLAGS% 2>nul
-)
-if %errorlevel% neq 0 (
-    start "" https://pos.justspuds.uk
-)
-exit
-`
-  } else if (platform === 'mac') {
+  let filename = ''
+  let content = ''
+  if (platform === 'mac') {
     filename = 'Launch-Store-POS.command'
     content = `#!/bin/bash
 # Just Spuds macOS POS Launcher
@@ -482,8 +456,11 @@ chromium $FLAGS --app="https://pos.justspuds.uk" 2>/dev/null || google-chrome $F
 `
   }
 
-  if (platform === 'windows') content = content.replace(/\r?\n/g, '\r\n')
-  const blob = new Blob([content], { type: mimeType })
+  saveFile(filename, content)
+}
+
+function saveFile(filename: string, content: string) {
+  const blob = new Blob([content], { type: 'text/plain' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url

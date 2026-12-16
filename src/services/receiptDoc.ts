@@ -30,7 +30,10 @@ export type ReceiptBlock =
   | { t: 'banner'; text: string }
   /** The order number, as large as the paper allows. */
   | { t: 'number'; text: string }
-  | { t: 'center'; text: string; bold?: boolean }
+  /** `sm`: a size down — the shop's address. */
+  | { t: 'center'; text: string; bold?: boolean; sm?: boolean }
+  /** A line of the order: quantity in its own column, so long names and options line up under the name. */
+  | { t: 'item'; qty: number; name: string; right: string }
   /** `lg`: a size up — item names, so the line the customer checks stands out. */
   | { t: 'text'; text: string; bold?: boolean; indent?: number; lg?: boolean }
   /** Label on the left, amount on the right. */
@@ -63,6 +66,14 @@ export interface CustomerReceiptOptions {
 export const money = (pence: number) => `${pence < 0 ? '-' : ''}${(Math.abs(pence) / 100).toFixed(2)}`
 const pounds = (pence: number) => `${pence < 0 ? '-' : ''}£${(Math.abs(pence) / 100).toFixed(2)}`
 
+/** Emoji (menu names carry them) print as blank boxes or smudges on paper. */
+export const printable = (s: string) =>
+  (s ?? '')
+    .replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\uFE0F\u200D\u20E3]/gu, '')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ ([,.)])/g, '$1')
+    .trim()
+
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('en-GB')
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
@@ -92,7 +103,7 @@ function lineBlocks(line: CartLine, withPrices: boolean): ReceiptBlock[] {
   const q = Math.max(1, line.qty || 1)
   const out: ReceiptBlock[] = []
   if (typeof line.priceOverridePence === 'number') {
-    out.push({ t: 'row', left: `${q} x ${line.name}`, right: withPrices ? money(line.priceOverridePence * q) : '', bold: true, lg: true })
+    out.push({ t: 'item', qty: q, name: line.name, right: withPrices ? money(line.priceOverridePence * q) : '' })
     if (line.priceOverrideReason) out.push({ t: 'text', text: `Price set: ${line.priceOverrideReason}`, indent: 4 })
   } else {
     const extras = lineExtras(line)
@@ -101,28 +112,28 @@ function lineBlocks(line: CartLine, withPrices: boolean): ReceiptBlock[] {
     const meal = line.meal ? MEAL_DEAL.price : 0
     // Whatever is left after the options is the item itself, so the column always adds up.
     const own = lineUnitPrice(line) - extrasCost - modCost - meal
-    out.push({ t: 'row', left: `${q} x ${line.name}`, right: withPrices ? money(own * q) : '', bold: true, lg: true })
+    out.push({ t: 'item', qty: q, name: line.name, right: withPrices ? money(own * q) : '' })
     for (const m of line.conversationalModifiers || []) {
       const cost = m.pricePence || (m.type === 'extra' ? 100 : 0)
-      out.push({ t: 'row', left: `${m.type === 'no' ? '-' : '+'} ${modifierText(m)}`, right: withPrices && cost ? money(cost * q) : '', indent: 2 })
+      out.push({ t: 'row', left: `${m.type === 'no' ? '-' : '+'} ${modifierText(m)}`, right: withPrices && cost ? money(cost * q) : '', indent: 4 })
     }
     for (const x of extras) {
-      out.push({ t: 'row', left: `+ ${x.count > 1 ? `${x.count}x ` : ''}${x.label}`, right: withPrices && x.unit ? money(x.unit * x.count * q) : '', indent: 2 })
+      out.push({ t: 'row', left: `+ ${x.count > 1 ? `${x.count}x ` : ''}${x.label}`, right: withPrices && x.unit ? money(x.unit * x.count * q) : '', indent: 4 })
     }
     if (line.meal) {
-      out.push({ t: 'row', left: '+ Meal deal', right: withPrices ? money(meal * q) : '', indent: 2 })
+      out.push({ t: 'row', left: '+ Meal deal', right: withPrices ? money(meal * q) : '', indent: 4 })
       const parts = [mealDrinkName(line.mealDrink), mealSnackName(line.mealSnack)].filter(Boolean)
-      if (parts.length) out.push({ t: 'text', text: parts.join(' + '), indent: 4 })
+      if (parts.length) out.push({ t: 'text', text: parts.join(' + '), indent: 6 })
     }
   }
-  if (line.salads?.length) out.push({ t: 'text', text: `Salad: ${saladsText(line)}`, indent: 2 })
-  if (line.sauces?.length) out.push({ t: 'text', text: `Sauce: ${saucesText(line)}`, indent: 2 })
-  if (line.notes) out.push({ t: 'text', text: `NOTE: ${line.notes}`, indent: 2, bold: true })
+  if (line.salads?.length) out.push({ t: 'text', text: `Salad: ${saladsText(line)}`, indent: 4 })
+  if (line.sauces?.length) out.push({ t: 'text', text: `Sauce: ${saucesText(line)}`, indent: 4 })
+  if (line.notes) out.push({ t: 'text', text: `NOTE: ${line.notes}`, indent: 4, bold: true })
   return out
 }
 
 /** "Shop B", "Brook House", "Market Square", "Aylesbury HP20 1SN" → two lines instead of four. */
-function packAddress(parts: string[], width = 30): string[] {
+function packAddress(parts: string[], width = 36): string[] {
   const lines: string[] = []
   for (const part of parts) {
     const last = lines[lines.length - 1]
@@ -134,9 +145,9 @@ function packAddress(parts: string[], width = 30): string[] {
 
 function headerBlocks(b: ReceiptBusiness): ReceiptBlock[] {
   const out: ReceiptBlock[] = [{ t: 'title', text: b.name.toUpperCase() }]
-  packAddress(b.addressLines).forEach((l) => out.push({ t: 'center', text: l }))
-  out.push({ t: 'center', text: `Tel ${b.phone}` })
-  if (b.vatNumber) out.push({ t: 'center', text: `VAT No ${b.vatNumber}` })
+  packAddress(b.addressLines).forEach((l) => out.push({ t: 'center', text: l, sm: true }))
+  out.push({ t: 'center', text: `Tel ${b.phone}`, sm: true })
+  if (b.vatNumber) out.push({ t: 'center', text: `VAT No ${b.vatNumber}`, sm: true })
   return out
 }
 
@@ -176,10 +187,10 @@ export function customerReceiptDoc(order: Order, opts: CustomerReceiptOptions): 
   out.push(...(numbered ? orderHeadBlocks(order) : orderHeadBlocks(order).slice(0, 1)))
   if (isBill) out.push({ t: 'inverse', text: 'BILL - NOT YET PAID' })
   out.push(...calloutBlocks(order))
-  out.push({ t: 'row', left: dateOf(order.createdAt), right: timeOf(order.createdAt) })
-  if (meta.till) out.push({ t: 'row', left: 'Till', right: meta.till })
-  if (server) out.push({ t: 'row', left: 'Served by', right: server })
-  if (numbered) out.push({ t: 'row', left: 'Order ref', right: order.shortId })
+  // Two lines, not four: when and where, then who and the reference staff search for.
+  out.push({ t: 'row', left: `${dateOf(order.createdAt)}  ${timeOf(order.createdAt)}`, right: meta.till || '' })
+  const ref = numbered ? order.shortId : ''
+  if (server || ref) out.push({ t: 'row', left: server ? `Served by ${server}` : 'Order ref', right: ref })
   out.push({ t: 'rule' })
 
   // ---- items
@@ -244,8 +255,9 @@ export function customerReceiptDoc(order: Order, opts: CustomerReceiptOptions): 
     out.push({ t: 'text', text: `NOTE: ${note}`, bold: true })
   }
 
-  out.push({ t: 'rule' })
-  out.push({ t: 'center', text: isBill ? 'Please pay at the counter' : 'Thank you - see you again soon!', bold: true })
+  // A bill ends on the total's own line; a second one under it looks like a mistake.
+  if (out[out.length - 1].t !== 'rule') out.push({ t: 'rule' })
+  out.push({ t: 'center', text: isBill ? 'Please pay at the counter' : 'Thank you. See you soon!', bold: true })
   out.push({ t: 'center', text: opts.footer || 'Order online at www.justspuds.uk' })
   return out
 }
@@ -480,6 +492,7 @@ const GS = 0x1d
 function encodeText(s: string): number[] {
   const out: number[] = []
   const clean = s
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]+ ?/gu, '')
     .replace(/[‘’]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/[–—]/g, '-')
@@ -538,6 +551,12 @@ export function rowText(left: string, right: string, cols: number, indent = 0): 
   return parts.map((p, i) => (i === parts.length - 1 ? pad + p.padEnd(room - right.length) + right : pad + p))
 }
 
+/** "2 x Long item name      5.45": the quantity column, then the name wrapped beside it. */
+function itemText(b: { qty: number; name: string; right: string }, cols: number): string[] {
+  const q = `${b.qty} x `
+  return rowText(printable(b.name), b.right, cols, q.length).map((l, i) => (i === 0 ? q + l.slice(q.length) : l))
+}
+
 /** Plain-text rendering (tests, email). */
 export function receiptText(blocks: ReceiptBlock[], cols: number): string {
   const lines: string[] = []
@@ -557,10 +576,13 @@ export function receiptText(blocks: ReceiptBlock[], cols: number): string {
         lines.push(...centre(`** ${b.text} **`))
         break
       case 'text':
-        lines.push(...wrapText(b.text, cols - (b.indent || 0)).map((l) => ' '.repeat(b.indent || 0) + l))
+        lines.push(...wrapText(printable(b.text), cols - (b.indent || 0)).map((l) => ' '.repeat(b.indent || 0) + l))
+        break
+      case 'item':
+        lines.push(...itemText(b, cols))
         break
       case 'row':
-        lines.push(...rowText(b.left, b.right, cols, b.indent || 0))
+        lines.push(...rowText(printable(b.left), b.right, cols, b.indent || 0))
         break
       case 'rule':
         lines.push((b.heavy ? '=' : '-').repeat(cols))
@@ -641,14 +663,21 @@ export function receiptEscPos(blocks: ReceiptBlock[], cols: number, opts: { cut?
       case 'text':
         if (b.bold) bold(true)
         if (b.lg) size(0x01)
-        wrapText(b.text, cols - (b.indent || 0)).forEach((l) => line(' '.repeat(b.indent || 0) + l))
+        wrapText(printable(b.text), cols - (b.indent || 0)).forEach((l) => line(' '.repeat(b.indent || 0) + l))
         if (b.lg) size(0)
         if (b.bold) bold(false)
+        break
+      case 'item':
+        bold(true)
+        size(0x01)
+        itemText(b, cols).forEach(line)
+        size(0)
+        bold(false)
         break
       case 'row':
         if (b.bold) bold(true)
         if (b.big || b.lg) size(0x01) // double height keeps the column count
-        rowText(b.left, b.right, cols, b.indent || 0).forEach(line)
+        rowText(printable(b.left), b.right, cols, b.indent || 0).forEach(line)
         if (b.big || b.lg) size(0)
         if (b.bold) bold(false)
         break
