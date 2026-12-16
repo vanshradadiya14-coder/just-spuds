@@ -76,7 +76,8 @@ export function computeVat(input: {
 
 /** Was this order eaten on the premises? (till "Eat in", or a table number) */
 export function isEatIn(order: Pick<Order, 'kitchenNotes' | 'customer'>): boolean {
-  return Boolean(order.customer?.tableNumber) || /EAT[_ ]IN/i.test(order.kitchenNotes || '')
+  // Whole words: "please heat in oven" is not eating in.
+  return Boolean(order.customer?.tableNumber) || /\bEAT[_ ]IN\b/i.test(order.kitchenNotes || '')
 }
 
 export function orderVat(order: Order): VatBreakdown {
@@ -88,13 +89,19 @@ export function orderVat(order: Order): VatBreakdown {
   })
 }
 
-/** Sum of several orders' VAT, merged by rate. */
-export function ordersVat(orders: Order[]): VatBreakdown {
+/**
+ * Sum of several orders' VAT, merged by rate. `refunded` gives the pence handed
+ * back on an order: its VAT is then scaled down to what the shop kept.
+ */
+export function ordersVat(orders: Order[], refunded?: (order: Order) => number): VatBreakdown {
   const byRate = new Map<number, VatBand>()
   orders.forEach((o) => {
-    orderVat(o).bands.forEach((b) => {
+    const { bands, gross: goods } = orderVat(o)
+    const back = Math.min(goods, Math.max(0, refunded?.(o) ?? 0))
+    const kept = goods > 0 ? (goods - back) / goods : 1
+    bands.forEach((b) => {
       const prev = byRate.get(b.rate) || { rate: b.rate, gross: 0, vat: 0 }
-      byRate.set(b.rate, { rate: b.rate, gross: prev.gross + b.gross, vat: prev.vat + b.vat })
+      byRate.set(b.rate, { rate: b.rate, gross: prev.gross + Math.round(b.gross * kept), vat: prev.vat + Math.round(b.vat * kept) })
     })
   })
   const bands = [...byRate.values()].sort((a, b) => b.rate - a.rate)

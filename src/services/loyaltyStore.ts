@@ -174,6 +174,16 @@ export function getLoyaltyState(): LoyaltyState {
   return cachedLoyalty
 }
 
+// Another tab may have spent a voucher or earned points since this one loaded,
+// so every change below starts from what is stored, not from this tab's copy.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (e.key !== STORAGE_KEY) return
+    cachedLoyalty = load()
+    listeners.forEach((l) => l(cachedLoyalty))
+  })
+}
+
 export function subscribeLoyalty(callback: (state: LoyaltyState) => void): () => void {
   listeners.add(callback)
   callback(cachedLoyalty)
@@ -185,21 +195,28 @@ export function subscribeLoyalty(callback: (state: LoyaltyState) => void): () =>
 /** An online order placed in this browser; it earns once it is collected or delivered. */
 export function recordLoyaltyOrder(orderId: string, spentPence: number) {
   if (!orderId || spentPence <= 0) return
-  const s = getLoyaltyState()
+  const s = load()
   if (s.awarded.includes(orderId) || s.pending.some((p) => p.orderId === orderId)) return
   save({ ...s, pending: [...s.pending, { orderId, pence: Math.round(spentPence), placedAt: new Date().toISOString() }].slice(-50) })
 }
 
 /**
  * Turns pending orders into points and stamps once they are complete; drops
- * cancelled ones. Called with this browser's orders whenever they change.
+ * cancelled ones, and gives back a voucher spent on a cancelled order. Called
+ * with this browser's orders whenever they change.
  */
 export function settleLoyaltyFromOrders(orders: { id: string; status: string }[]) {
-  const s = getLoyaltyState()
-  if (s.pending.length === 0) return
+  const s = load()
+  if (s.pending.length === 0 && !s.vouchers.some((v) => v.usedOnOrderId)) return
   const byId = new Map(orders.map((o) => [o.id, o]))
-  const next: LoyaltyState = { ...s, vouchers: [...s.vouchers], pending: [], awarded: [...s.awarded] }
   let changed = false
+  // Not tied to the pending list: an order the voucher made free is never on it.
+  const vouchers = s.vouchers.map((v) => {
+    if (!v.usedOnOrderId || byId.get(v.usedOnOrderId)?.status !== 'cancelled') return v
+    changed = true
+    return { ...v, usedAt: undefined, usedOnOrderId: undefined }
+  })
+  const next: LoyaltyState = { ...s, vouchers, pending: [], awarded: [...s.awarded] }
   for (const p of s.pending) {
     const order = byId.get(p.orderId)
     if (!order) {
@@ -233,7 +250,7 @@ export function settleLoyaltyFromOrders(orders: { id: string; status: string }[]
 export function redeemReward(rewardId: string): { ok: boolean; promoCode?: string; message: string } {
   const reward = AVAILABLE_REWARDS.find((r) => r.id === rewardId)
   if (!reward) return { ok: false, message: 'Reward not found.' }
-  const current = getLoyaltyState()
+  const current = load()
   if (current.points < reward.pointsCost) {
     return { ok: false, message: `You need ${reward.pointsCost - current.points} more points to claim this reward.` }
   }
@@ -251,7 +268,19 @@ export function findRewardVoucher(code: string): RewardVoucher | undefined {
 
 export function markRewardVoucherUsed(code: string, orderId: string) {
   const clean = code.trim().toUpperCase()
-  const s = getLoyaltyState()
+  const s = load()
   if (!s.vouchers.some((v) => v.code === clean && !v.usedAt)) return
   save({ ...s, vouchers: s.vouchers.map((v) => (v.code === clean ? { ...v, usedAt: new Date().toISOString(), usedOnOrderId: orderId } : v)) })
+}
+
+/** The order never reached the shop: its voucher can be used again and it earns nothing. */
+export function releaseLoyaltyOrder(orderId: string) {
+  const s = load()
+  const used = s.vouchers.some((v) => v.usedOnOrderId === orderId)
+  if (!used && !s.pending.some((p) => p.orderId === orderId)) return
+  save({
+    ...s,
+    pending: s.pending.filter((p) => p.orderId !== orderId),
+    vouchers: s.vouchers.map((v) => (v.usedOnOrderId === orderId ? { ...v, usedAt: undefined, usedOnOrderId: undefined } : v)),
+  })
 }

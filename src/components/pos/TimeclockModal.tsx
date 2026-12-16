@@ -8,6 +8,7 @@ import {
   formatDuration,
   getActiveTimeclockEntry,
   isOnBreak,
+  needsFinishTime,
   startBreak,
   subscribeTimeclock,
   workedMs,
@@ -58,11 +59,14 @@ export default function TimeclockModal({ onClose, user }: TimeclockModalProps) {
     setError(null)
   }
 
-  const onBreak = isOnBreak(entry)
+  // A clock-out they forgot: it is not today's shift, so they can clock in again.
+  const forgotten = entry && needsFinishTime(entry) ? entry : undefined
+  const onShift = forgotten ? undefined : entry
+  const onBreak = isOnBreak(onShift)
   void tick
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Time clock">
       <div className="w-full max-w-sm rounded-3xl border border-white/20 bg-[#0E291E] p-5 shadow-2xl space-y-4 text-white font-body">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
           <h3 className="font-bold text-sm text-white">⏱️ Time Clock</h3>
@@ -82,18 +86,23 @@ export default function TimeclockModal({ onClose, user }: TimeclockModalProps) {
             <div className="rounded-2xl border border-white/10 bg-black/40 p-3">
               <p className="text-sm font-bold text-white">{who.name}</p>
               <p className="text-[10px] uppercase tracking-wider text-white/40">{who.role.replace(/_/g, ' ')}</p>
-              {entry ? (
+              {onShift ? (
                 <p className="mt-2 text-xs text-emerald-300">
-                  On the clock since {new Date(entry.clockIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} &bull;{' '}
-                  <span className="font-mono font-bold">{formatDuration(workedMs(entry))}</span> worked
+                  On the clock since {new Date(onShift.clockIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} &bull;{' '}
+                  <span className="font-mono font-bold">{formatDuration(workedMs(onShift))}</span> worked
                   {onBreak && <span className="ml-2 rounded-full bg-[#F5C044]/20 px-2 py-0.5 text-[10px] font-bold text-[#F7CC63]">ON BREAK</span>}
                 </p>
               ) : (
                 <p className="mt-2 text-xs text-white/50">Not clocked in.</p>
               )}
             </div>
+            {forgotten && (
+              <p role="alert" className="rounded-xl border border-[#F5C044]/50 bg-[#163829] p-3 text-xs font-bold text-white">
+                You did not clock out on {new Date(forgotten.clockIn).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}. Tell a manager when you finished. You can clock in for today.
+              </p>
+            )}
 
-            {!entry ? (
+            {!onShift ? (
               <button
                 type="button"
                 onClick={() => {

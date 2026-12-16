@@ -1,13 +1,19 @@
+import { canReloadSafely } from '../services/appUpdate'
 import { cx } from '../utils/format'
 
 /**
- * Reloads the screen — picks up a new version, a stuck display or a menu change
- * straight away. The till keeps its open ticket and held tickets across a
- * reload; only a payment in progress would be lost, so that asks first.
+ * Reloads the screen: picks up a new version, a stuck display or a menu change
+ * straight away. The till keeps its ticket, held tickets and part payments
+ * across a reload; only a payment being typed in or on the card machine would
+ * be lost, so that asks first.
  */
-export function refreshScreen() {
+export async function refreshScreen() {
   const paying = document.querySelector('[data-update-blocker="payment"], [aria-label="Card payment"], [aria-label="Other payment"]')
-  if (paying && !window.confirm('A payment is in progress. Refresh anyway? Anything not yet paid stays on the ticket.')) return
+  if (paying && !window.confirm('A payment is in progress. Refresh anyway? Amounts already shown as paid are kept. Check the card machine first.')) return
+  if (!(await canReloadSafely())) {
+    window.alert('No internet. This screen keeps working. Refresh when the internet is back.')
+    return
+  }
   window.location.reload()
 }
 
@@ -15,7 +21,7 @@ export default function RefreshButton({ className, showLabel = false }: { classN
   return (
     <button
       type="button"
-      onClick={refreshScreen}
+      onClick={() => void refreshScreen()}
       className={cx(
         'inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-2.5 py-1.5 font-body text-xs font-bold text-white transition hover:bg-white/15 active:scale-95',
         className,

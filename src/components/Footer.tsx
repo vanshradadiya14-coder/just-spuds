@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { SITE, MAPS_SEARCH_URL } from '../data/site'
 import { getBusinessDetails } from '../services/menuStore'
 import { getOpeningHours } from '../hooks/useOpeningHours'
+import { useUnusedVouchers } from '../hooks/useUnusedVouchers'
 import { resetCookieChoice } from './CookieConsent'
 import AllergenMatrixModal from './AllergenMatrixModal'
 import LoyaltyModal from './LoyaltyModal'
@@ -18,6 +19,7 @@ const NAV = [
 export default function Footer() {
   const [isAllergenOpen, setIsAllergenOpen] = useState(false)
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false)
+  const voucherCount = useUnusedVouchers().length
   const business = getBusinessDetails()
   const reviewUrl = business.social.googleReviews || 'https://maps.google.com/?q=Just+Spuds+Aylesbury'
   const socials = [
@@ -115,7 +117,7 @@ export default function Footer() {
                     onClick={() => setIsLoyaltyOpen(true)}
                     className="ul-draw font-editorial text-[14px] text-white/85 hover:text-[#F5C044] text-left"
                   >
-                    The Spud Club Rewards
+                    The Spud Club Rewards{voucherCount > 0 && ` (${voucherCount} to use)`}
                   </button>
                 </li>
                 <li>

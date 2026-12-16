@@ -262,10 +262,16 @@ export function subscribeDrivers(fn: DriverListener): () => void {
 if (typeof window !== 'undefined') {
   // Ensure starter drivers are seeded and PINs are salted in storage
   getDrivers()
-  // Drivers sign in on their own phones, so the roster (PINs hashed) is shared with every device.
+  // Names, phone numbers and number plates: staff devices only. With the old
+  // sign-in a driver's own phone checks the PIN itself, so there it still has to
+  // be able to fetch the list (PINs hashed).
   registerDoc({
     name: 'drivers',
     storageKey: DRIVERS_STORAGE_KEY,
+    private: isServerAuth,
+    // The database strips PINs from public documents only.
+    toRemote: (local) =>
+      isServerAuth() && Array.isArray(local) ? (local as DriverProfile[]).map(({ pin: _pin, pinHash: _hash, ...rest }) => rest) : local,
     notify: () => {
       notifyDriverListeners()
       channel?.postMessage({ type: 'DRIVERS_UPDATED', drivers: getDrivers() })

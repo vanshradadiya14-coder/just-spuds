@@ -1,4 +1,50 @@
-import { type Order } from '../../../services/orderStore'
+import { type CancelRefund, type Order, type OrderStatus } from '../../../services/orderStore'
+import { gbp } from '../../../utils/format'
+
+/** Where the admin "next step" button takes an order, or null when the kitchen screen or driver app handles it. */
+export function getNextStatus(o: Pick<Order, 'status' | 'fulfilment'>): OrderStatus | null {
+  switch (o.status) {
+    case 'placed':
+      return 'accepted'
+    case 'accepted':
+      return 'baking'
+    case 'baking':
+    case 'quality_check':
+      return o.fulfilment === 'delivery' ? 'out_for_delivery' : 'ready_for_pickup'
+    case 'out_for_delivery':
+      return 'delivered'
+    case 'ready_for_pickup':
+      return 'collected'
+    default:
+      return null
+  }
+}
+
+/** Cancelling is only offered before the order is complete or on the road (the store refuses it then). */
+export const canCancel = (o: Pick<Order, 'status'>): boolean => !['cancelled', 'delivered', 'collected', 'out_for_delivery'].includes(o.status)
+
+export const OUT_WITH_DRIVER_HINT = 'This order is out with the driver. Use Manual Fix to change it.'
+
+/**
+ * What to ask before cancelling: how much goes back, how, and whether a till
+ * will show it. `ok: false` = it cannot be cancelled on this device.
+ */
+export function cancelPrompt(shortId: string, back: CancelRefund): { ok: boolean; text: string } {
+  if (back.amount === 0) return { ok: true, text: `Cancel order #${shortId}? Nothing needs to be refunded.\n\nReason (the customer can read this):` }
+  const how = [back.cash > 0 && `${gbp(back.cash)} cash`, back.card > 0 && `${gbp(back.card)} card`].filter(Boolean).join(' + ')
+  if (back.onTill && !back.tillOpenHere) {
+    return { ok: false, text: `Order #${shortId} was paid on a till and no till is open on this device.\n\nRefund it on the till first (Orders > Complete > Refund), then cancel it here.` }
+  }
+  return {
+    ok: true,
+    text:
+      `Cancel order #${shortId} and give back ${how}?\n\n` +
+      (back.onTill
+        ? 'The refund is recorded on the till that is open on this device.'
+        : 'This refund is not recorded on a till. If you hand back cash from a drawer, do it on the till instead (Orders > Complete > Refund).') +
+      '\n\nReason (the customer can read this):',
+  }
+}
 
 /** What "advance" will do to this order, so the button says it instead of "Next". */
 export function nextStepLabel(o: Order): string | null {

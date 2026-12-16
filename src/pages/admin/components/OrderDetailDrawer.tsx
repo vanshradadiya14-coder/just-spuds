@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { getFirstOrderOfferCheck, getPriceCheck, getStatusChangeBlocker, type Order } from '../../../services/orderStore'
+import { getFirstOrderOfferCheck, getPriceCheck, getStatusChangeBlocker, netPaid, refundedPence, type Order } from '../../../services/orderStore'
 import { lineUnitPrice } from '../../../hooks/useCart'
 import { cx, gbp } from '../../../utils/format'
-import { nextStepLabel, sourceBadge, statusTone } from './orderLabels'
+import { canCancel, getNextStatus, nextStepLabel, OUT_WITH_DRIVER_HINT, sourceBadge, statusTone } from './orderLabels'
 import { parseKitchenNotes } from '../../../utils/kitchenNotes'
 import { extrasText, mealText, modifierText, saladsText, saucesText } from '../../../utils/lineText'
 
@@ -33,8 +33,11 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
 
   const isDelivery = order.fulfilment === 'delivery'
   const next = nextStepLabel(order)
-  const nextStatus = order.status === 'placed' ? 'accepted' : order.status === 'accepted' ? 'baking' : order.status === 'baking' || order.status === 'quality_check' ? (isDelivery ? 'out_for_delivery' : 'ready_for_pickup') : order.status === 'out_for_delivery' ? 'delivered' : order.status === 'ready_for_pickup' ? 'collected' : order.status
-  const blocker = next ? getStatusChangeBlocker(order, nextStatus) : null
+  const nextStatus = getNextStatus(order)
+  const blocker = nextStatus ? getStatusChangeBlocker(order, nextStatus) : null
+  const refunded = refundedPence(order)
+  // A refund is also written as an "adjustment" for older screens; only a price change alters the total.
+  const priceChange = order.payment.manualAdjustment && order.payment.manualAdjustment.originalTotal !== order.payment.total ? order.payment.manualAdjustment : undefined
   const isFinal = ['delivered', 'collected', 'cancelled'].includes(order.status)
   const src = sourceBadge(order)
   const placed = new Date(order.createdAt)
@@ -117,9 +120,11 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
             <p className="text-[10px] font-black uppercase tracking-wider text-white/50">Customer</p>
             <p className="text-sm font-bold text-white">{order.customer.name}</p>
             <p>
-              <a href={`tel:${order.customer.phone.replace(/\s+/g, '')}`} className="font-mono text-[#F7CC63] hover:underline">
-                📞 {order.customer.phone}
-              </a>
+              {order.customer.phone?.trim() && (
+                <a href={`tel:${order.customer.phone.replace(/\s+/g, '')}`} className="font-mono text-[#F7CC63] hover:underline">
+                  📞 {order.customer.phone}
+                </a>
+              )}
               {order.customer.email && !order.customer.email.endsWith('@justspuds.uk') && <span className="ml-3 text-white/60">✉️ {order.customer.email}</span>}
             </p>
             {isDelivery && order.customer.streetAddress && (
@@ -191,6 +196,12 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
             {order.payment.serviceFee > 0 && <div className="flex justify-between"><span className="text-white/60">Service</span><span className="font-mono">{money(order.payment.serviceFee)}</span></div>}
             {order.payment.tip > 0 && <div className="flex justify-between"><span className="text-white/60">Tip</span><span className="font-mono">{money(order.payment.tip)}</span></div>}
             <div className="flex justify-between border-t border-white/10 pt-1 text-sm font-black"><span>Total</span><span className="font-mono text-[#F7CC63]">{money(order.payment.total)}</span></div>
+            {refunded > 0 && (
+              <>
+                <div className="flex justify-between font-bold text-red-300"><span>Refunded</span><span className="font-mono">-{money(refunded)}</span></div>
+                <div className="flex justify-between"><span className="text-white/60">Kept</span><span className="font-mono">{money(netPaid(order))}</span></div>
+              </>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="text-white/60">
                 {order.payment.method.replace(/_/g, ' ')}
@@ -203,9 +214,9 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
             {order.payment.splitDetails && order.payment.splitDetails.length > 0 && (
               <p className="text-[11px] text-white/50">Split: {order.payment.splitDetails.map((s) => `${s.method} ${gbp(s.amount)}`).join(' + ')}</p>
             )}
-            {order.payment.manualAdjustment && (
+            {priceChange && (
               <p className="text-[11px] text-purple-300">
-                Adjusted {gbp(order.payment.manualAdjustment.originalTotal)} → {gbp(order.payment.manualAdjustment.adjustedTotal)} by {order.payment.manualAdjustment.adjustedBy}: {order.payment.manualAdjustment.reason}
+                Adjusted {gbp(priceChange.originalTotal)} → {gbp(priceChange.adjustedTotal)} by {priceChange.adjustedBy}: {priceChange.reason}
               </p>
             )}
           </section>
@@ -244,7 +255,8 @@ export default function OrderDetailDrawer({ order, onClose, onAdvance, onPrint, 
 
         {/* Footer actions */}
         <div className="flex flex-wrap items-center gap-2 border-t border-white/10 bg-[#0E291E] px-5 py-3">
-          {!isFinal && (
+          {order.status === 'out_for_delivery' && <p className="basis-full text-[11px] text-white/60">{OUT_WITH_DRIVER_HINT}</p>}
+          {canCancel(order) && (
             <button
               type="button"
               onClick={() => onCancel(order.id)}

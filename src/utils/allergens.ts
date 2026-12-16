@@ -3,7 +3,7 @@
  * onto them. Matching errs on the side of caution: when in doubt an item is
  * treated as containing the allergen, never the other way round.
  */
-import type { Product } from '../data/menu'
+import type { Option, Product } from '../data/menu'
 
 export const UK_14_ALLERGENS = [
   { id: 'gluten', name: 'Gluten (Wheat/Barley)', icon: '🌾' },
@@ -49,11 +49,49 @@ export function listedAllergens(p: Pick<Product, 'allergens'>): string[] {
 
 /** True when the product has allergen information at all (an explicit "None" counts). */
 export function hasAllergenInfo(p: Pick<Product, 'allergens'>): boolean {
-  return Array.isArray(p.allergens) && p.allergens.length > 0
+  return Array.isArray(p.allergens) && p.allergens.some((a) => String(a).trim())
+}
+
+/**
+ * Does this allergen list name gluten, or a grain that has it? The list beats a
+ * "gluten free" tick box: an item that lists gluten is never gluten free.
+ */
+export function listsGluten(allergens?: string[]): boolean {
+  return (allergens || []).some((a) => {
+    const text = String(a).toLowerCase().replace(/gluten[\s-]*free/g, '')
+    return WORDS.gluten.some((w) => text.includes(w))
+  })
+}
+
+/**
+ * May this item, with these toppings, salads and sauces, be shown as gluten
+ * free? Unknown counts as "no": a paid topping or sauce without allergen text
+ * takes the badge away.
+ */
+export function isGlutenFreeChoice(p: Pick<Product, 'allergens' | 'glutenFree'>, chosen: Pick<Option, 'id' | 'allergen'>[] = []): boolean {
+  if (!p.glutenFree || listsGluten(p.allergens)) return false
+  // The plain salad items (lettuce, cucumber…) carry no allergen text of their own.
+  return chosen.every((o) => (o.allergen ? !listsGluten([o.allergen]) : o.id.startsWith('salad-')))
+}
+
+/**
+ * What to print for a dish with these toppings, salads and sauces. `complete`
+ * is false when any part has no allergen information: the customer must ask.
+ */
+export function describeAllergens(
+  p: Pick<Product, 'allergens'>,
+  chosen: Pick<Option, 'id' | 'allergen'>[] = [],
+): { listed: string[]; complete: boolean } {
+  const listed = [
+    ...listedAllergens(p),
+    ...listedAllergens({ allergens: chosen.flatMap((o) => (o.allergen || '').split(',')) }),
+  ].filter((a, i, all) => all.findIndex((b) => b.toLowerCase() === a.toLowerCase()) === i)
+  const complete = hasAllergenInfo(p) && chosen.every((o) => Boolean(o.allergen?.trim()) || o.id.startsWith('salad-'))
+  return { listed, complete }
 }
 
 export function containsAllergen(p: Pick<Product, 'allergens' | 'glutenFree'>, id: AllergenId): boolean {
-  if (id === 'gluten' && !p.glutenFree) return true
+  if (id === 'gluten' && (!p.glutenFree || listsGluten(p.allergens))) return true
   const words = WORDS[id]
   return listedAllergens(p).some((a) => {
     const text = a.toLowerCase()

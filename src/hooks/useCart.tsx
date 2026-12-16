@@ -1,11 +1,11 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState, type ReactNode,
 } from 'react'
-import { MEAL_DEAL, optionPrice, type Product } from '../data/menu'
-import { getConfiguredHours, getRedeemablePromo, getProducts, subscribeMenu } from '../services/menuStore'
+import { extrasFor, FRESH_SALAD_OPTIONS, MEAL_DEAL, optionLabel, optionPrice, type Product } from '../data/menu'
+import { getConfiguredHours, getRedeemablePromo, getProducts, getSauces, isListedOnline, isProductSoldOut, subscribeMenu } from '../services/menuStore'
 import { getStoreStatus, type StoreStatus } from '../data/site'
 import { validateDeliveryPostcode, type PostcodeValidationResult } from '../data/deliveryZones'
-import { FIRST_ORDER_CODE, getKitchenPauseState, hasPlacedOrderBefore, subscribeKitchenPause, type KitchenPauseState } from '../services/orderStore'
+import { FIRST_ORDER_CODE, getKitchenPauseState, getMenuStockOverrides, hasPlacedOrderBefore, isOptionSoldOut, subscribeKitchenPause, type KitchenPauseState, type StockOptionKind } from '../services/orderStore'
 import { getDeliverySettings, SERVICE_FEE_PENCE, subscribeDeliverySettings, type StoreDeliverySettings } from '../services/deliverySettingsStore'
 import { getScheduleDates, getScheduleTimes } from '../utils/scheduling'
 
@@ -60,18 +60,75 @@ export const lineUnitPrice = (l: CartLine): number => {
   return l.base + extrasCost + modifierCost + (l.meal ? MEAL_DEAL.price : 0)
 }
 
+/** The same basket at today's menu prices (the very same array when nothing changed). */
+export function repriceLines(lines: CartLine[], products: Product[]): CartLine[] {
+  let changed = false
+  const next = lines.map((l) => {
+    const price = products.find((p) => p.id === l.productId)?.price
+    if (price === undefined || price === l.base) return l
+    changed = true
+    return { ...l, base: price }
+  })
+  return changed ? next : lines
+}
+
+/**
+ * An old order as it can be ordered today: today's names and prices, without
+ * what is sold out or no longer sold. `skipped` names everything left out.
+ */
+export function linesForReorder(
+  pastLines: Partial<CartLine>[],
+  products: Product[] = getProducts(),
+  overrides: Record<string, boolean> = getMenuStockOverrides(),
+): { lines: Omit<CartLine, 'lineId'>[]; skipped: string[] } {
+  const skipped = new Set<string>()
+  const lines: Omit<CartLine, 'lineId'>[] = []
+
+  ;(pastLines || []).forEach((l) => {
+    const product = products.find((p) => p.id === l.productId)
+    if (!product || !isListedOnline(product) || isProductSoldOut(product, overrides)) {
+      if (product?.name || l.name) skipped.add(product?.name || l.name || '')
+      return
+    }
+    const keep = (kind: StockOptionKind, ids: string[] | undefined, offered: { id: string }[]) =>
+      (ids || []).filter((id) => {
+        const ok = offered.some((o) => o.id === id) && !isOptionSoldOut(kind, id, overrides)
+        if (!ok) skipped.add(optionLabel(id))
+        return ok
+      })
+    const meal = Boolean(l.meal && product.mealEligible)
+    lines.push({
+      productId: product.id,
+      name: product.name,
+      base: product.price,
+      extras: keep('extra', l.extras, extrasFor(product)),
+      salads: keep('salad', l.salads, FRESH_SALAD_OPTIONS),
+      sauces: keep('sauce', l.sauces, getSauces()),
+      meal,
+      mealDrink: meal ? l.mealDrink || MEAL_DEAL.drinkOptions[0].id : undefined,
+      mealSnack: meal ? l.mealSnack || MEAL_DEAL.snackOptions[0].id : undefined,
+      notes: l.notes?.trim() || undefined,
+      image: product.image,
+      category: product.category,
+      qty: Math.min(99, Math.max(1, Math.floor(l.qty || 1))),
+    })
+  })
+  return { lines, skipped: [...skipped] }
+}
+
 type Action =
   | { type: 'add'; line: Omit<CartLine, 'lineId'> }
   | { type: 'remove'; lineId: string }
   | { type: 'qty'; lineId: string; qty: number }
   | { type: 'toggleMeal'; lineId: string; drink?: string; snack?: string }
   | { type: 'updateMeal'; lineId: string; drink: string; snack: string }
-  | { type: 'reorder'; lines: CartLine[] }
+  | { type: 'reprice'; products: Product[] }
   | { type: 'clear' }
 
 const CART_STORAGE_KEY = 'just_spuds_cart_v2'
 const ADDRESS_STORAGE_KEY = 'just_spuds_address_v2'
 const FULFILMENT_STORAGE_KEY = 'just_spuds_fulfilment_v2'
+const NOTES_STORAGE_KEY = 'just_spuds_kitchen_notes_v1'
 
 const keyOf = (l: Omit<CartLine, 'lineId'>) =>
   [
@@ -90,9 +147,19 @@ function loadPersistedCart(): CartLine[] {
     if (!raw) return []
     const parsed = JSON.parse(raw) as CartLine[]
     const allProds = getProducts()
-    return parsed.filter((l) => allProds.some((p) => p.id === l.productId))
+    return repriceLines(parsed.filter((l) => allProds.some((p) => p.id === l.productId)), allProds)
   } catch {
     return []
+  }
+}
+
+/** The note belongs to the basket: without one, an old note must not join the next order. */
+function loadPersistedNotes(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    return loadPersistedCart().length > 0 ? localStorage.getItem(NOTES_STORAGE_KEY) || '' : ''
+  } catch {
+    return ''
   }
 }
 
@@ -179,8 +246,8 @@ function reducer(state: CartLine[], action: Action): CartLine[] {
       }
       return state.map((l) => (l.lineId === action.lineId ? { ...updatedLine, lineId: nextId } : l))
     }
-    case 'reorder':
-      return action.lines
+    case 'reprice':
+      return repriceLines(state, action.products)
     case 'clear':
       return []
   }
@@ -247,7 +314,10 @@ interface CartApi {
   toasts: ToastMessage[]
   dismissToast: (id: string) => void
   add: (product: Product, opts?: AddOptions) => void
+  /** Adds a past order to the basket at today's prices, without what can't be ordered now. */
   reorder: (lines: CartLine[]) => void
+  /** Brings the basket to today's menu prices. */
+  reprice: () => void
   remove: (lineId: string) => void
   setQty: (lineId: string, qty: number) => void
   toggleMeal: (lineId: string) => void
@@ -272,13 +342,20 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [scheduleDate, setScheduleDate] = useState('Today')
   const [scheduleTime, setScheduleTime] = useState('1:00 PM')
   const [deliveryAddress, setDeliveryAddress] = useState<DeliveryAddress>(loadPersistedAddress)
-  const [kitchenNotes, setKitchenNotes] = useState('')
+  const [kitchenNotes, setKitchenNotes] = useState(loadPersistedNotes)
+  /** Counts menu changes: toppings and vouchers are priced from the live menu, outside `lines`. */
+  const [menuVersion, setMenuVersion] = useState(0)
   const [toasts, setToasts] = useState<ToastMessage[]>([])
   const [kitchenPause, setKitchenPauseState] = useState<KitchenPauseState>(() => getKitchenPauseState())
   const [deliverySettings, setDeliverySettingsState] = useState<StoreDeliverySettings>(() => getDeliverySettings())
   const [storeStatus, setStoreStatus] = useState<StoreStatus>(() =>
     getStoreStatus(new Date(), getKitchenPauseState(), getConfiguredHours(new Date())),
   )
+
+  const reprice = useCallback(() => {
+    dispatch({ type: 'reprice', products: getProducts() })
+    setMenuVersion((v) => v + 1)
+  }, [])
 
   useEffect(() => {
     const refresh = () =>
@@ -291,7 +368,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     const unsubDeliverySettings = subscribeDeliverySettings((ds) => {
       setDeliverySettingsState(ds)
     })
-    const unsubMenu = subscribeMenu(refresh)
+    const unsubMenu = subscribeMenu(() => {
+      refresh()
+      reprice()
+    })
     const timer = setInterval(refresh, 15000)
 
     return () => {
@@ -300,7 +380,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       unsubMenu()
       clearInterval(timer)
     }
-  }, [])
+  }, [reprice])
 
   useEffect(() => {
     try {
@@ -321,6 +401,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
       localStorage.setItem(FULFILMENT_STORAGE_KEY, fulfilment)
     } catch { /* ignore */ }
   }, [fulfilment])
+
+  // Kept like the basket, so reloading the page does not lose an allergy note.
+  useEffect(() => {
+    try {
+      if (kitchenNotes) localStorage.setItem(NOTES_STORAGE_KEY, kitchenNotes)
+      else localStorage.removeItem(NOTES_STORAGE_KEY)
+    } catch { /* ignore */ }
+  }, [kitchenNotes])
 
   const postcodeValidation = useMemo(() => {
     return validateDeliveryPostcode(deliveryAddress.postcode)
@@ -364,16 +452,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [pushToast])
 
   const reorder = useCallback((pastLines: CartLine[]) => {
-    const allProds = getProducts()
-    const validLines = pastLines.filter((l) => allProds.some((p) => p.id === l.productId))
-    dispatch({ type: 'reorder', lines: validLines })
+    const { lines: again, skipped } = linesForReorder(pastLines)
+    const left = skipped.length > 0 ? `Not available now: ${skipped.join(', ')}` : ''
+    if (again.length === 0) {
+      pushToast('Nothing from that order is available right now', left)
+      return
+    }
+    again.forEach((line) => dispatch({ type: 'add', line }))
+    setBump((b) => b + 1)
     setOpen(true)
-    pushToast('Previous Order Loaded ⚡', `${validLines.length} items added to your bag`)
+    const n = again.reduce((sum, l) => sum + l.qty, 0)
+    pushToast(`${n} ${n === 1 ? 'item' : 'items'} added to your bag`, left || 'Same as last time, at today’s prices')
   }, [pushToast])
 
   const rawSubtotal = useMemo(() => {
     return lines.reduce((n, l) => n + lineUnitPrice(l) * l.qty, 0)
-  }, [lines])
+  }, [lines, menuVersion])
 
   const discount = useMemo(() => {
     if (!promoCode) return 0
@@ -389,7 +483,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return Math.min(activePromo.discountPence, rawSubtotal)
     }
     return 0
-  }, [promoCode, rawSubtotal])
+  }, [promoCode, rawSubtotal, menuVersion])
 
   const subtotal = Math.max(0, rawSubtotal - discount)
 
@@ -526,6 +620,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     dismissToast,
     add,
     reorder,
+    reprice,
     remove: (lineId) => dispatch({ type: 'remove', lineId }),
     setQty: (lineId, qty) => dispatch({ type: 'qty', lineId, qty }),
     toggleMeal,
@@ -533,6 +628,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
     clear: () => {
       dispatch({ type: 'clear' })
       setPromoCode(null)
+      // The note and the pre-order time were for this order, not the next one.
+      setKitchenNotes('')
+      setTimingMode('asap')
+      setScheduleDate('Today')
     },
     open: () => setOpen(true),
     close: () => setOpen(false),
@@ -542,7 +641,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     scheduleTime, isScheduled, formattedScheduledTime,
     deliveryAddress, postcodeValidation, storeStatus, kitchenPause, deliverySettings, deliveryFee, activeFreeThreshold,
     minOrderPence, isMinOrderMet, serviceFee, finalTotal, kitchenNotes, isOpen, bump, toasts,
-    dismissToast, add, reorder, toggleMeal, updateMeal,
+    dismissToast, add, reorder, reprice, menuVersion, toggleMeal, updateMeal,
   ])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

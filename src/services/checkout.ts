@@ -20,6 +20,7 @@ import {
   getKitchenPauseState,
   getMenuStockOverrides,
   isOrderAllowedDuringPause,
+  soldOutOptions,
   type Order,
   type PaymentMethod,
   type CustomerInfo,
@@ -73,6 +74,8 @@ export interface CheckoutResult {
   order?: Order
   redirectUrl?: string
   reason?: string
+  /** The order is saved on this phone, but the shop has not confirmed it yet. The tracking page shows whether it has been sent. */
+  queued?: boolean
 }
 
 export interface PricedBasket {
@@ -119,7 +122,8 @@ export function priceBasket(payload: Pick<CheckoutPayload, 'lines' | 'fulfilment
   const deliveryFee = charges.deliveryFee
   // The service charge applies to every web order, collection included.
   const serviceFee = SERVICE_FEE_PENCE
-  const tip = Math.max(0, Math.round(payload.tip || 0))
+  // Only deliveries have a driver to tip.
+  const tip = payload.fulfilment === 'delivery' ? Math.max(0, Math.round(payload.tip || 0)) : 0
   const total = Math.max(0, subtotal - discount) + deliveryFee + serviceFee + tip
 
   return { lines, subtotal, discount, deliveryFee, serviceFee, tip, total, promoRejected }
@@ -199,7 +203,8 @@ export function validateCheckout(payload: CheckoutPayload, now = new Date()): { 
       if (prod.channelVisibility === 'in_store_only') {
         return { ok: false, reason: `"${prod.name}" is an in-store counter exclusive and cannot be ordered online.` }
       }
-      const requiredQty = line.qty || 1
+      // The same dish can be in the basket twice, e.g. with other toppings.
+      const requiredQty = payload.lines.reduce((n, l) => (l.productId === line.productId ? n + (l.qty || 1) : n), 0)
       const currentStock = typeof prod.stockQuantity === 'number' ? prod.stockQuantity : 45
       if (isProductSoldOut(prod, overrides) || currentStock < requiredQty) {
         return {
@@ -208,6 +213,11 @@ export function validateCheckout(payload: CheckoutPayload, now = new Date()): { 
         }
       }
     }
+  }
+
+  const gone = soldOutOptions(payload.lines, overrides)
+  if (gone.length > 0) {
+    return { ok: false, reason: `Sorry, we have run out of ${gone.join(', ')}. Please remove ${gone.length > 1 ? 'them' : 'it'} from your order.` }
   }
 
   const priced = priceBasket(payload)
@@ -298,12 +308,14 @@ export async function processCheckout(payload: CheckoutPayload, now: Date = new 
     // itself (stock, prices, opening, delivery area); a "no" is reported here,
     // on the checkout screen. If the shop can't be reached the order stays
     // queued on this device and uploads as soon as it can.
+    let queued = false
     if (!order.isTest) {
       const placed = await confirmOrderPlaced(order.id)
       if (placed.state === 'rejected') {
         discardUnplacedOrder(order.id)
         return { ok: false, reason: placed.message || 'The shop could not accept this order. Please call us.' }
       }
+      queued = placed.state === 'queued'
     }
     // A Spud Club voucher is spent once; the order earns points when it is collected / delivered.
     if (priced.discount > 0 && payload.promoCode) markRewardVoucherUsed(payload.promoCode, order.id)
@@ -313,6 +325,7 @@ export async function processCheckout(payload: CheckoutPayload, now: Date = new 
       orderId: order.id,
       order,
       redirectUrl: `/track/${order.id}`,
+      ...(queued ? { queued } : {}),
     }
   } catch (err) {
     return {

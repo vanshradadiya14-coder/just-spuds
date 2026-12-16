@@ -917,7 +917,11 @@ await test('0% cold takeaway, 20% hot food, eat-in all standard, tips outside VA
     'Cashier',
   )
   assert.equal(vat.orderVat(order).vat, 100, 'the £2 tip carries no VAT')
+  const settings = menuStore.getStoreSettings()
+  assert.equal(orderStore.generateZReport([order]).vatStandardAmount, 0, 'no VAT on the report without a VAT number')
+  menuStore.saveStoreSettings({ ...settings, vatNumber: 'GB000000000' })
   const z = orderStore.generateZReport([{ ...order, status: 'collected' }])
+  menuStore.saveStoreSettings(settings)
   assert.equal(z.vatStandardAmount, 100)
   assert.deepEqual(z.vatBands.map((b) => b.rate), [20, 0])
 })
@@ -1349,6 +1353,324 @@ await test('a blocked number is refused on a customer phone that only holds hash
   assert.ok(hashes.length >= 1 && !JSON.stringify(hashes).includes('900555'), 'public copy has no phone numbers')
   localStorage.removeItem('just_spuds_blacklist_v1') // as on a customer phone
   assert.equal(blacklist.isPhoneBlacklisted('+44 7700 900555').blacklisted, true)
+})
+
+// --- Two devices changing the same order, full storage, lost pairing ---------
+
+const storageSpace = await load('/src/services/sync/storageSpace.ts')
+const serverAuth = await load('/src/services/serverAuthState.ts')
+const outboxIds = () => JSON.parse(localStorage.getItem('just_spuds_order_outbox_v1') || '[]')
+const sell = (over = {}) =>
+  orderStore.createManualCounterOrder(
+    { fulfilment: 'pickup', customer, lines: [line(firstSpud(), 1), line(firstSpud(), 2)], paymentMethod: 'cash', paymentStatus: 'pending_store', ...over },
+    'Cashier',
+  )
+/** Runs `fn` while localStorage refuses the writes `refuse(key, value, used)` picks, like a full browser. */
+async function withFullStorage(refuse, fn) {
+  const real = localStorage.setItem
+  localStorage.setItem = (k, v) => {
+    const used = [...store].reduce((n, [key, val]) => n + (key === k ? 0 : key.length + val.length), 0)
+    if (refuse(k, String(v), used)) throw Object.assign(new Error('The quota has been exceeded.'), { name: 'QuotaExceededError' })
+    real(k, v)
+  }
+  const { error, warn } = console
+  console.error = console.warn = () => {}
+  try {
+    await fn()
+  } finally {
+    localStorage.setItem = real
+    Object.assign(console, { error, warn })
+  }
+}
+
+await test('a kitchen screen that was offline does not undo a payment taken on the till', async () => {
+  assert.equal(authStore.loginWithPin('736150').ok, true)
+  const o = sell()
+  await cloud.syncNow()
+  mem.state.fail = true
+  orderStore.updateOrderStatus(o.id, 'baking')
+  orderStore.toggleOrderLineChecked(o.id, o.lines[0].lineId)
+  // meanwhile the till takes the money and voids nothing; this screen hears nothing of it
+  const server = mem.orders.get(o.id)
+  mem.orders.set(o.id, { ...server, payment: { ...server.payment, status: 'paid', paidAt: later(), takenBy: 'Till' }, updatedAt: later() })
+  mem.state.fail = false
+  assert.equal(await cloud.syncNow(), true)
+  for (const copy of [mem.orders.get(o.id), orderStore.getOrderById(o.id)]) {
+    assert.equal(copy.payment.status, 'paid', 'payment kept')
+    assert.equal(copy.status, 'baking', 'kitchen progress kept')
+    assert.deepEqual(copy.checkedLineIds, [o.lines[0].lineId])
+  }
+})
+
+await test('a line voided on the till stays voided when an offline kitchen screen ticks its items', async () => {
+  const o = sell()
+  await cloud.syncNow()
+  mem.state.fail = true
+  orderStore.toggleOrderLineChecked(o.id, o.lines[1].lineId)
+  const server = mem.orders.get(o.id)
+  mem.orders.set(o.id, { ...server, lines: [server.lines[1]], payment: { ...server.payment, subtotal: 5, total: 5 }, updatedAt: later() })
+  mem.state.fail = false
+  await cloud.syncNow()
+  const copy = mem.orders.get(o.id)
+  assert.equal(copy.lines.length, 1, 'void kept')
+  assert.equal(copy.payment.total, 5)
+  assert.deepEqual(copy.checkedLineIds, [o.lines[1].lineId])
+})
+
+await test('a payment taken while the till was offline joins the kitchen’s newer progress', async () => {
+  const o = sell()
+  await cloud.syncNow()
+  mem.state.fail = true
+  assert.ok(orderStore.settleOpenOrder(o.id, { lines: o.lines, discount: 0, paymentMethod: 'cash', actor: 'Cashier' }))
+  mem.orders.set(o.id, { ...mem.orders.get(o.id), status: 'ready_for_pickup', updatedAt: later() })
+  mem.state.fail = false
+  await cloud.syncNow()
+  assert.equal(mem.orders.get(o.id).payment.status, 'paid')
+  assert.equal(mem.orders.get(o.id).status, 'ready_for_pickup')
+  assert.equal(orderStore.getOrderById(o.id).status, 'ready_for_pickup')
+})
+
+await test('a newer "unpaid" copy cannot wipe a payment taken here, but a manager’s fix can', async () => {
+  const o = sell()
+  await cloud.syncNow()
+  orderStore.settleOpenOrder(o.id, { lines: o.lines, discount: 0, paymentMethod: 'card', actor: 'Cashier' })
+  await cloud.syncNow()
+  const paid = mem.orders.get(o.id)
+  assert.equal(paid.payment.status, 'paid')
+  // a screen still on the old version sends its stale copy
+  serverOrder({ ...paid, status: 'baking', payment: { ...paid.payment, status: 'pending_store', paidAt: undefined }, updatedAt: later() })
+  assert.equal(orderStore.getOrderById(o.id).payment.status, 'paid')
+  assert.equal(orderStore.getOrderById(o.id).status, 'baking')
+  await cloud.syncNow()
+  assert.equal(mem.orders.get(o.id).payment.status, 'paid', 'put right on the server too')
+  const now = mem.orders.get(o.id)
+  serverOrder({
+    ...now,
+    payment: { ...now.payment, status: 'pending_store' },
+    manualOverrides: [{ id: 'ovr-fix', overriddenAt: later(), overriddenBy: 'Manager', reason: 'Card declined', changesSummary: 'unpaid' }],
+    updatedAt: new Date(Date.parse(now.updatedAt) + 1000).toISOString(),
+  })
+  assert.equal(orderStore.getOrderById(o.id).payment.status, 'pending_store')
+})
+
+await test('a tablet with a slow clock still gets its change through', async () => {
+  const o = sell()
+  await cloud.syncNow()
+  const ahead = new Date(Date.now() + 3600_000).toISOString().replace('Z', '123+00:00') // as the database writes it
+  serverOrder({ ...mem.orders.get(o.id), updatedAt: ahead })
+  orderStore.updateOrderStatus(o.id, 'baking')
+  assert.ok(Date.parse(orderStore.getOrderById(o.id).updatedAt) > Date.parse(ahead))
+  await cloud.syncNow()
+  assert.equal(mem.orders.get(o.id).status, 'baking')
+})
+
+await test('a menu edit made offline does not bring old prices back', async () => {
+  const [a, b] = menuStore.getProducts().filter((p) => p.category === 'SPUDS')
+  mem.state.fail = true
+  menuStore.saveProduct({ ...menuStore.getProductById(b.id), price: b.price + 11 })
+  const env = mem.kv.get(DOC('menu.products')).value
+  mem.kv.set(DOC('menu.products'), remoteDoc('menu.products', env.data.map((p) => (p.id === a.id ? { ...p, price: a.price + 7 } : p))))
+  mem.state.fail = false
+  await cloud.syncNow()
+  await cloud.syncNow()
+  const published = mem.kv.get(DOC('menu.products')).value.data
+  const priceOf = (list, id) => list.find((p) => p.id === id).price
+  for (const list of [published, menuStore.getProducts()]) {
+    assert.equal(priceOf(list, a.id), a.price + 7, 'the other device’s price stands')
+    assert.equal(priceOf(list, b.id), b.price + 11, 'this device’s edit is added')
+  }
+})
+
+await test('a full till drops its oldest finished orders and still takes the sale', async () => {
+  tillStore.openTillShift('Manager', 0)
+  const DAY = 86400_000
+  const past = (i, over = {}) => ({
+    id: `ord-old-${i}`, shortId: `JS-W-O${i}`, source: 'WEBSITE', createdAt: new Date(Date.now() - 40 * DAY + i * 60_000).toISOString(),
+    updatedAt: new Date(Date.now() - 40 * DAY + i * 60_000).toISOString(), status: 'collected', fulfilment: 'pickup', customer, lines: [], timeline: [],
+    estimatedDeliveryTime: '', etaMinutes: 0, kitchenNotes: 'x'.repeat(5000),
+    payment: { method: 'card', status: 'paid', subtotal: 1000, deliveryFee: 0, serviceFee: 0, tip: 0, discount: 0, total: 1000 }, ...over,
+  })
+  const unpaid = past(0, { id: 'ord-old-unpaid', status: 'ready_for_pickup', payment: { ...past(0).payment, status: 'pending_store' } })
+  const history = Array.from({ length: 400 }, (_, i) => past(i + 1))
+  localStorage.setItem('just_spuds_orders_v1', JSON.stringify([...orderStore.getStoredOrders(), unpaid, ...history]))
+  const limit = [...store].reduce((n, [k, v]) => n + k.length + v.length, 0) + 200
+  let o
+  await withFullStorage((k, v, used) => used + k.length + v.length > limit, async () => {
+    o = sell({ paymentStatus: 'paid' })
+    assert.ok(orderStore.getOrderById(o.id), 'stored')
+    assert.ok(outboxIds().includes(o.id), 'queued for upload')
+    assert.equal(storageSpace.isStorageFull(), false)
+  })
+  const kept = new Set(orderStore.getStoredOrders().map((x) => x.id))
+  assert.ok(!kept.has('ord-old-1'), 'oldest finished order dropped')
+  assert.ok(kept.has('ord-old-400'), 'newer history kept')
+  assert.ok(kept.has('ord-old-unpaid'), 'money still to take')
+  // The server still has the dropped ones; a full download must not bring them back, nor add old web orders to this shift.
+  ;[history[0], past(0, { id: 'ord-older-web', createdAt: new Date(Date.now() - 3 * DAY).toISOString() })].forEach((x) => mem.orders.set(x.id, x))
+  const before = tillStore.getCurrentShift().onlineOrdersTotal
+  await cloud.syncNow({ fullOrders: true })
+  assert.ok(mem.orders.has(o.id))
+  assert.equal(orderStore.getOrderById('ord-old-1'), undefined)
+  assert.ok(orderStore.getOrderById('ord-older-web'), 'recent history does arrive')
+  assert.equal(tillStore.getCurrentShift().onlineOrdersTotal, before, 'an order from before the shift is not its takings')
+})
+
+await test('a sale or payment that cannot be saved or queued is refused before stock and takings change', async () => {
+  const open = sell()
+  const stock = () => menuStore.getProductById(firstSpud().id).stockQuantity
+  const before = { stock: stock(), orders: orderStore.getStoredOrders().length, outbox: outboxIds() }
+  const notSaved = { name: 'OrderNotSavedError' }
+  for (const key of ['just_spuds_orders_v1', 'just_spuds_order_outbox_v1']) {
+    await cloud.syncNow()
+    before.outbox = outboxIds()
+    await withFullStorage((k) => k === key, async () => {
+      assert.throws(() => sell({ paymentStatus: 'paid' }), notSaved, key)
+      assert.throws(() => orderStore.settleOpenOrder(open.id, { lines: open.lines, discount: 0, paymentMethod: 'cash', actor: 'Cashier' }), notSaved)
+      assert.equal(orderStore.cancelOrder(open.id, 'test').ok, false)
+    })
+    assert.equal(storageSpace.isStorageFull(), true, 'staff screens can warn')
+    assert.equal(stock(), before.stock, 'stock untouched')
+    assert.equal(orderStore.getStoredOrders().length, before.orders)
+    assert.deepEqual(outboxIds(), before.outbox)
+    assert.equal(orderStore.getOrderById(open.id).payment.status, 'pending_store')
+    assert.ok(orderStore.settleOpenOrder(sell().id, { lines: open.lines, discount: 0, paymentMethod: 'cash', actor: 'Cashier' }), 'works again once there is room')
+    assert.equal(storageSpace.isStorageFull(), false)
+    before.stock = stock()
+    before.orders = orderStore.getStoredOrders().length
+  }
+})
+
+await test('the till says when it cannot be closed, then closes; old shifts keep their report but not the sales log', async () => {
+  const shift = tillStore.getCurrentShift()
+  tillStore.recordTillSale({ orderId: 'JS-T-1', totalPence: 500, paymentMethod: 'cash', staffName: 'Cashier' })
+  await withFullStorage((k) => k === 'just_spuds_till_past_shifts_v1', async () => {
+    assert.throws(() => tillStore.closeTillShift('Manager', { ...tillStore.EMPTY_DENOMINATIONS }), /not closed/i)
+  })
+  assert.equal(tillStore.getCurrentShift().id, shift.id, 'still open')
+  const { closedShift: closed } = tillStore.closeTillShift('Manager', { ...tillStore.EMPTY_DENOMINATIONS }, '', { buildReport: () => ({ title: 'frozen' }) })
+  await cloud.syncNow()
+  assert.ok(closed.sales.length > 0)
+  // four days later
+  const old = new Date(Date.now() - 4 * 86400_000).toISOString()
+  const key = 'just_spuds_till_past_shifts_v1'
+  localStorage.setItem(key, JSON.stringify(JSON.parse(localStorage.getItem(key)).map((s) => (s.id === closed.id ? { ...s, shiftNumber: 250, openedAt: old, closedAt: old } : s))))
+  tillStore.reloadTillFromStorage()
+  const next = tillStore.openTillShift('Manager', 0)
+  assert.equal(next.shiftNumber, 251, 'numbers carry on from the highest, not from how many are kept')
+  tillStore.closeTillShift('Manager', { ...tillStore.EMPTY_DENOMINATIONS })
+  const slim = JSON.parse(localStorage.getItem(key)).find((s) => s.id === closed.id)
+  assert.equal(slim.sales, undefined)
+  assert.deepEqual(slim.report, { title: 'frozen' }, 'frozen report kept')
+  assert.equal(slim.cashSalesTotal, closed.cashSalesTotal)
+  await cloud.syncNow()
+})
+
+await test('unpaired till: sales wait here, web orders are found again, and late ones are never placed', async () => {
+  const shopOrders = new Map()
+  const saves = []
+  let lookups = true
+  mem.state.rpc = async (fn, args) => {
+    if (fn === 'jsp_auth_status') return { ok: true, data: { enabled: true, orders: true } }
+    if (fn === 'jsp_track_lookup') {
+      if (!lookups) return { ok: true, data: { ok: false, error: 'rate' } }
+      const row = shopOrders.get(args.p_ref)
+      return { ok: true, data: row ? { ok: true, id: row.id, token: `key-${row.id}` } : { ok: false, error: 'not_found' } }
+    }
+    if (fn === 'jsp_customer_order_save') {
+      saves.push(args.p_row.id)
+      if (shopOrders.has(args.p_row.id) && !args.p_token) return { ok: true, data: { ok: false, error: 'forbidden', message: 'Not your order.' } }
+      shopOrders.set(args.p_row.id, args.p_row)
+      return { ok: true, data: { ok: true, token: `key-${args.p_row.id}` } }
+    }
+    return { ok: false, kind: 'network', message: 'not part of this test' }
+  }
+  try {
+    serverAuth.setServerAuthMode('server')
+    serverAuth.setOrdersServer()
+    const p = firstSpud()
+    const web = () =>
+      orderStore.createNewOrder({ fulfilment: 'pickup', customer, lines: [line(p, 1)], subtotal: p.price, deliveryFee: 0, serviceFee: 0, tip: 0, discount: 0, total: p.price })
+    const age = (id, mins) => {
+      const at = new Date(Date.now() - mins * 60_000).toISOString()
+      localStorage.setItem('just_spuds_orders_v1', JSON.stringify(orderStore.getStoredOrders().map((o) => (o.id === id ? { ...o, createdAt: at } : o))))
+    }
+
+    // a till sale on a device that lost its pairing
+    const sale = sell({ paymentStatus: 'paid' })
+    await cloud.syncNow()
+    assert.ok(outboxIds().includes(sale.id), 'kept until the till is paired again')
+    assert.ok(!saves.includes(sale.id), 'never offered to the server as a customer’s order')
+    assert.equal(orderStore.getOrderById(sale.id).status, 'accepted')
+    assert.equal(cloud.getSyncStatus().unpaired, true)
+
+    // the shop received this one, but the answer got lost on the way back
+    const lost = web()
+    shopOrders.set(lost.id, orderRows.orderToRow(lost))
+    assert.equal(cloud.isOrderUploadPending(lost.id), true)
+    await cloud.syncNow()
+    assert.equal(orderStore.getOrderById(lost.id).status, 'placed', 'not shown as refused')
+    assert.equal(cloud.isOrderUploadPending(lost.id), false)
+
+    // an ASAP order that was stuck on the phone for an hour
+    const late = web()
+    age(late.id, 60)
+    lookups = false
+    await cloud.syncNow()
+    assert.ok(outboxIds().includes(late.id), 'no decision while the shop cannot say whether it has it')
+    lookups = true
+    await cloud.syncNow()
+    assert.ok(!shopOrders.has(late.id), 'not cooked an hour too late')
+    assert.equal(orderStore.getOrderById(late.id).status, 'cancelled')
+
+    // cancelled before it ever left the phone
+    const unsent = web()
+    const res = await orderStore.cancelUnsentOrder(unsent.id, 'Changed my mind')
+    assert.equal(res.ok, true, res.message)
+    await cloud.syncNow()
+    assert.ok(!shopOrders.has(unsent.id))
+    assert.ok(!outboxIds().includes(unsent.id))
+
+    // losing the pairing with unsent sales keeps them; with nothing to lose, customer details go
+    serverAuth.setDevicePairing('test-device', { id: 'd1', name: 'Till', role: 'till' })
+    serverAuth.clearDevicePairing()
+    assert.ok(orderStore.getOrderById(sale.id), 'unsent sale kept')
+    localStorage.setItem('just_spuds_order_outbox_v1', '[]')
+    localStorage.setItem('just_spuds_record_outbox_v1', '[]')
+    serverAuth.setDevicePairing('test-device', { id: 'd1', name: 'Till', role: 'till' })
+    serverAuth.clearDevicePairing()
+    assert.equal(orderStore.getStoredOrders().length, 0)
+  } finally {
+    mem.state.rpc = null
+    serverAuth.resetServerAuthState()
+    serverAuth.setServerAuthMode('legacy')
+  }
+})
+
+await test('drivers’ names, phones and plates move from the public list to paired devices only', async () => {
+  mem.state.rpc = async (fn, args) => {
+    if (fn === 'jsp_auth_status') return { ok: true, data: { enabled: true, orders: false } }
+    if (fn === 'jsp_device_status') return { ok: true, data: { paired: true } }
+    if (args.p_device !== 'test-device') return { ok: false, kind: 'denied', message: 'not paired' }
+    if (fn === 'jsp_sync_list') return { ok: true, data: (await mem.listKv(args.p_prefix)).map((r) => ({ store_id: r.key, settings: r.value, updated_at: r.updatedAt })) }
+    if (fn === 'jsp_sync_put') return { ok: true, data: await mem.putKv(args.p_rows.map((r) => ({ key: r.store_id, value: r.settings, updatedAt: r.updated_at }))) }
+    return { ok: false, kind: 'network', message: 'not part of this test' }
+  }
+  try {
+    const names = driverStore.getDrivers().map((d) => d.id)
+    assert.ok(names.length > 0 && mem.kv.get(DOC('drivers')).value.data.length > 0)
+    serverAuth.setServerAuthMode('server')
+    serverAuth.setDevicePairing('test-device', { id: 'd1', name: 'Till', role: 'till' })
+    for (let i = 0; i < 3; i++) await cloud.syncNow()
+    const shared = mem.kv.get('just_spuds::priv::drivers').value.data
+    assert.deepEqual(shared.map((d) => d.id), names)
+    assert.ok(shared.every((d) => !('pin' in d) && !('pinHash' in d)), 'no PIN data')
+    assert.deepEqual(mem.kv.get(DOC('drivers')).value.data, [], 'nothing left for the public')
+    assert.deepEqual(driverStore.getDrivers().map((d) => d.id), names, 'this device still has them')
+  } finally {
+    mem.state.rpc = null
+    serverAuth.resetServerAuthState()
+    serverAuth.setServerAuthMode('legacy')
+  }
 })
 
 await test('"Start trading fresh" clears pre-launch orders, shifts and audit entries on every device', async () => {
@@ -1940,7 +2262,7 @@ await test('the owner’s daily report covers that day only, and splits website 
     'Chloe',
   )
   const web = { ...todayTill, id: 'ord-web-today', shortId: 'JS-W-1', source: 'WEBSITE', status: 'collected' }
-  const old = { ...todayTill, id: 'ord-old', shortId: 'JS-W-0', source: 'WEBSITE', status: 'collected', createdAt: yesterday }
+  const old = { ...todayTill, id: 'ord-old', shortId: 'JS-W-0', source: 'WEBSITE', status: 'collected', createdAt: yesterday, payment: { ...todayTill.payment, paidAt: yesterday } }
   const all = [{ ...todayTill, status: 'collected' }, web, old]
 
   const today = orderStore.generateZReport(all)
@@ -2017,6 +2339,135 @@ await test('a street address needs a street, not just a building word or a numbe
     const r = verification.validateStreetAddress(good, 'HP20 1SN')
     assert.equal(r.valid, true, `"${good}" accepted: ${r.message}`)
   }
+})
+
+await test('a house with a name and no number can be given with a comma; two place names cannot', () => {
+  for (const good of ['Rose Dene, Church Lane', 'Rosedene, High Street, Bierton', 'Hill View, Oxford Road']) {
+    const r = verification.validateStreetAddress(good, 'HP20 1SN')
+    assert.equal(r.valid, true, `"${good}" accepted: ${r.message}`)
+  }
+  for (const bad of ['Oxford Road, Aylesbury', 'Aylesbury, Oxford Road', 'Weston Turville, Church Lane', 'Rose Dene, Aylesbury', 'Rose Dene Church Lane', 'Oxford Road, Church Lane', 'home, Church Lane']) {
+    const r = verification.validateStreetAddress(bad, 'HP20 1SN')
+    assert.equal(r.valid, false, `"${bad}" refused`)
+  }
+  assert.match(verification.validateStreetAddress('Oxford Road', 'HP20 1SN').message, /house name then a comma/)
+})
+
+await test('nothing that lists gluten is called gluten free', async () => {
+  const { PRODUCTS, FRESH_SALAD_OPTIONS, SPUD_EXTRAS } = await load('/src/data/menu.ts')
+  const { describeAllergens, listsGluten, isGlutenFreeChoice, isSafeFor } = await load('/src/utils/allergens.ts')
+  assert.equal(listsGluten(['Dairy', 'Wheat']), true)
+  assert.equal(listsGluten(['Barley malt']), true)
+  assert.equal(listsGluten(['Gluten free', 'Dairy']), false)
+  assert.equal(listsGluten(undefined), false)
+  for (const p of PRODUCTS) {
+    if (!listsGluten(p.allergens)) continue
+    assert.equal(p.glutenFree, false, `${p.name} lists gluten`)
+    assert.ok(!(p.tags || []).some((t) => /gluten/i.test(t)), `${p.name} has no gluten-free tag`)
+  }
+  // The badge also goes when the customer adds something with gluten, or a topping nobody described.
+  const spud = { allergens: ['Dairy'], glutenFree: true }
+  const pick = (list, id) => list.filter((o) => o.id === id)
+  assert.equal(isGlutenFreeChoice(spud, pick(SPUD_EXTRAS, 'cheese')), true)
+  assert.equal(isGlutenFreeChoice(spud, pick(FRESH_SALAD_OPTIONS, 'salad-lettuce')), true)
+  assert.equal(isGlutenFreeChoice(spud, pick(SPUD_EXTRAS, 'crispy-onions')), false)
+  assert.equal(isGlutenFreeChoice(spud, pick(FRESH_SALAD_OPTIONS, 'salad-crispy-onions')), false)
+  assert.equal(isGlutenFreeChoice(spud, [{ id: 'new-topping' }]), false)
+  assert.equal(isGlutenFreeChoice({ allergens: ['Gluten'], glutenFree: true }), false)
+  assert.equal(isSafeFor({ allergens: ['Kamut'], glutenFree: true }, ['gluten']), false)
+
+  // Nothing is presented as complete when part of the dish was never described.
+  assert.deepEqual(describeAllergens(spud, [{ id: 'x', allergen: 'Egg, dairy' }]), { listed: ['Dairy', 'Egg'], complete: true })
+  assert.deepEqual(describeAllergens(spud, [{ id: 'new-topping' }]), { listed: ['Dairy'], complete: false })
+  for (const allergens of [undefined, [], ['']]) {
+    assert.deepEqual(describeAllergens({ allergens }), { listed: [], complete: false })
+    assert.equal(isSafeFor({ allergens, glutenFree: true }, ['egg']), false)
+  }
+  assert.deepEqual(describeAllergens({ allergens: ['None'] }), { listed: [], complete: true })
+})
+
+await test('the sitemap only lists dishes that can be opened, and the meal deal texts match its price', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { PRODUCTS, MEAL_DEAL } = await load('/src/data/menu.ts')
+  const { SITE } = await load('/src/data/site.ts')
+  const ids = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/\/menu\/([^<]+)</g)].map((m) => m[1])
+  assert.ok(ids.length > 0)
+  for (const id of ids) {
+    const p = PRODUCTS.find((x) => x.id === id)
+    assert.ok(p && menuStore.isListedOnline(p), `${id} is on the website menu`)
+  }
+
+  const money = `£${(MEAL_DEAL.price / 100).toFixed(2)}`
+  assert.ok(MEAL_DEAL.detail.includes(money))
+  const site = readFileSync('src/data/site.ts', 'utf8')
+  const answer = site.slice(site.indexOf('What is included in the Meal Deal?')).split('},')[0]
+  assert.ok(answer.includes(money), 'the FAQ gives the same price')
+  assert.ok(SITE.name)
+  const dearest = (opts) => Math.max(...opts.map((o) => PRODUCTS.find((p) => p.id === o.id)?.price || 0))
+  const saving = dearest(MEAL_DEAL.drinkOptions) + dearest(MEAL_DEAL.snackOptions) - MEAL_DEAL.price
+  assert.equal(MEAL_DEAL.saving, `Save up to £${(saving / 100).toFixed(2)}`)
+})
+
+await test('a tip is only charged on a delivery and is never negative', () => {
+  const lines = [line(firstSpud(), 1)]
+  const total = (fulfilment, tip) => checkout.priceBasket({ lines, fulfilment, tip }).total
+  assert.equal(total('pickup', 200), total('pickup', 0), 'picked for a delivery, then switched to pick up')
+  assert.equal(total('delivery', 200), total('delivery', 0) + 200)
+  assert.equal(total('delivery', -500), total('delivery', 0))
+  assert.equal(total('delivery', NaN), total('delivery', 0))
+})
+
+await test('checkout refuses a topping that has sold out, and names it', () => {
+  openTheShop()
+  const p = firstSpud()
+  menuStore.adjustProductStock(p.id, 20, 'test', 'seed')
+  const payload = (extra) => ({ ...webPayload(p), lines: [{ ...line(p), ...extra }] })
+  const key = orderStore.optionStockKey('extra', 'cheese')
+  orderStore.toggleItemStock(key, false)
+  try {
+    const res = checkout.validateCheckout(payload({ extras: ['cheese'] }), middayToday())
+    assert.equal(res.ok, false)
+    assert.match(res.reason, /Cheddar/)
+    assert.equal(checkout.validateCheckout(payload({ extras: ['beans'] }), middayToday()).ok, true)
+  } finally {
+    orderStore.toggleItemStock(key, true)
+  }
+  assert.equal(checkout.validateCheckout(payload({ extras: ['cheese'] }), middayToday()).ok, true)
+})
+
+await test('two lines of the same dish share its stock at checkout', () => {
+  openTheShop()
+  const p = firstSpud()
+  menuStore.adjustProductStock(p.id, 5, 'test', 'seed')
+  const payload = (n) => ({ ...webPayload(p), lines: [line(p, 3), { ...line(p, n), lineId: 'other', extras: ['beans'] }] })
+  assert.equal(checkout.validateCheckout(payload(2), middayToday()).ok, true)
+  assert.equal(checkout.validateCheckout(payload(3), middayToday()).ok, false)
+  menuStore.adjustProductStock(p.id, 45, 'test', 'seed')
+})
+
+await test('a saved basket follows the menu prices, and a reorder leaves out what cannot be ordered', async () => {
+  const cart = await load('/src/hooks/useCart.tsx')
+  const [a, b] = menuStore.getProducts().filter((p) => p.category === 'SPUDS')
+  const basket = [line(a), { ...line(b), base: 1 }]
+  assert.equal(cart.repriceLines(basket, menuStore.getProducts())[1].base, b.price)
+  const same = [line(a)]
+  assert.equal(cart.repriceLines(same, menuStore.getProducts()), same, 'nothing changed, nothing redrawn')
+
+  const past = [
+    { ...line(a, 2), name: 'Old name', base: 1, extras: ['cheese', 'beans', 'gone-topping'], salads: ['salad-lettuce'], notes: 'no butter', priceOverridePence: 1 },
+    line(b),
+    { productId: 'no-longer-sold', name: 'Pea Fritter', qty: 1 },
+    { productId: a.id, name: a.name, qty: 1 }, // an order without option lists
+  ]
+  const { lines, skipped } = cart.linesForReorder(past, menuStore.getProducts(), { [b.id]: false, 'extra:cheese': false })
+  assert.equal(lines.length, 2)
+  assert.deepEqual([lines[0].name, lines[0].base, lines[0].qty], [a.name, a.price, 2])
+  assert.deepEqual(lines[0].extras, ['beans'])
+  assert.deepEqual(lines[0].salads, ['salad-lettuce'])
+  assert.equal(lines[0].notes, 'no butter')
+  assert.equal(lines[0].priceOverridePence, undefined)
+  assert.deepEqual(lines[1].extras, [])
+  assert.ok(skipped.includes(b.name) && skipped.includes('Pea Fritter') && skipped.includes('Mature Cheddar'), skipped.join(', '))
 })
 
 await test('a delivery to a postcode that does not exist is refused at checkout, not only in the form', async () => {
@@ -2157,6 +2608,1149 @@ await test('"Start trading fresh" does nothing when the server cannot be reached
   assert.equal(tillStore.getCurrentShift(), null, 'the shift the till held in memory is gone too, not written back on the next sale')
   assert.equal(localStorage.getItem('just_spuds_till_active_shift_v1'), null)
   cloud.stopCloudSync()
+})
+
+// ---------------------------------------------------------------------------
+// PLATFORM: sign-in on a dead line, recovery reloads, small photos
+// ---------------------------------------------------------------------------
+
+/** Runs `fn` with every setTimeout a hundred times quicker. */
+const inFastTime = async (fn) => {
+  const real = globalThis.setTimeout
+  globalThis.setTimeout = (cb, ms = 0, ...args) => real(cb, ms / 100, ...args)
+  try {
+    return await fn()
+  } finally {
+    globalThis.setTimeout = real
+  }
+}
+
+await test('server calls give up after a set time instead of hanging', async () => {
+  const { requestTimeoutMs, fetchWithTimeout } = supabaseMod
+  const base = 'https://placeholder.supabase.co/rest/v1'
+  assert.equal(requestTimeoutMs(`${base}/rpc/jsp_check_pin`, 'POST'), 12_000)
+  assert.equal(requestTimeoutMs(`${base}/rpc/jsp_orders_put`, 'POST'), 20_000)
+  assert.equal(requestTimeoutMs(`${base}/rpc/jsp_sync_list`, 'POST'), 45_000, 'a full download gets longer')
+  assert.equal(requestTimeoutMs(`${base}/orders?select=*`), 45_000)
+  assert.equal(requestTimeoutMs(`${base}/orders?on_conflict=id`, 'POST'), 20_000)
+
+  const realFetch = globalThis.fetch
+  globalThis.fetch = (_url, init) =>
+    new Promise((_resolve, reject) => {
+      const stop = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+      if (init.signal.aborted) stop()
+      else init.signal.addEventListener('abort', stop)
+    })
+  // The time limit does not keep Node running on its own.
+  const alive = setInterval(() => {}, 1000)
+  try {
+    await inFastTime(() => assert.rejects(fetchWithTimeout(`${base}/rpc/jsp_check_pin`, { method: 'POST' }), { name: 'AbortError' }))
+    const outer = new AbortController()
+    const call = fetchWithTimeout(`${base}/rpc/jsp_check_pin`, { method: 'POST', signal: outer.signal })
+    outer.abort()
+    await assert.rejects(call, { name: 'AbortError' }, 'the caller can still cancel')
+  } finally {
+    clearInterval(alive)
+    globalThis.fetch = realFetch
+  }
+})
+
+await test('a PIN on a dead line falls back to this device after a few seconds, and the late session is closed', async () => {
+  const staffAuth = await load('/src/services/staffAuth.ts')
+  const serverState = await load('/src/services/serverAuthState.ts')
+  const slow = createMemoryBackend()
+  const person = { id: 'p-1', kind: 'staff', name: 'Amy', role: 'CASHIER', active: true, email: '', hasPin: true, mustChange: false, pinSetAt: null }
+  const calls = []
+  slow.state.rpc = async (fn, args) => {
+    calls.push([fn, args])
+    if (fn !== 'jsp_check_pin') return { ok: true, data: { ok: true } }
+    await new Promise((r) => setTimeout(r, 8000))
+    return { ok: true, data: { ok: true, person, mustChange: false, session: { token: 'late-session', expiresAt: later() } } }
+  }
+  await cloud.startCloudSync({ backend: slow, timers: false })
+  serverState.setDevicePairing('test-device', { id: 'd-1', name: 'Till', pairedAt: later() })
+  try {
+    await inFastTime(async () => {
+      const first = await staffAuth.serverCheckPin('1111', true)
+      assert.equal(first.ok, true, 'nobody can sign in offline here yet, so the slow answer is waited for')
+      await staffAuth.rememberOfflinePin(person, '1111')
+      const second = await staffAuth.serverCheckPin('1111', true)
+      assert.equal(second.ok, false)
+      assert.equal(second.error, 'network', 'the PIN pad now tries the offline PIN')
+      assert.equal(calls.some(([fn]) => fn === 'jsp_sign_out'), false)
+      await new Promise((r) => setTimeout(r, 6000))
+      assert.deepEqual(calls.filter(([fn]) => fn === 'jsp_sign_out').map(([, a]) => a.p_session), ['late-session'])
+    })
+  } finally {
+    cloud.stopCloudSync()
+    staffAuth.forgetAllOfflinePins()
+    serverState.resetServerAuthState()
+  }
+})
+
+await test('Back office left open past 15 minutes stays locked when someone taps it', () => {
+  localStorage.removeItem('just_spuds_pin_lock_v1')
+  terminalLock.clearAdminPasskey('Sunny') // an earlier test's shop had one
+  assert.equal(authStore.loginAdminConsole('2468').ok, true)
+  const key = 'just_spuds_admin_vault_v1'
+  const held = JSON.parse(localStorage.getItem(key))
+  localStorage.setItem(key, JSON.stringify({ ...held, lastActiveAt: Date.now() - 60_000 }))
+  authStore.touchAdminVault()
+  assert.equal(authStore.isAdminVaultUnlocked(), true, 'a tap inside the 15 minutes keeps it open')
+  localStorage.setItem(key, JSON.stringify({ ...held, lastActiveAt: Date.now() - 3 * 60 * 60_000 }))
+  authStore.touchAdminVault()
+  assert.equal(authStore.isAdminVaultUnlocked(), false, 'the first tap after sleep does not reopen it')
+  authStore.logout()
+})
+
+await test('a main till set up again as a second till gives up the main till', () => {
+  const devId = terminalLock.getLocalDeviceId()
+  terminalLock.enrollAndClaimMasterTerminal('Sunny', 'Front till', 'master_till')
+  assert.equal(terminalLock.getMasterTerminalInfo().id, devId)
+  terminalLock.enrollAndClaimMasterTerminal('Sunny', 'Back till', 'secondary_till')
+  assert.equal(terminalLock.getMasterTerminalInfo(), null)
+  assert.equal(terminalLock.getThisDeviceUse(), 'secondary_till')
+  terminalLock.revokeEnrolledTerminal(devId, 'Sunny')
+  localStorage.removeItem('just_spuds_device_use_v1')
+})
+
+await test('an automatic recovery reload never loops', async () => {
+  const appUpdate = await load('/src/services/appUpdate.ts')
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage')
+  const box = new Map()
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: { getItem: (k) => box.get(k) ?? null, setItem: (k, v) => box.set(k, String(v)), removeItem: (k) => box.delete(k) },
+  })
+  try {
+    const t0 = 1_800_000_000_000
+    const min = 60_000
+    assert.equal(appUpdate.recoveryReloadAllowed(t0), true)
+    appUpdate.noteRecoveryReload(t0)
+    assert.equal(appUpdate.recoveryReloadAllowed(t0 + min - 1), false, 'not twice in a minute')
+    assert.equal(appUpdate.recoveryReloadAllowed(t0 + min), true)
+    appUpdate.noteRecoveryReload(t0 + min)
+    assert.equal(appUpdate.recoveryReloadAllowed(t0 + 3 * min), false, 'it did not help: wait longer')
+    appUpdate.noteRecoveryReload(t0 + 6 * min)
+    assert.equal(appUpdate.recoveryReloadAllowed(t0 + 35 * min), false)
+    assert.equal(appUpdate.recoveryReloadAllowed(t0 + 36 * min), true)
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'sessionStorage', had)
+    else delete globalThis.sessionStorage
+  }
+  assert.equal(appUpdate.isMissingFileError(new TypeError('Failed to fetch dynamically imported module: https://x/assets/MenuPage-a.js')), true)
+  assert.equal(appUpdate.isMissingFileError(new TypeError('error loading dynamically imported module')), true, 'Firefox')
+  assert.equal(appUpdate.isMissingFileError(new TypeError('Importing a module script failed.')), true, 'Safari')
+  assert.equal(appUpdate.isMissingFileError(new Error("Cannot read properties of undefined (reading 'id')")), false)
+})
+
+await test('every small photo exists next to its original, and other paths are left alone', async () => {
+  const { readFileSync, existsSync } = await import('node:fs')
+  const { webpCopy, LOGO_SMALL } = await load('/src/data/webpImages.ts')
+  const listed = [...readFileSync('src/data/webpImages.ts', 'utf8').matchAll(/^ {2}'([^']+)',$/gm)].map((m) => m[1])
+  assert.ok(listed.length > 40)
+  for (const key of listed) {
+    assert.ok(existsSync(`public/assets/${key}`), `${key} is missing`)
+    assert.ok(existsSync(`public${webpCopy(`/assets/${key}`)}`), `${key}.webp is missing`)
+  }
+  assert.ok(existsSync(`public${LOGO_SMALL}`))
+  assert.equal(webpCopy('https://example.com/food/spuds/just-cheese.png'), undefined)
+  assert.equal(webpCopy('data:image/png;base64,AAAA'), undefined)
+})
+
+await test('customers install the website, staff the till, drivers the driver page', async () => {
+  const { readFileSync } = await import('node:fs')
+  const manifest = (n) => JSON.parse(readFileSync(`public/${n}.json`, 'utf8'))
+  assert.equal(manifest('manifest').start_url, '/')
+  assert.ok(manifest('manifest').shortcuts.every((s) => !/pos|admin|staff|driver/.test(s.url)))
+  assert.deepEqual([manifest('manifest-staff').id, manifest('manifest-staff').start_url], ['/pos', '/pos'], 'tills already installed keep matching')
+  assert.equal(manifest('manifest-driver').start_url, '/driver')
+})
+
+// ---------------------------------------------------------------------------
+section('💷 Refunds, reports and the kitchen board follow what really happened')
+
+const eodReport = await load('/src/services/endOfDayReport.ts')
+const MIN = 60_000
+const HOUR = 60 * MIN
+const rewriteOrder = (id, fn) =>
+  localStorage.setItem('just_spuds_orders_v1', JSON.stringify(orderStore.getStoredOrders().map((o) => (o.id === id ? fn(o) : o))))
+const aged = (id, ms) => rewriteOrder(id, (o) => ({ ...o, createdAt: new Date(Date.now() - ms).toISOString(), updatedAt: new Date(Date.now() - ms).toISOString() }))
+const stocked = (n = 50) => {
+  const p = firstSpud()
+  menuStore.adjustProductStock(p.id, n, 'test', 'seed')
+  return menuStore.getProductById(p.id)
+}
+const noTill = () => {
+  while (tillStore.getCurrentShift()) tillStore.closeTillShift('Cleanup', null)
+}
+const freshTill = () => {
+  noTill()
+  tillStore.openTillShift('Chloe', 10000)
+}
+/** Rings up a counter sale the way the till does: the order, then the shift. */
+const tillSale = (over = {}, split = {}) => {
+  const o = orderStore.createManualCounterOrder(
+    { fulfilment: 'pickup', customer, lines: [line(stocked())], paymentMethod: 'cash', paymentStatus: 'paid', ...over },
+    'Chloe',
+  )
+  tillStore.recordTillSale({ paymentMethod: o.payment.method, totalPence: o.payment.total, orderId: o.shortId, orderUuid: o.id, staffName: 'Chloe', ...split })
+  return o
+}
+const openCheck = (over = {}) =>
+  orderStore.createManualCounterOrder(
+    { fulfilment: 'pickup', customer, lines: [line(stocked())], paymentMethod: 'in_store', paymentStatus: 'pending_store', ...over },
+    'Chloe',
+  )
+const webPickup = (over = {}) => {
+  const p = stocked()
+  return orderStore.createNewOrder({ fulfilment: 'pickup', customer, lines: [line(p)], subtotal: p.price, deliveryFee: 0, serviceFee: 0, tip: 0, discount: 0, total: p.price, ...over })
+}
+const webDelivery = (over = {}) => {
+  const p = stocked()
+  return webPickup({ fulfilment: 'delivery', deliveryFee: 300, total: p.price + 300, customer: { ...customer, streetAddress: '1 Test Road', postcode: 'HP20 2RS' }, ...over })
+}
+const DRIVER = { id: 'drv-test-guard', name: 'Test Driver', phone: '07700 900111', vehicle: 'Bike', plate: 'TEST', avatar: '' }
+
+await test('a refunded order stays refunded when the kitchen completes it', () => {
+  freshTill()
+  const o = tillSale()
+  assert.equal(orderStore.refundOrder(o.id, o.payment.total, 'Wrong order', 'Sunny', 'cash').ok, true)
+  const paidAt = orderStore.getOrderById(o.id).payment.paidAt
+  const done = orderStore.updateOrderStatus(o.id, 'collected')
+  assert.equal(done.payment.status, 'refunded')
+  assert.equal(done.payment.paidAt, paidAt)
+  assert.equal(orderStore.isPaidSale(done), false)
+
+  const d = webDelivery()
+  rewriteOrder(d.id, (x) => ({ ...x, payment: { ...x.payment, status: 'refunded' } }))
+  assert.equal(orderStore.bypassDeliveryPin(d.id, 'No PIN', 'Sunny').order.payment.status, 'refunded')
+})
+
+await test('cancelling a paid order gives back each part of a split payment, once, on the till', () => {
+  freshTill()
+  const total = firstSpud().price
+  const o = tillSale(
+    { paymentMethod: 'split', splitDetails: [{ method: 'cash', amount: 300 }, { method: 'card', amount: total - 300 }] },
+    { splitCashPence: 300, splitCardPence: total - 300 },
+  )
+  assert.equal(tillStore.getCurrentShift().expectedCash, 10300)
+  assert.deepEqual(orderStore.getCancelRefund(o), { amount: total, cash: 300, card: total - 300, onTill: true, tillOpenHere: true })
+  orderStore.refundOrder(o.id, 100, 'Cold', 'Sunny', 'cash')
+  const res = orderStore.cancelOrder(o.id, 'Wrong order', { actor: 'Sunny' })
+  assert.equal(res.ok, true, res.message)
+  assert.deepEqual([res.refund.cash, res.refund.card], [200, total - 300], 'less the £1 already given back')
+  assert.equal(tillStore.getCurrentShift().expectedCash, 10000)
+  assert.equal(tillStore.getCurrentShift().refundsTotal, total)
+  assert.equal(res.order.cancellation.refundAmount, total - 100)
+  assert.equal(orderStore.refundedPence(res.order), total)
+  assert.ok(audit.getAuditLogs().some((l) => l.action === 'order.cancelled' && l.target === `#${o.shortId}` && l.actor === 'Sunny'))
+})
+
+await test('a sale taken on a till is not cancelled without one; money no till saw is noted as such', () => {
+  freshTill()
+  const o = tillSale()
+  noTill()
+  const refused = orderStore.cancelOrder(o.id, 'Changed mind')
+  assert.equal(refused.ok, false)
+  assert.equal(refused.code, 'needs_till')
+  assert.equal(orderStore.getOrderById(o.id).status, 'accepted')
+  assert.equal(orderStore.cancelOrder(o.id, 'Changed mind', { allowWithoutTill: true }).refund.till, null)
+
+  // never on a till: cancelling leaves the drawer alone
+  const manual = orderStore.createManualCounterOrder({ fulfilment: 'pickup', customer, lines: [line(stocked())], paymentMethod: 'cash', paymentStatus: 'paid' }, 'Office')
+  freshTill()
+  const res = orderStore.cancelOrder(manual.id, 'Test')
+  assert.equal(res.ok, true)
+  assert.equal(tillStore.getCurrentShift().expectedCash, 10000)
+  assert.equal(res.order.payment.refunds[0].tillShiftId, undefined)
+  const r = eodReport.buildEndOfDayReport({ shift: tillStore.getCurrentShift(), orders: [res.order], products: [], vatRegistered: false })
+  assert.deepEqual(r.refundsAway.map((x) => [x.orderShortId, x.amount]), [[manual.shortId, manual.payment.total]])
+})
+
+await test('a refund with no till open says so', () => {
+  noTill()
+  const o = orderStore.createManualCounterOrder({ fulfilment: 'pickup', customer, lines: [line(stocked())], paymentMethod: 'cash', paymentStatus: 'paid' }, 'Office')
+  const res = orderStore.refundOrder(o.id, 100, 'Cold', 'Sunny')
+  assert.equal(res.ok, true)
+  assert.equal(res.recordedOnTill, false)
+  assert.match(res.message, /No till is open/)
+})
+
+await test('a full refund can take the order off the kitchen screen in the same step', () => {
+  freshTill()
+  const o = tillSale()
+  const left = menuStore.getProductById(o.lines[0].productId).stockQuantity
+  const res = orderStore.refundOrder(o.id, o.payment.total, 'Wrong order', 'Sunny', 'cash', { cancelOrder: true })
+  assert.equal(res.order.status, 'cancelled')
+  assert.equal(res.order.cancellation.refundAmount, o.payment.total)
+  assert.equal(tillStore.getCurrentShift().expectedCash, 10000, 'refunded once')
+  assert.equal(menuStore.getProductById(o.lines[0].productId).stockQuantity, left + 1)
+})
+
+await test('food that was already made does not go back into stock', () => {
+  const o = openCheck()
+  const id = o.lines[0].productId
+  const left = menuStore.getProductById(id).stockQuantity
+  orderStore.updateOrderStatus(o.id, 'baking')
+  const res = orderStore.cancelOrder(o.id, 'Walked out')
+  assert.equal(res.order.cancellation.stockRestored, false)
+  assert.equal(menuStore.getProductById(id).stockQuantity, left)
+  assert.ok(audit.getAuditLogs().some((l) => l.action === 'stock.waste' && l.target === `#${o.shortId}`))
+  assert.match(res.order.timeline.at(-1).description, /Nothing was charged/)
+})
+
+await test('a price agreed on an unpaid order is what the till charges, and is not read as a refund', () => {
+  freshTill()
+  const o = openCheck({ lines: [line(stocked(), 2)] })
+  const agreed = o.payment.total - 400
+  const fixed = orderStore.applyManualFix(o.id, { adjustedTotal: agreed, paymentStatus: 'pending_store' }, 'Late', 'Sunny')
+  assert.equal(fixed.ok, true, fixed.message)
+  assert.equal(orderStore.refundedPence(fixed.order), 0)
+  const paid = orderStore.settleOpenOrder(o.id, { lines: fixed.order.lines, discount: fixed.order.payment.discount, paymentMethod: 'cash', actor: 'Chloe' })
+  assert.equal(paid.payment.total, agreed)
+  assert.equal(orderStore.refundOrder(o.id, agreed - 100, 'Cold', 'Sunny', 'cash').ok, true)
+  assert.equal(orderStore.refundOrder(o.id, 101, 'Cold', 'Sunny', 'cash').ok, false)
+  assert.equal(orderStore.refundOrder(o.id, 100, 'Cold', 'Sunny', 'cash').order.payment.status, 'refunded', 'two part refunds add up')
+
+  assert.match(orderStore.applyManualFix(o.id, { adjustedTotal: 1 }, 'x', 'Sunny').message, /Refund on the till/)
+  assert.throws(() => orderStore.manualOverrideOrder(o.id, { adjustedTotal: 1 }, 'x', 'Sunny'), /Refund on the till/)
+  assert.equal(orderStore.applyManualFix(openCheck().id, { adjustedTotal: 99999 }, 'x', 'Sunny').ok, false, 'a higher price would be lost at the till')
+  // saved by an older version: only the second one is a refund
+  assert.equal(orderStore.refundedPence({ payment: { status: 'paid', total: 600, manualAdjustment: { originalTotal: 1000, adjustedTotal: 600 } } }), 0)
+  assert.equal(orderStore.refundedPence({ payment: { status: 'paid', total: 1000, manualAdjustment: { originalTotal: 1000, adjustedTotal: 600 } } }), 400)
+})
+
+await test('Manual Fix "cancelled" really cancels, and bringing the order back asks for payment again', () => {
+  freshTill()
+  const o = tillSale()
+  const id = o.lines[0].productId
+  const left = menuStore.getProductById(id).stockQuantity
+  const off = orderStore.applyManualFix(o.id, { status: 'cancelled', paymentStatus: 'paid', adjustedTotal: o.payment.total }, 'Mistake', 'Sunny')
+  assert.equal(off.order.payment.status, 'refunded')
+  assert.equal(tillStore.getCurrentShift().expectedCash, 10000)
+  assert.equal(menuStore.getProductById(id).stockQuantity, left + 1)
+  const on = orderStore.applyManualFix(o.id, { status: 'accepted', paymentStatus: 'refunded' }, 'They came back', 'Sunny')
+  assert.equal(on.order.payment.status, 'pending_store')
+  assert.equal(on.order.cancellation, undefined)
+  assert.equal(orderStore.refundedPence(on.order), 0)
+  assert.equal(menuStore.getProductById(id).stockQuantity, left)
+})
+
+await test('the daily report takes refunds off, and its tenders add up to the takings', () => {
+  noTill()
+  const base = tillSale()
+  const total = base.payment.total
+  const split = { ...base, id: 'z-split', shortId: 'JS-T-1', payment: { ...base.payment, method: 'split', splitDetails: [{ method: 'cash', amount: 200 }, { method: 'online', amount: total - 200 }] } }
+  const part = { ...base, id: 'z-part', shortId: 'JS-T-2', payment: { ...base.payment, method: 'card', refundedPence: 150 } }
+  const full = { ...base, id: 'z-full', shortId: 'JS-T-3', payment: { ...base.payment, status: 'refunded' } }
+  const unpaid = { ...base, id: 'z-unpaid', shortId: 'JS-T-4', status: 'cancelled', payment: { ...base.payment, status: 'pending_store' } }
+  const z = orderStore.generateZReport([base, split, part, full, unpaid])
+  assert.equal(z.grandTotal, total * 3 - 150)
+  assert.equal(z.cashTotal + z.cardTotal + z.digitalPayTotal + z.otherTotal, z.grandTotal)
+  assert.deepEqual([z.cashTotal, z.cardTotal, z.digitalPayTotal], [total + 200, total - 150, total - 200])
+  assert.equal(z.refundedTotal, total + 150, 'a cancelled order nobody paid for is not a refund')
+  assert.equal(z.salesBeforeRefunds - z.partRefundsTotal, z.grandTotal)
+  assert.equal(z.vatStandardAmount, 0, 'no VAT number, no VAT')
+  assert.equal(z.netSalesExVat, z.grandTotal)
+
+  // ordered yesterday, paid today: today's money
+  const preorder = { ...base, id: 'z-pre', createdAt: new Date(Date.now() - 24 * HOUR).toISOString() }
+  assert.equal(orderStore.generateZReport([preorder]).orderCount, 1)
+  assert.equal(orderStore.getDetailedBusinessAnalytics([preorder, part], 'today').grossRevenue, total * 2 - 150)
+})
+
+await test('a delivery paid after the last till closed is on the next report, and on one report only', async () => {
+  freshTill()
+  const d = webDelivery({ paymentMethod: 'cash' })
+  const shift = tillStore.getCurrentShift()
+  orderStore.updateOrderStatus(d.id, 'delivered', { paidBy: 'driver_device' })
+  const paid = orderStore.getOrderById(d.id)
+  assert.equal(paid.payment.method, 'driver_device')
+  const at = (ms) => new Date(Date.now() + ms).toISOString()
+  const night = { ...shift, id: 'night', status: 'closed', openedAt: at(-9 * HOUR), closedAt: at(-1 * HOUR), sales: [], report: { deliveries: { orderIds: [] } } }
+  const morning = { ...shift, id: 'morning', openedAt: at(-5 * MIN), sales: [] }
+  const late = { ...paid, payment: { ...paid.payment, paidAt: at(-30 * MIN) } }
+  const report = (s, others) => eodReport.buildEndOfDayReport({ shift: s, orders: [late], products: [], vatRegistered: false, otherShifts: others })
+  assert.equal(report(morning, [night]).deliveries.orders, 1)
+  assert.deepEqual(report(morning, [night]).deliveries.orderIds, [late.id])
+  const other = { ...night, id: 'other', report: { deliveries: { orderIds: [late.id] } } }
+  assert.equal(report(morning, [night, other]).deliveries.orders, 0, 'the other till already reported it')
+  assert.equal(report(morning).takings.taken, 0, 'an empty log is an empty till, not somebody else’s sales')
+})
+
+await test('VAT on refunds is shown on the end-of-day report', () => {
+  freshTill()
+  const o = tillSale()
+  orderStore.refundOrder(o.id, 120, 'Cold', 'Sunny', 'cash')
+  const input = { shift: tillStore.getCurrentShift(), orders: orderStore.getStoredOrders(), products: menuStore.getProducts().map((p) => ({ ...p, vatRate: 20 })) }
+  assert.equal(eodReport.buildEndOfDayReport({ ...input, vatRegistered: true }).sales.refundTax, 20)
+  assert.equal(eodReport.buildEndOfDayReport({ ...input, vatRegistered: false }).sales.refundTax, undefined)
+  assert.equal(tillStore.getOpenShiftsLive()[0].takings, o.payment.total - 120)
+  noTill()
+})
+
+await test('back on sale hands the item back to its stock count; toppings can be sold out too', () => {
+  const p = stocked(5)
+  const soldOut = () => menuStore.isProductSoldOut(menuStore.getProductById(p.id), orderStore.getMenuStockOverrides())
+  orderStore.toggleItemStock(p.id, false)
+  assert.equal(soldOut(), true)
+  orderStore.toggleItemStock(p.id, true)
+  assert.equal(p.id in orderStore.getMenuStockOverrides(), false)
+  menuStore.adjustProductStock(p.id, 0, 'test', 'count')
+  assert.equal(soldOut(), true, 'sells out by itself again')
+  orderStore.toggleItemStock(p.id, true)
+  assert.equal(soldOut(), false, 'staff can still sell it anyway')
+  menuStore.adjustProductStock(p.id, 10, 'test', 'count')
+  assert.equal(orderStore.syncStockOverrideAfterCount(p.id, 10), 'ok')
+  assert.equal(p.id in orderStore.getMenuStockOverrides(), false)
+  orderStore.toggleItemStock(p.id, false)
+  assert.equal(orderStore.syncStockOverrideAfterCount(p.id, 10), 'still_off')
+  orderStore.toggleItemStock(p.id, true)
+
+  const extra = menuStore.getExtras()[0]
+  const key = orderStore.optionStockKey('extra', extra.id)
+  const l = { ...line(p), extras: [extra.id] }
+  assert.deepEqual(orderStore.soldOutOptions([l]), [])
+  orderStore.toggleItemStock(key, false)
+  assert.equal(orderStore.isOptionSoldOut('extra', extra.id), true)
+  assert.equal(orderStore.isOptionSoldOut('sauce', extra.id), false)
+  assert.equal(orderStore.soldOutOptions([l, l]).length, 1)
+  orderStore.toggleItemStock(key, true)
+  assert.equal(key in orderStore.getMenuStockOverrides(), false)
+})
+
+await test('extra items on an order already sent: food reopens it, a can of drink does not', () => {
+  const o = openCheck()
+  ;['baking', 'ready_for_pickup'].forEach((s) => orderStore.updateOrderStatus(o.id, s))
+  const can = { ...line(stocked()), productId: 'can-test', name: 'Can', category: 'COLD_DRINKS', base: 100 }
+  const drink = orderStore.addLinesToOpenOrder(o.id, [...o.lines, can], 'Chloe')
+  assert.deepEqual([drink.ok, drink.toKitchen, drink.order.status, drink.added.length], [true, false, 'ready_for_pickup', 1])
+  assert.equal(drink.order.payment.total, o.payment.total + 100)
+  const p = stocked(20)
+  const food = orderStore.addLinesToOpenOrder(o.id, [line(p)], 'Chloe')
+  assert.deepEqual([food.toKitchen, food.order.status], [true, 'accepted'])
+  assert.equal(menuStore.getProductById(p.id).stockQuantity, 19)
+  assert.equal(orderStore.addLinesToOpenOrder(o.id, food.added, 'Chloe').ok, false, 'a second tap adds nothing')
+  const paid = orderStore.settleOpenOrder(o.id, { lines: food.order.lines, discount: 0, paymentMethod: 'cash', actor: 'Chloe' })
+  assert.equal(menuStore.getProductById(p.id).stockQuantity, 19, 'stock is taken once')
+  assert.equal(paid.payment.total, food.order.payment.total)
+  assert.equal(orderStore.addLinesToOpenOrder(o.id, [line(p)], 'Chloe').ok, false, 'paid: a new sale')
+})
+
+await test('pre-orders ring until their slot; an old order stops ringing without counting as silenced', () => {
+  settle()
+  const now = Date.now()
+  const at = (mins) => orderStore.collectionSlot(new Date(now + mins * MIN), new Date(now))
+  const mk = (over) => ({ id: 'ring', shortId: 'JS-W-1', source: 'WEBSITE', status: 'placed', fulfilment: 'pickup', createdAt: new Date(now).toISOString(), ...over })
+  const rings = (o) => orderAlerts.isAwaitingAcceptance(o, now)
+  const longAgo = new Date(now - 12 * HOUR).toISOString()
+  assert.equal(rings(mk({ ...at(60), createdAt: new Date(now - 31 * MIN).toISOString() })), true)
+  assert.equal(rings(mk({ createdAt: longAgo, isScheduled: true, scheduledFor: new Date(now + 2 * HOUR).toISOString() })), true, 'placed 12 hours ago for later')
+  assert.equal(rings(mk({ createdAt: longAgo, isScheduled: true, scheduledFor: new Date(now - HOUR).toISOString() })), false, 'slot gone')
+  assert.equal(rings(mk({ createdAt: new Date(now - 45 * MIN).toISOString() })), true)
+  assert.equal(rings(mk({ createdAt: new Date(now - 7 * HOUR).toISOString() })), false)
+  assert.equal(rings(mk({ status: 'accepted' })), false)
+
+  const o = webOrder()
+  orderAlerts.reconcileOrderAlerts(orderStore.getStoredOrders())
+  assert.equal(alertBus.getActiveAlerts().length, 1)
+  orderAlerts.reconcileOrderAlerts(orderStore.getStoredOrders(), now + 7 * HOUR)
+  assert.equal(alertBus.getActiveAlerts().length, 0)
+  assert.equal(alertBus.isOrderAlertAcknowledged(o.id), false)
+  settle()
+
+  orderAlerts.markTicketAutoPrinted(o.id)
+  assert.equal(orderAlerts.wasTicketAutoPrinted(o.id), true)
+  assert.equal(orderAlerts.wasTicketAutoPrinted('other'), false)
+})
+
+await test('a voucher used on an order the shop cancelled can be used again', async () => {
+  const loyalty = await load('/src/services/loyaltyStore.ts')
+  const voucher = { code: 'FREESPUD-TEST01', rewardId: 'r', title: 'Free spud', discountPence: 500, minOrderPence: 0, issuedAt: new Date().toISOString(), usedAt: new Date().toISOString(), usedOnOrderId: 'ord-v' }
+  localStorage.setItem('just_spuds_loyalty_v2', JSON.stringify({ ...loyalty.getLoyaltyState(), pending: [], vouchers: [voucher] }))
+  const used = () => JSON.parse(localStorage.getItem('just_spuds_loyalty_v2')).vouchers[0].usedOnOrderId
+  loyalty.settleLoyaltyFromOrders([])
+  assert.equal(used(), 'ord-v', 'kept while the order is only missing')
+  loyalty.settleLoyaltyFromOrders([{ id: 'ord-v', status: 'cancelled' }])
+  assert.equal(used(), undefined)
+  localStorage.removeItem('just_spuds_loyalty_v2')
+})
+
+await test('allergy notes are never filed under till bookkeeping; "heat in oven" is not eating in', async () => {
+  const notes = await load('/src/utils/kitchenNotes.ts')
+  const vat = await load('/src/services/vat.ts')
+  for (const text of ['PAID extra for no nuts, nut allergy', 'Customer is coeliac - till told', 'ALLERGY: sesame, order by phone']) {
+    assert.ok(notes.parseKitchenNotes(text).note.includes(text.split(',')[0]), text)
+  }
+  const eatIn = (kitchenNotes) => vat.isEatIn({ kitchenNotes, customer: {} })
+  assert.equal(eatIn('Please heat in oven'), false)
+  assert.equal(eatIn('[POS TILL #01] EAT IN'), true)
+  assert.equal(eatIn('EAT_IN'), true)
+})
+
+await test('finished food is never LATE, deliveries have their own limit, long waits read as hours', () => {
+  const now = Date.now()
+  const t = (mins, over = {}) => orderStore.getOrderPrepTiming({ createdAt: new Date(now - mins * MIN).toISOString(), status: 'accepted', fulfilment: 'pickup', ...over }, now)
+  for (const status of ['ready_for_pickup', 'ready_for_delivery', 'driver_assigned', 'order_collected', 'out_for_delivery']) {
+    assert.deepEqual([t(40, { status }).isOverdue, t(40, { status }).badgeLabel], [false, ''], status)
+  }
+  assert.equal(t(9).isWarn, false)
+  assert.equal(t(10).isWarn, true)
+  assert.equal(t(15).isOverdue, true)
+  assert.equal(t(20, { fulfilment: 'delivery' }).badgeLabel, '')
+  assert.equal(t(25, { fulfilment: 'delivery' }).badgeLabel, 'DUE SOON')
+  assert.equal(t(35, { fulfilment: 'delivery' }).badgeLabel, 'LATE')
+  assert.equal(t(95).timerLabel, '1h 35m')
+  const late = t(26 * 60, { isScheduled: true, scheduledFor: new Date(now - 5 * MIN).toISOString() })
+  assert.deepEqual([late.badgeLabel, late.timerLabel], ['LATE', '+5m'])
+  const promised = { deliveryDetails: { promisedAt: new Date(now + 20 * MIN).toISOString() } }
+  assert.equal(t(16, promised).isOverdue, false, 'the promised time counts')
+})
+
+await test('accepting with a ready time promises it to the customer, and starting the oven keeps it', () => {
+  const o = webPickup()
+  const a = orderStore.updateOrderStatus(o.id, 'accepted', { readyInMins: 30 })
+  assert.equal(a.etaMinutes, 30)
+  assert.match(a.estimatedDeliveryTime, /^Ready about \d\d:\d\d$/)
+  assert.equal(orderStore.promisedTime(a).minsLeft, 30)
+  assert.equal(orderStore.promisedTime(a, new Date(Date.now() + HOUR)).minsLeft, 0, 'never negative')
+  assert.equal(orderStore.updateOrderStatus(o.id, 'baking').etaMinutes, 30)
+  assert.equal(orderRows.rowToOrder(orderRows.orderToRow(a)).deliveryDetails.promisedAt, a.deliveryDetails.promisedAt, 'reaches other devices')
+  assert.match(orderStore.updateOrderStatus(webDelivery().id, 'accepted', { readyInMins: 45 }).estimatedDeliveryTime, /^With you about/)
+  const plain = orderStore.updateOrderStatus(webPickup().id, 'accepted')
+  assert.equal(orderStore.promisedTime(plain), null)
+})
+
+await test('the kitchen board shows today; settled leftovers clear in one go, unpaid ones are kept', () => {
+  noTill()
+  const now = new Date()
+  const old = tillSale()
+  const refunded = tillSale()
+  orderStore.refundOrder(refunded.id, refunded.payment.total, 'Cold', 'Sunny')
+  const unpaid = openCheck()
+  const recalled = tillSale()
+  orderStore.updateOrderStatus(recalled.id, 'collected')
+  ;[old, refunded, unpaid, recalled].forEach((o) => aged(o.id, 49 * HOUR))
+  orderStore.recallCompletedOrder(recalled.id)
+  const fresh = openCheck()
+  const get = (o) => orderStore.getOrderById(o.id)
+  assert.equal(orderStore.isOnKitchenBoard(get(fresh), now), true)
+  assert.equal(orderStore.isOnKitchenBoard(get(old), now), false)
+  assert.equal(orderStore.isOnKitchenBoard(get(recalled), now), true, 'recalled today')
+  const slot = orderStore.collectionSlot(new Date(now.getTime() + 26 * HOUR), now)
+  assert.equal(orderStore.isOnKitchenBoard({ ...get(old), ...slot }, now), true, 'a pre-order for tomorrow')
+  const earlier = orderStore.getEarlierKitchenOrders(orderStore.getStoredOrders(), now).map((o) => o.id)
+  assert.ok([old, refunded, unpaid].every((o) => earlier.includes(o.id)) && !earlier.includes(fresh.id))
+
+  const res = orderStore.clearEarlierOrders([old.id, refunded.id, unpaid.id], 'Chloe')
+  assert.equal(res.cleared, 2)
+  assert.deepEqual(res.left.map((o) => o.id), [unpaid.id])
+  assert.equal(get(old).status, 'collected')
+  assert.equal(get(refunded).payment.status, 'refunded')
+  assert.equal(get(unpaid).status, 'accepted')
+  orderStore.updateOrderStatus(recalled.id, 'collected')
+  const done = orderStore.getCompletedToday(orderStore.getStoredOrders(), now)
+  assert.equal(done[0].id, recalled.id, 'last completed first')
+  assert.ok(!done.some((o) => o.id === old.id), 'cleared leftovers do not flood it')
+})
+
+await test('kitchen columns: longest wait first, pre-orders by slot; extra items ring once; sample drivers are not online', async () => {
+  const board = await load('/src/pages/staff/kitchenBoard.ts')
+  const now = new Date(2026, 5, 10, 12, 0)
+  const at = (id, minsAgo, over = {}) => ({ id, createdAt: new Date(now.getTime() - minsAgo * 60_000).toISOString(), status: 'accepted', fulfilment: 'pickup', timeline: [], ...over })
+  const pre = at('pre', 300, orderStore.collectionSlot(new Date(2026, 5, 10, 12, 15), now))
+  const list = [at('new', 2), pre, at('old', 12)]
+  assert.deepEqual(board.oldestFirst(list, now).map((o) => o.id), ['old', 'new', 'pre'])
+  assert.equal(list[0].id, 'new', 'the stored list is not reordered')
+
+  const o = openCheck()
+  const first = board.newExtraItems(null, [orderStore.getOrderById(o.id)])
+  assert.equal(first.added.length, 0, 'loading the screen does not ring')
+  orderStore.addLinesToOpenOrder(o.id, [{ ...line(stocked()), lineId: 'extra-line' }], 'Chloe')
+  const more = orderStore.getOrderById(o.id)
+  const second = board.newExtraItems(first.seen, [more])
+  assert.deepEqual(second.added.map((x) => x.id), [o.id])
+  assert.equal(board.newExtraItems(second.seen, [more]).added.length, 0)
+
+  const { SEED_DRIVERS } = await load('/src/services/driverStore.ts')
+  assert.equal(board.isDriverOnline(SEED_DRIVERS), false)
+  const real = { ...SEED_DRIVERS[0], id: 'drv-real', name: 'Real Driver', isOnline: true, status: 'ACTIVE' }
+  assert.equal(board.isDriverOnline([real]), true)
+  assert.equal(board.isDriverOnline([{ ...real, status: 'SUSPENDED' }]), false)
+})
+
+await test('undoing a mistaken "delivered" puts the status and the payment back', () => {
+  const o = webDelivery({ paymentMethod: 'cash' })
+  ;['accepted', 'baking', 'out_for_delivery'].forEach((s) => orderStore.updateOrderStatus(o.id, s))
+  orderStore.updateOrderStatus(o.id, 'delivered', { paidBy: 'driver_device' })
+  const back = orderStore.undoCompletedOrder(o.id, 'Chloe')
+  assert.deepEqual([back.status, back.payment.status, back.payment.method, back.payment.paidAt], ['out_for_delivery', 'pending_delivery', 'cash', undefined])
+  orderStore.updateOrderStatus(o.id, 'delivered')
+  assert.equal(orderStore.recallCompletedOrder(o.id).status, 'out_for_delivery', 'not offered to the drivers again')
+
+  const paid = tillSale()
+  orderStore.updateOrderStatus(paid.id, 'collected')
+  const again = orderStore.undoCompletedOrder(paid.id)
+  assert.deepEqual([again.status, again.payment.status], ['accepted', 'paid'], 'money taken on the till stays taken')
+})
+
+await test('accepted pre-orders wait under Later, sorted by slot, and ring once when it is time', () => {
+  const now = new Date(2026, 5, 10, 10, 0)
+  const pre = (id, at, over = {}) => ({ id, createdAt: now.toISOString(), status: 'accepted', fulfilment: 'pickup', timeline: [], ...orderStore.collectionSlot(at, now), ...over })
+  const six = pre('six', new Date(2026, 5, 10, 18, 0))
+  const one = pre('one', new Date(2026, 5, 10, 13, 0))
+  const tomorrow = pre('tomorrow', new Date(2026, 5, 11, 12, 30))
+  const isNew = pre('new', new Date(2026, 5, 10, 13, 0), { status: 'placed' })
+  const asap = { id: 'asap', createdAt: now.toISOString(), status: 'accepted', fulfilment: 'pickup', timeline: [] }
+  const all = [six, isNew, tomorrow, asap, one]
+  const { live, later: held } = orderStore.splitHeldPreorders(all, now)
+  assert.deepEqual(live.map((o) => o.id), ['new', 'asap'])
+  assert.deepEqual(held.map((o) => o.id), ['one', 'six', 'tomorrow'])
+  assert.equal(orderStore.preorderSlotLabel(one, now), '13:00')
+  assert.match(orderStore.preorderSlotLabel(tomorrow, now), /11.*12:30$/)
+
+  const first = orderStore.preordersToStart(null, all, now)
+  assert.equal(first.start.length, 0)
+  const due = orderStore.preordersToStart(first.held, all, new Date(2026, 5, 10, 12, 45))
+  assert.deepEqual(due.start.map((o) => o.id), ['one'])
+  assert.equal(orderStore.preordersToStart(due.held, all, new Date(2026, 5, 10, 12, 46)).start.length, 0)
+})
+
+await test('a forgotten clock-out gets its real finish time, and does not block the next shift', () => {
+  const user = { id: 'staff-forgot', name: 'Forgetful', role: 'cashier' }
+  const start = new Date(Date.now() - 20 * HOUR).toISOString()
+  const entry = timeclock.clockIn(user)
+  const stored = JSON.parse(localStorage.getItem('just_spuds_timeclock_v1')).map((e) => (e.id === entry.id ? { ...e, clockIn: start } : e))
+  assert.equal(timeclock.needsFinishTime(entry), false)
+  assert.equal(timeclock.needsFinishTime(stored.find((e) => e.id === entry.id)), true)
+  assert.equal(timeclock.closeTimecard(entry.id, new Date(Date.now() + HOUR).toISOString(), 'Sunny').ok, false, 'not in the future')
+  assert.equal(timeclock.closeTimecard(entry.id, new Date(Date.now() - HOUR).toISOString(), 'Sunny').ok, false, 'not before the start')
+  const finish = new Date(new Date(entry.clockIn).getTime() + 1).toISOString()
+  const res = timeclock.closeTimecard(entry.id, finish, 'Sunny')
+  assert.equal(res.ok, true, res.message)
+  assert.equal(timeclock.getActiveTimeclockEntry(user.id), undefined)
+  assert.ok(audit.getAuditLogs().some((l) => l.action === 'timeclock.corrected'))
+})
+
+await test('driver actions respect the order’s state, and a delivery is credited once', () => {
+  driverStore.saveDrivers([...driverStore.getDrivers().filter((d) => d.id !== DRIVER.id), { ...driverStore.SEED_DRIVERS[0], ...DRIVER, deliveriesCompletedCount: 0, todayEarningsPence: 0 }])
+  const me = () => driverStore.getDrivers().find((d) => d.id === DRIVER.id)
+  const o = webDelivery()
+  orderStore.updateOrderStatus(o.id, 'accepted')
+  assert.equal(orderStore.sendOrderToDrivers(o.id).ok, true)
+  assert.equal(orderStore.claimDeliveryOrder(o.id, DRIVER).ok, true)
+  assert.equal(orderStore.sendOrderToDrivers(o.id).ok, false, 'already has a driver')
+  assert.equal(orderStore.failDriverDelivery(o.id, 'someone-else', 'x').ok, false)
+  assert.equal(orderStore.cancelDriverDelivery(o.id, 'someone-else', 'x').ok, false)
+  orderStore.driverCollectedOrder(o.id, DRIVER.id)
+  const pin = orderStore.getOrderById(o.id).deliveryDetails.deliveryPin
+  const done = orderStore.completeDriverDeliveryWithPin(o.id, DRIVER.id, pin, false, 'cash')
+  assert.equal(done.ok, true, done.message)
+  assert.equal(done.order.payment.method, 'cash')
+  assert.equal(orderStore.completeDriverDeliveryWithPin(o.id, DRIVER.id, pin).ok, false)
+  assert.equal(me().todayEarningsPence, orderStore.driverPayFor(o))
+  orderStore.recallCompletedOrder(o.id)
+  assert.equal(orderStore.completeDriverDeliveryWithPin(o.id, DRIVER.id, pin).ok, true)
+  assert.equal(me().deliveriesCompletedCount, 1, 'not credited twice')
+
+  const gone = webDelivery()
+  orderStore.cancelOrder(gone.id, 'x')
+  assert.equal(orderStore.bypassDeliveryPin(gone.id, 'x', 'Sunny').ok, false)
+  assert.equal(orderStore.unassignDriverFromOrder(gone.id, 'x', 'Sunny').ok, false)
+  assert.equal(orderStore.getOrderById(gone.id).status, 'cancelled')
+  driverStore.saveDrivers(driverStore.getDrivers().filter((d) => d.id !== DRIVER.id))
+})
+
+await test('phone orders can be for later, a missing number stays blank, and order numbers do not repeat', () => {
+  const at = new Date()
+  at.setDate(at.getDate() + 1)
+  at.setHours(13, 30, 0, 0)
+  const o = openCheck({ source: 'PHONE', customerPhone: '  ', ...orderStore.collectionSlot(at) })
+  assert.equal(o.customer.phone, '')
+  assert.equal(o.scheduleTime, '1:30 PM')
+  assert.equal(orderStore.isForLaterDay(o), true)
+  assert.equal(orderStore.getOrderPrepTiming(o).isScheduledHold, true)
+  assert.equal(orderStore.getDetailedBusinessAnalytics([{ ...o, customer: { name: 'A', phone: '' } }], 'all').crmCustomers.length, 0)
+
+  const random = Math.random
+  const taken = o.shortId.replace(/\D/g, '')
+  const same = (Number(taken) - 10000 + 0.5) / 90000
+  let calls = 0
+  Math.random = () => (calls++ === 0 ? same : random())
+  try {
+    const next = openCheck()
+    assert.notEqual(next.shortId.replace(/\D/g, ''), taken, 'the same digits were drawn first, under another prefix')
+    assert.match(next.shortId, /^JS-T-\d{5}$/)
+  } finally {
+    Math.random = random
+  }
+})
+
+await test('customers are told about a refund only when there was one', async () => {
+  const notify = await load('/src/services/notificationService.ts')
+  assert.match(notify.customerStatusMessage({ status: 'cancelled', payment: { status: 'pending_store' } }).body, /Nothing was charged/)
+  assert.match(notify.customerStatusMessage({ status: 'cancelled', payment: { status: 'refunded' } }).body, /refunded/)
+})
+
+section('🖨️ Print queue, drawer slips and report slips')
+
+const printer = await load('/src/services/receiptPrinter.ts')
+const printerBridge = await load('/src/services/printerBridge.ts')
+const driverCash = await load('/src/services/driverCash.ts')
+const fits = (blocks) => {
+  for (const cols of [48, 42, 32]) {
+    for (const l of receiptDoc.receiptText(blocks, cols).split('\n')) assert.ok(l.length <= cols, `wider than ${cols}: "${l}"`)
+  }
+  return receiptDoc.receiptText(blocks, 48)
+}
+/** Plays the part of ReceiptPrintHost: prints each slip it is given, in order. */
+const printHost = () => {
+  const printed = []
+  const stop = printer.subscribePrintJobs((job) => {
+    if (!job) return
+    printed.push(job)
+    setTimeout(() => printer.finishPrintJob(job.id), 0)
+  })
+  return { printed, stop }
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms))
+
+await test('two kitchen tickets sent together both print, in order', async () => {
+  const old = printHost()
+  await pause(50) // anything earlier tests left waiting
+  old.stop()
+  const host = printHost()
+  const [a, b] = [openCheck(), openCheck()]
+  void printer.printKitchenTicket(a)
+  void printer.printKitchenTicket(b)
+  void printer.printExtraItemsTicket(a, [line(firstSpud())])
+  assert.equal(host.printed.length, 1, 'the second waits until the first is done')
+  await pause(50)
+  assert.equal(host.printed.length, 3)
+  const heads = host.printed.map((j) => j.blocks.find((x) => x.t === 'number').text)
+  assert.deepEqual(heads, [a, b, a].map((o) => `#${receiptDoc.orderNumber(o.shortId)}`))
+  host.stop()
+})
+
+await test('a ticket for extra items lists only those, with the allergy note', () => {
+  const order = openCheck({ notes: '[TILL: Till 1] EAT IN • Nut allergy • Cashier: Chloe' })
+  const added = { ...line(firstSpud(), 2), name: 'Extra Baguette' }
+  const text = fits(receiptDoc.extraItemsTicketDoc(order, [added]))
+  assert.match(text, /EXTRA ITEMS\s+#/)
+  assert.match(text, /2 x Extra Baguette/)
+  assert.match(text, /Nut allergy/i)
+  assert.ok(!text.includes(order.lines[0].name), 'nothing the kitchen already has')
+  assert.ok(!/\d+\.\d\d/.test(text), 'no prices')
+})
+
+await test('on the Windows printer the drawer is opened by a slip, and the till says so honestly', async () => {
+  const kick = await printerBridge.kickCashDrawer()
+  assert.deepEqual([kick.success, kick.sent], [false, false], 'nothing can be sent to the drawer on this route')
+
+  const host = printHost()
+  const res = await printer.printDrawerSlip('Making change', 'Chloe')
+  assert.equal(res.success, true)
+  assert.match(res.message, /Slip sent/)
+  const text = fits(host.printed[0].blocks)
+  assert.match(text, /Making change/)
+  assert.match(text, /Staff\s+Chloe/)
+  await pause(20)
+
+  tillStore.updateTillSettings({ kickDrawerOnCash: false })
+  const off = await printer.printDrawerSlip('Making change', 'Chloe')
+  tillStore.updateTillSettings({ kickDrawerOnCash: true })
+  assert.equal(off.success, false)
+  await pause(20)
+  assert.equal(host.printed.length, 1, 'no slip when opening the drawer is switched off')
+  host.stop()
+})
+
+await test('a serial printer gets the drawer signal and the receipt one after the other', async () => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const writes = []
+  let locked = false
+  let stuck = false
+  const port = {
+    writable: {
+      getWriter() {
+        if (locked) throw new TypeError('WritableStream is locked')
+        locked = true
+        return {
+          write: (data) => (stuck ? Promise.reject(new Error('jammed')) : pause(15).then(() => void writes.push(data))),
+          releaseLock: () => void (locked = false),
+          abort: () => Promise.resolve(),
+        }
+      },
+    },
+    close: async () => {},
+  }
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { serial: { requestPort: async () => port, getPorts: async () => [port] } } })
+  const host = printHost()
+  try {
+    assert.equal((await printerBridge.connectSerialPrinter(9600)).ok, true)
+    const order = openCheck()
+    const drawer = printerBridge.kickCashDrawer()
+    const slip = await printer.printOrderReceipt(order)
+    assert.deepEqual([slip.ok, slip.via], [true, 'direct'])
+    assert.deepEqual((await drawer).sent, true)
+    assert.equal(writes.length, 2)
+    assert.deepEqual([...writes[0]], [0x1b, 0x70, 0x00, 0x19, 0xfa], 'the drawer first')
+    assert.ok(writes[1].length > 100, 'then the receipt')
+    assert.equal(host.printed.length, 0, 'nothing goes to the Windows printer')
+
+    const said = await printer.printDrawerSlip('No sale', 'Chloe')
+    assert.deepEqual(said, { success: true, message: 'Drawer opened' })
+    assert.equal(writes.length, 2, 'the drawer was opened a moment ago: it is not opened twice')
+
+    // A failed slip goes to the Windows printer and does not block the next one.
+    stuck = true
+    assert.equal((await printer.printOrderReceipt(order)).via, 'browser')
+    stuck = false
+    assert.equal((await printer.printOrderReceipt(order)).via, 'direct')
+  } finally {
+    await printerBridge.disconnectDirectPrinter()
+    await pause(20)
+    host.stop()
+    if (before) Object.defineProperty(globalThis, 'navigator', before)
+    else delete globalThis.navigator
+  }
+})
+
+await test('the payment lines on a receipt minus the change always make the total', () => {
+  const sale = openCheck()
+  const paidLines = (payment, opts) => {
+    const order = { ...sale, payment: { ...sale.payment, status: 'paid', total: 990, ...payment } }
+    const rows = receiptDoc.customerReceiptDoc(order, { business: shopBiz, ...opts }).filter((b) => b.t === 'row')
+    const of = (name) => rows.filter((r) => r.left === name).map((r) => Math.round(parseFloat(r.right) * 100))
+    const sum = (list) => list.reduce((n, v) => n + v, 0)
+    assert.equal(sum([...of('Card'), ...of('Cash'), ...of('Payment link')]) - sum(of('Change')), 990)
+    return { card: of('Card'), cash: of('Cash') }
+  }
+  paidLines({ method: 'cash' }, { cashTendered: 2000, changeDue: 1010 })
+  const split = { method: 'split', splitDetails: [{ method: 'card', amount: 500 }, { method: 'cash', amount: 490 }] }
+  assert.deepEqual(paidLines(split, { cashTendered: 1000, changeDue: 510 }), { card: [500], cash: [1000] })
+  assert.deepEqual(paidLines(split, {}), { card: [500], cash: [490] }, 'a reprint shows what was kept')
+  const twoCash = { method: 'split', splitDetails: [{ method: 'cash', amount: 500 }, { method: 'cash', amount: 490 }] }
+  assert.deepEqual(paidLines(twoCash, { cashTendered: 1000, changeDue: 10 }).cash, [1000])
+})
+
+await test('the back office daily report prints: shop address, refunds listed, VAT only when registered', () => {
+  const base = openCheck()
+  const paid = (id, payment) => ({ ...base, id, shortId: `JS-T-${id}`, payment: { ...base.payment, status: 'paid', method: 'card', paidAt: new Date().toISOString(), ...payment } })
+  const report = orderStore.generateZReport([
+    paid('1', {}),
+    paid('2', { refundedPence: 150 }),
+    paid('3', { status: 'refunded' }),
+    paid('4', { method: 'complimentary' }),
+  ])
+  const text = fits(receiptDoc.zReportDoc(report, shopBiz))
+  assert.match(text, /HP20 1SN/)
+  assert.match(text, /#JS-T-2 part\s+-1\.50/)
+  assert.match(text, /#JS-T-3 in full/)
+  assert.match(text, /Not VAT-registered/)
+  assert.ok(!/Total VAT/.test(text))
+  const printedTotal = Math.round(parseFloat(text.match(/TAKINGS\s+£(\d+\.\d\d)/)[1]) * 100)
+  assert.equal(printedTotal, report.grandTotal)
+  const withVat = fits(receiptDoc.zReportDoc({ ...report, vatRegistered: true, vatBands: [{ rate: 20, gross: 1200, vat: 200 }], vatStandardAmount: 200 }, shopBiz))
+  assert.match(withVat, /20% on 12\.00\s+2\.00/)
+})
+
+await test('driver cash handed in raises the expected cash, not the takings, and has its own line', async () => {
+  while (tillStore.getCurrentShift()) tillStore.closeTillShift('Cleanup', null)
+  const eod = await load('/src/services/endOfDayReport.ts')
+  assert.equal(driverCash.recordDriverCash('Ali', 500, 'Chloe'), false, 'no till open: nothing is recorded')
+  tillStore.openTillShift('Chloe', 10000)
+  const order = webDelivery({ paymentMethod: 'cash' })
+  const done = orderStore.updateOrderStatus(order.id, 'delivered', { paidBy: 'cash' })
+  assert.equal(done.payment.method, 'cash')
+
+  const build = () => {
+    const shift = tillStore.getCurrentShift()
+    const raw = eod.buildEndOfDayReport({ shift, orders: orderStore.getStoredOrders(), products: menuStore.getProducts(), vatRegistered: false })
+    return { shift, report: driverCash.withDriverCash(raw, shift) }
+  }
+  const first = build()
+  assert.ok(driverCash.driverCashCollected(first.report, first.shift, orderStore.getStoredOrders()).some((x) => x.amount >= done.payment.total))
+
+  assert.equal(driverCash.recordDriverCash('Ali', 700, 'Chloe'), true)
+  assert.equal(driverCash.recordDriverCash('Ali', 300, 'Chloe'), true)
+  tillStore.recordCashFloatAdjustment('pay_in', 2000, 'Coins from the bank', 'Chloe', 'float')
+  const { shift, report } = build()
+  assert.equal(shift.expectedCash, 13000)
+  assert.equal(report.takings.taken, 0)
+  assert.equal(report.drawer.expected, 13000)
+  assert.equal(report.drawer.floatAdjust, 2000, 'the float line is only the float')
+  assert.deepEqual(report.driverCash, [{ driver: 'Ali', amount: 1000 }])
+  const text = fits(receiptDoc.endOfDayDoc(report, shopBiz))
+  assert.match(text, /Cash from driver Ali\s+10\.00/)
+  assert.match(text, /handed in to the till\s+10\.00/)
+  assert.match(text, /All deliveries today/)
+  tillStore.closeTillShift('Chloe', null)
+})
+
+await test('the till report prints refunds made away from the till, and VAT after refunds', async () => {
+  const eod = await load('/src/services/endOfDayReport.ts')
+  tillStore.openTillShift('Chloe', 10000)
+  const r = eod.buildEndOfDayReport({ shift: tillStore.getCurrentShift(), orders: [], products: menuStore.getProducts(), vatRegistered: true })
+  const at = new Date().toISOString()
+  const full = {
+    ...r,
+    sales: { ...r.sales, tax: 417, refunds: 900, refundTax: 150 },
+    refundsAway: [{ at, orderShortId: 'JS-W-12345', amount: 1000, cash: 1000, card: 0, reason: 'Late', staff: 'Owner' }],
+  }
+  const text = fits(receiptDoc.endOfDayDoc(full, shopBiz))
+  assert.match(text, /VAT after refunds\s+2\.67/)
+  assert.match(text, /REFUNDED AWAY FROM THE TILL/)
+  assert.match(text, /#JS-W-12345 cash \(Owner\)\s+-10\.00/)
+  // A report frozen before these were added still prints.
+  const { refundsAway: _a, ...old } = full
+  const oldText = fits(receiptDoc.endOfDayDoc({ ...old, sales: { ...old.sales, refundTax: undefined } }, shopBiz))
+  assert.ok(!/AWAY|after refunds/.test(oldText))
+  tillStore.closeTillShift('Chloe', null)
+})
+
+await test('polling starts even while the first call to the server hangs', async () => {
+  const mem = createMemoryBackend()
+  let answer
+  mem.state.rpc = () => new Promise((r) => (answer = () => r({ ok: true, data: { ok: true } })))
+  const listen = window.addEventListener
+  const heard = []
+  window.addEventListener = (type) => void heard.push(type)
+  try {
+    const starting = cloud.startCloudSync({ backend: mem })
+    assert.ok(heard.includes('online'), 'ready to sync before the server has answered')
+    answer()
+    await starting
+  } finally {
+    cloud.stopCloudSync()
+    window.addEventListener = listen
+  }
+})
+
+// --- Back office ---------------------------------------------------------------
+const adminForms = await load('/src/pages/admin/components/adminForms.ts')
+const photoUpload = await load('/src/pages/admin/components/photoUpload.ts')
+const orderLabels = await load('/src/pages/admin/components/orderLabels.ts')
+
+await test('back office amounts are read as typed, and only changed delivery settings are saved', () => {
+  assert.equal(adminForms.parsePounds('2.75'), 275)
+  assert.equal(adminForms.parsePounds('10'), 1000)
+  assert.equal(adminForms.parsePounds('£1,000.50'), 100050)
+  for (const bad of ['', '-1', 'abc', '1.2.3', 'NaN']) assert.equal(adminForms.parsePounds(bad), null, bad)
+
+  const saved = {
+    deliveryFeePence: 400, freeDeliveryThresholdPence: 2500, minOrderPence: 1000, deliveryRadiusMetres: 5000,
+    orderingPausedTitle: 'Paused', orderingPausedMessage: 'Back soon', isOnlineOrderingEnabled: true,
+  }
+  const form = adminForms.deliveryFormFrom(saved)
+  assert.deepEqual(adminForms.readDeliveryForm(form, saved).changes, {}, 'an untouched form changes nothing')
+  assert.deepEqual(adminForms.readDeliveryForm({ ...form, fee: '2.75' }, saved).changes, { deliveryFeePence: 275 })
+  assert.deepEqual(adminForms.readDeliveryForm({ ...form, radiusKm: '0.1' }, saved).changes, { deliveryRadiusMetres: 500 })
+  assert.equal(adminForms.readDeliveryForm({ ...form, freeOver: '' }, saved).ok, false)
+  assert.equal(adminForms.readDeliveryForm({ ...form, pausedTitle: ' ' }, saved).ok, false)
+  const other = { ...form, freeOver: '30.00', fee: '5.00' }
+  const merged = adminForms.reseedDeliveryForm({ ...form, fee: '2.7' }, form, other)
+  assert.equal(merged.fee, '2.7', 'the box being typed in is left alone')
+  assert.equal(merged.freeOver, '30.00')
+})
+
+await test('vouchers: bad amounts are refused, and a courtesy code cannot be guessed from the name', () => {
+  const form = { code: 'team20', type: 'percent', discount: '20', minOrder: '10', description: '' }
+  assert.equal(adminForms.readPromoForm(form).promo.code, 'TEAM20')
+  for (const bad of [{ discount: '-5' }, { discount: '120' }, { discount: '' }, { minOrder: '' }, { code: '' }, { type: 'fixed', discount: '0' }]) {
+    assert.equal(adminForms.readPromoForm({ ...form, ...bad }).ok, false, JSON.stringify(bad))
+  }
+  const a = adminForms.courtesyVoucher("Zoë O'Neil")
+  const b = adminForms.courtesyVoucher("Zoë O'Neil")
+  assert.match(a.code, /^VIP-[A-Z0-9]+-[A-Z0-9]{6}$/)
+  assert.notEqual(a.code, b.code)
+  assert.match(adminForms.courtesyVoucher('李').code, /^VIP-GUEST-/)
+  menuStore.savePromoCode(a)
+  assert.ok(menuStore.getRedeemablePromo(a.code))
+  menuStore.savePromoCode({ ...a, expiresAt: new Date(Date.now() - 1000).toISOString() })
+  assert.equal(menuStore.getRedeemablePromo(a.code), undefined, 'expired')
+  menuStore.deletePromoCode(a.code)
+})
+
+await test('ending a built-in voucher or the Mini Spud offer is not undone by the next read', async () => {
+  menuStore.deletePromoCode('LUNCHDEAL')
+  assert.equal(menuStore.getRedeemablePromo('LUNCHDEAL'), undefined)
+  const ended = menuStore.getPromoCodes().find((p) => p.code === 'LUNCHDEAL')
+  assert.equal(ended.active, false)
+  menuStore.savePromoCode({ ...ended, active: true })
+
+  const { MINI_SPUD_OFFER } = await load('/src/data/menu.ts')
+  const offer = menuStore.getProductById(MINI_SPUD_OFFER.id)
+  menuStore.deleteProduct(MINI_SPUD_OFFER.id)
+  assert.equal(menuStore.getProductById(MINI_SPUD_OFFER.id), undefined)
+  menuStore.saveProduct(menuStore.getProducts()[0])
+  assert.equal(menuStore.getProductById(MINI_SPUD_OFFER.id), undefined, 'still gone after another save')
+  menuStore.saveProduct(offer)
+  assert.ok(menuStore.getProductById(MINI_SPUD_OFFER.id))
+})
+
+await test('restocking through the product editor puts a sold-out item back on sale', () => {
+  const p = menuStore.getProducts().find((x) => x.available && x.category === 'SPUDS')
+  menuStore.adjustProductStock(p.id, 0, 'Test', 'sold out')
+  assert.equal(menuStore.isProductSoldOut(menuStore.getProductById(p.id), {}), true)
+  assert.equal(menuStore.saveProduct({ ...menuStore.getProductById(p.id), stockQuantity: 20 }), true)
+  assert.equal(menuStore.isProductSoldOut(menuStore.getProductById(p.id), {}), false)
+  menuStore.saveProduct({ ...menuStore.getProductById(p.id), available: false })
+  menuStore.saveProduct({ ...menuStore.getProductById(p.id), stockQuantity: 25 })
+  assert.equal(menuStore.getProductById(p.id).available, false, 'taken off sale by hand stays off')
+  menuStore.saveProduct({ ...menuStore.getProductById(p.id), available: true })
+})
+
+await test('resetting the menu keeps stock, vouchers and shop details, and can be undone', () => {
+  const p = menuStore.getProducts().find((x) => x.category === 'SPUDS' && x.available)
+  const settings = menuStore.getStoreSettings()
+  menuStore.adjustProductStock(p.id, 7, 'Test', 'count')
+  menuStore.saveProduct({ ...menuStore.getProductById(p.id), price: p.price + 111 })
+  menuStore.saveProduct({ ...p, id: 'own-dish', name: 'Own dish', barcode: undefined })
+  menuStore.savePromoCode({ code: 'KEEPME', discountPercent: 5, minOrderPence: 0, description: 'x', active: true })
+
+  assert.ok(menuStore.resetMenuToDefaults() > 0)
+  assert.equal(menuStore.getProductById('own-dish'), undefined)
+  assert.notEqual(menuStore.getProductById(p.id).price, p.price + 111)
+  assert.equal(menuStore.getProductById(p.id).stockQuantity, 7)
+  assert.ok(menuStore.getRedeemablePromo('KEEPME'))
+  assert.deepEqual(menuStore.getStoreSettings(), settings)
+
+  assert.ok(menuStore.getMenuBackupTime())
+  assert.equal(menuStore.restoreMenuBackup(), true)
+  assert.ok(menuStore.getProductById('own-dish'))
+  assert.equal(menuStore.getProductById(p.id).price, p.price + 111)
+  assert.equal(menuStore.getMenuBackupTime(), null)
+  menuStore.deleteProduct('own-dish')
+  menuStore.deletePromoCode('KEEPME')
+  menuStore.saveProduct({ ...menuStore.getProductById(p.id), price: p.price, stockQuantity: 45 })
+})
+
+await test('items without a barcode get one each, and a dish listing gluten is never gluten-free', () => {
+  const codes = menuStore.getProducts().map((p) => p.barcode)
+  assert.equal(new Set(codes).size, codes.length)
+  const p = menuStore.getProducts().find((x) => x.category === 'SPUDS')
+  menuStore.saveProduct({ ...p, allergens: ['Gluten'], glutenFree: true, tags: ['Gluten-Free Friendly', 'Popular'] })
+  const saved = menuStore.getProductById(p.id)
+  assert.equal(saved.glutenFree, false)
+  assert.deepEqual(saved.tags, ['Popular'])
+  menuStore.saveProduct(p)
+})
+
+await test('the allergen editor covers all 14 and never mixes up peanuts and nuts', () => {
+  assert.equal(adminForms.ALLERGEN_CHOICES.length, 14)
+  assert.deepEqual(adminForms.toAllergenChoices(['Milk', 'Eggs', 'Peanuts']), ['Dairy', 'Egg', 'Peanuts'])
+  assert.deepEqual(adminForms.toAllergenChoices(['None', 'Gluten']), ['Gluten'])
+  assert.deepEqual(adminForms.toAllergenChoices(['Something else']), ['Something else'], 'unknown text is kept')
+  const list = [{ id: 'cheese', label: 'Cheese' }]
+  assert.match(adminForms.newOptionProblem('Cheese!', list), /already on the list/)
+  assert.ok(adminForms.newOptionProblem('!!!', list))
+  assert.equal(adminForms.newOptionProblem('Chorizo', list), null)
+})
+
+await test('ready-made photos exist, and an uploaded photo is made small or refused', async () => {
+  const { existsSync } = await import('node:fs')
+  for (const preset of photoUpload.IMAGE_PRESETS) assert.ok(existsSync(new URL(`../public${preset.url}`, import.meta.url)), preset.url)
+  const encode = (side, quality) => 'data:image/webp;base64,' + 'A'.repeat(Math.round(side * quality * 300))
+  assert.ok(photoUpload.smallestGoodPhoto(encode).length <= photoUpload.MAX_PHOTO_CHARS)
+  assert.equal(photoUpload.smallestGoodPhoto(() => 'data:image/webp;base64,' + 'A'.repeat(500_000)), null)
+})
+
+await test('the cancel prompt says what goes back, and stops when the sale needs a till', () => {
+  const back = { amount: 1000, cash: 600, card: 400, onTill: true, tillOpenHere: true }
+  assert.match(orderLabels.cancelPrompt('JS-1', back).text, /£6\.00 cash \+ £4\.00 card/)
+  assert.equal(orderLabels.cancelPrompt('JS-1', { ...back, tillOpenHere: false }).ok, false)
+  assert.match(orderLabels.cancelPrompt('JS-1', { ...back, onTill: false }).text, /not recorded on a till/)
+  assert.equal(orderLabels.canCancel({ status: 'out_for_delivery' }), false)
+})
+
+section('🧾 The ticket on the till')
+
+const tillTicket = await load('/src/services/tillTicket.ts')
+const draftTicket = (lines, over = {}) => ({
+  cartLines: lines, customerName: 'Bob', buzzerNumber: '', tableNumber: '', orderType: 'takeaway',
+  discountPercent: 0, discountFixedPence: 0, discountReason: '', tipPence: 0, updatedAt: new Date().toISOString(), ...over,
+})
+
+await test('split by guest: each guest pays their own share, however they pay it', () => {
+  assert.deepEqual(tillTicket.guestShare(1500, 0, 2), { portion: 750, guest: 1, share: 750 })
+  assert.deepEqual(tillTicket.guestShare(1500, 300, 2), { portion: 750, guest: 1, share: 450 }, 'one guest paying in two parts is still guest 1')
+  assert.deepEqual(tillTicket.guestShare(1500, 750, 2), { portion: 750, guest: 2, share: 750 })
+  assert.equal(tillTicket.guestShare(1000, 668, 3).share, 332, 'the last guest pays what is left')
+  assert.equal(tillTicket.guestShare(1500, 500, 0).share, 1000, 'no split: all that is left')
+})
+
+await test('split by item: the fixed discount is shared and adds up to the penny', () => {
+  for (const [fixed, rest, subtotal] of [[100, 333, 1000], [1000, 400, 1000], [55, 999, 1001]]) {
+    const { kept, rest: moved } = tillTicket.splitFixedDiscount(fixed, rest, subtotal)
+    assert.equal(kept + moved, fixed)
+    assert.ok(moved <= rest && kept <= subtotal - rest, 'never more than the goods on either part')
+  }
+  assert.equal(tillTicket.ticketDiscount(1000, 10, 0), 100)
+  assert.equal(tillTicket.ticketDiscount(300, 0, 500), 300)
+})
+
+await test('a part payment survives a reload, on a new ticket and on an open order', () => {
+  const tenders = [{ method: 'card', amount: 500 }]
+  const draft = draftTicket([line(firstSpud(), 2)])
+  tillTicket.savePayment({ tenders, covers: 2 })
+  assert.deepEqual(tillTicket.resumePayment(draft).tenders, tenders)
+  assert.equal(tillTicket.resumePayment(null), null, 'no ticket, nothing to resume')
+
+  const order = sell()
+  const extra = line(firstSpud(), 1)
+  tillTicket.savePayment({ orderId: order.id, tenders, covers: 0, ticket: draftTicket([...order.lines, extra]) })
+  const back = tillTicket.resumePayment(null)
+  assert.equal(back.order.id, order.id)
+  assert.equal(tillTicket.unsentLines(back.ticket.cartLines, back.order).length, 1, 'the item not sent yet is still there')
+
+  orderStore.cancelOrder(order.id, 'On another till')
+  const gone = tillTicket.resumePayment(draft)
+  assert.equal(gone.handBack, 'refund £5.00 on the card machine')
+  assert.equal(gone.tenders.length, 0)
+  assert.equal(gone.ticket, draft)
+  tillTicket.savePayment(null)
+  assert.equal(tillTicket.resumePayment(draft), null)
+})
+
+await test('stock warning comes once, when the ticket passes the count', () => {
+  const p = { ...firstSpud(), stockQuantity: 2 }
+  assert.equal(tillTicket.oversoldWarning(p, 1, 2, {}), null)
+  assert.match(tillTicket.oversoldWarning(p, 2, 3, {}), /^Only 2 /)
+  assert.equal(tillTicket.oversoldWarning(p, 3, 4, {}), null, 'not again on every tap')
+  assert.equal(tillTicket.oversoldWarning(p, 3, 2, {}), null)
+  assert.equal(tillTicket.oversoldWarning({ ...p, stockQuantity: 0 }, 0, 1, { [p.id]: true }), null, 'put back on sale by hand')
+  assert.equal(tillTicket.oversoldWarning({ ...p, stockQuantity: undefined }, 0, 9, {}), null)
+})
+
+await test('a new table or name on an open order is saved, and the customer note is kept', () => {
+  const order = sell({ tableNumber: '7', notes: 'TAKEAWAY • No onions • Table #7', source: 'TILL' })
+  const details = { name: 'Ann', buzzer: '3', table: '9', type: 'eat_in' }
+  assert.equal(tillTicket.saveOrderDetails(order.id, details), true)
+  const saved = orderStore.getOrderById(order.id)
+  assert.equal(saved.customer.name, 'Ann')
+  assert.equal(saved.customer.tableNumber, '9')
+  assert.match(saved.kitchenNotes, /No onions/)
+  assert.match(saved.kitchenNotes, /Table #9/)
+  assert.ok(!/#7/.test(saved.kitchenNotes))
+  assert.equal(tillTicket.orderTypeOf(saved), 'eat_in')
+  assert.equal(tillTicket.withOrderDetails(saved, details), saved, 'nothing changed, nothing written')
+})
+
+await test('a held ticket keeps tip, discount and phone; a full till refuses to hold it', async () => {
+  const held = await load('/src/services/heldTickets.ts')
+  const ticket = {
+    customer: 'Bob', lines: [{ ...line(firstSpud(), 2), base: 500 }], type: 'phone', heldBy: 'Chloe',
+    discountPercent: 10, discountReason: '10% - Regular customer', tipPence: 100, attachedCustomer: { name: 'Bob', phone: '07700 900000', visits: 1, lifetimeSpendPence: 0 },
+  }
+  const t = held.holdTicket(ticket)
+  assert.equal(held.heldTicketTotal(t), 1000)
+  const back = held.takeHeldTicket(t.id)
+  assert.equal(back.attachedCustomer.phone, '07700 900000')
+  assert.equal(back.tipPence, 100)
+  await withFullStorage((k) => k.includes('held_tickets'), () => assert.equal(held.holdTicket(ticket), null))
+  assert.equal(held.getHeldTickets().length, 0)
 })
 
 // ---------------------------------------------------------------------------

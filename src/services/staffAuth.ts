@@ -79,15 +79,37 @@ export async function pairThisDevice(code: string, deviceId: string, name: strin
 // PINs and sessions
 // ---------------------------------------------------------------------------
 
-/** Sign in (openSession) or just identify someone (manager approval, time clock). */
+/** How long the PIN pad waits before it tries the PIN saved on this device instead. */
+const PIN_WAIT_MS = 5000
+
+/**
+ * Sign in (openSession) or just identify someone (manager approval, time clock).
+ * On a line that is connected but dead this answers 'network' after a few
+ * seconds, so the offline PIN is tried instead of the pad hanging.
+ */
 export async function serverCheckPin(pin: string, openSession: boolean): Promise<PinCheckResult> {
   const token = getDeviceToken()
   if (!token) return { ok: false, error: 'device', message: "This device isn't paired with the shop yet. Ask a manager for a pairing code." }
-  return call<{ person: ServerPerson; mustChange: boolean; session: { token: string; expiresAt: string } | null }>('jsp_check_pin', {
+  const asked = call<{ person: ServerPerson; mustChange: boolean; session: { token: string; expiresAt: string } | null }>('jsp_check_pin', {
     p_device: token,
     p_pin: pin.trim(),
     p_open_session: openSession,
   })
+  // Nobody can sign in offline here yet: nothing to fall back to, so let the call run its time.
+  if (!readOffline()?.entries.length) return asked
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const slow = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), PIN_WAIT_MS)
+  })
+  const first = await Promise.race([asked, slow])
+  clearTimeout(timer)
+  if (first) return first
+  // The late answer is ignored; a session it opened would otherwise stay open on the server.
+  void asked.then((late) => {
+    if (late.ok && late.session) void serverSignOut(late.session.token)
+  })
+  return { ok: false, error: 'network', message: NETWORK_MESSAGE }
 }
 
 export function serverSession(sessionToken: string) {

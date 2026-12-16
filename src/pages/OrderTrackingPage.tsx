@@ -7,6 +7,9 @@ import {
   getAllActiveCustomerOrders,
   subscribeOrders,
   cancelOrder,
+  cancelUnsentOrder,
+  promisedTime,
+  refundedPence,
   isCustomerAuthorizedForOrder,
   verifyCustomerOrderAccess,
   addCustomerPlacedOrderId,
@@ -14,15 +17,18 @@ import {
   type Order,
   type OrderStatus,
 } from '../services/orderStore'
-import { lookupOrderOnServer } from '../services/cloudSync'
+import { lookupOrderOnServer, syncNow } from '../services/cloudSync'
 import { getCurrentUser, hasRole, SHOP_FLOOR_ROLES } from '../services/authStore'
 import { lineUnitPrice } from '../hooks/useCart'
 import ThermalReceipt from '../components/ThermalReceipt'
 import { gbp, cx } from '../utils/format'
+import { extrasText, mealText, saladsText, saucesText } from '../utils/lineText'
+import { parseKitchenNotes } from '../utils/kitchenNotes'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
+import { useUploadPending } from '../hooks/useUploadPending'
 
 const STAGES: { key: OrderStatus; label: string; icon: string; desc: string }[] = [
-  { key: 'placed', label: 'Order Placed', icon: '📝', desc: 'Sent to the kitchen — pay the driver on arrival' },
+  { key: 'placed', label: 'Order Placed', icon: '📝', desc: 'Sent to the shop — pay the driver on arrival' },
   { key: 'accepted', label: 'Accepted', icon: '👨‍🍳', desc: 'Kitchen printed your ticket' },
   { key: 'baking', label: 'Baking in Oven', icon: '🔥', desc: 'King Edwards roasting & toppings prepared' },
   { key: 'out_for_delivery', label: 'Out for Delivery', icon: '🛵', desc: 'Courier on the road to your door' },
@@ -30,7 +36,7 @@ const STAGES: { key: OrderStatus; label: string; icon: string; desc: string }[] 
 ]
 
 const PICKUP_STAGES: { key: OrderStatus; label: string; icon: string; desc: string }[] = [
-  { key: 'placed', label: 'Order Placed', icon: '📝', desc: 'Sent to the kitchen — pay at the counter' },
+  { key: 'placed', label: 'Order Placed', icon: '📝', desc: 'Sent to the shop — pay at the counter' },
   { key: 'accepted', label: 'Accepted', icon: '👨‍🍳', desc: 'Kitchen printed your ticket' },
   { key: 'baking', label: 'Baking in Oven', icon: '🔥', desc: 'King Edwards roasting hot' },
   { key: 'ready_for_pickup', label: 'Ready for Collection', icon: '🛍️', desc: 'Waiting at Market Square counter' },
@@ -137,6 +143,32 @@ export default function OrderTrackingPage() {
   const [isReceiptModalOpen, setReceiptModalOpen] = useState(false)
   const [selectedReason, setSelectedReason] = useState(CANCEL_REASONS[0])
   const [cancelBusy, setCancelBusy] = useState(false)
+  const [cancelMessage, setCancelMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  // Still only on this phone? Then nobody at the shop knows about the order yet.
+  const notSent = useUploadPending(order?.id)
+  const [sendState, setSendState] = useState<'idle' | 'trying' | 'failed'>('idle')
+
+  // The "ready at" time counts down, so look at the clock now and then.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 15000)
+    return () => clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    setCancelMessage(null)
+    setSendState('idle')
+  }, [order?.id])
+
+  useEffect(() => {
+    if (!isCancelModalOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setCancelModalOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isCancelModalOpen])
 
   // Post-delivery review state
   const [reviewRating, setReviewRating] = useState<number>(order?.review?.rating || 5)
@@ -287,10 +319,11 @@ export default function OrderTrackingPage() {
           <div className="editorial-card rounded-[28px] p-6 sm:p-8 text-left">
             <form onSubmit={handleLookupOrder} className="space-y-4">
               <div>
-                <label className="block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#5A6560] mb-1.5">
+                <label htmlFor="track-ref" className="block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#5A6560] mb-1.5">
                   Order Number / Reference
                 </label>
                 <input
+                  id="track-ref"
                   type="text"
                   required
                   value={lookupOrderId}
@@ -301,10 +334,11 @@ export default function OrderTrackingPage() {
               </div>
 
               <div>
-                <label className="block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#5A6560] mb-1.5">
+                <label htmlFor="track-verify" className="block font-body text-[10px] font-bold uppercase tracking-[0.18em] text-[#5A6560] mb-1.5">
                   Phone Number or Delivery Postcode
                 </label>
                 <input
+                  id="track-verify"
                   type="text"
                   required
                   value={lookupVerification}
@@ -318,7 +352,7 @@ export default function OrderTrackingPage() {
               </div>
 
               {lookupError && (
-                <p className="rounded-xl bg-rose-50 border border-rose-200 p-3 font-body text-xs font-medium text-rose-700">
+                <p role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-3 font-body text-xs font-medium text-rose-700">
                   {lookupError}
                 </p>
               )}
@@ -375,10 +409,11 @@ export default function OrderTrackingPage() {
           <div className="rounded-3xl border border-ink/10 bg-white p-6 sm:p-8 shadow-xl text-left">
             <form onSubmit={handleVerifyOrder} className="space-y-4">
               <div>
-                <label className="block font-body text-xs font-bold text-ink mb-1.5">
+                <label htmlFor="track-confirm" className="block font-body text-xs font-bold text-ink mb-1.5">
                   Phone Number or Delivery Postcode
                 </label>
                 <input
+                  id="track-confirm"
                   type="text"
                   required
                   value={verificationInput}
@@ -393,7 +428,7 @@ export default function OrderTrackingPage() {
               </div>
 
               {verificationError && (
-                <p className="rounded-xl bg-red-50 border border-red-200 p-3 font-body text-xs font-bold text-red-600">
+                <p role="alert" className="rounded-xl bg-red-50 border border-red-200 p-3 font-body text-xs font-bold text-red-600">
                   {verificationError}
                 </p>
               )}
@@ -433,6 +468,41 @@ export default function OrderTrackingPage() {
   const canCancel = order.status === 'placed'
   const cancelWindowClosed = ['accepted', 'baking', 'quality_check'].includes(order.status)
 
+  // The slot is the headline only until the kitchen starts; then what is happening matters more.
+  const slot = order.isScheduled ? order.scheduledFor || order.estimatedDeliveryTime : ''
+  const promised = promisedTime(order, now)
+  const isReady = order.status === 'ready_for_pickup'
+  const eta = isReady
+    ? { label: 'Your order is', main: 'Ready', sub: 'Collect it at the counter' }
+    : promised
+    ? {
+        label: isDelivery ? 'Arriving about' : 'Ready about',
+        main: promised.minsLeft > 0 ? promised.clock : 'Any minute now',
+        sub: promised.minsLeft > 0 ? `in ${promised.minsLeft} min${promised.minsLeft === 1 ? '' : 's'}` : `Expected ${promised.clock}`,
+      }
+    : order.isScheduled
+    ? { label: isDelivery ? 'Delivery for' : 'Collection for', main: order.scheduleTime || order.estimatedDeliveryTime, sub: order.scheduleDate || 'Pre-order' }
+    : order.status === 'placed'
+    ? { label: isDelivery ? 'Usually arrives in' : 'Usually ready in', main: isDelivery ? '25–35 min' : 'About 15 min', sub: 'once the shop accepts' }
+    : { label: isDelivery ? 'Estimated arrival' : 'Estimated ready', main: order.etaMinutes > 0 ? `About ${order.etaMinutes} min` : 'Soon', sub: 'We are working on it' }
+
+  const refunded = refundedPence(order)
+  const isRefunded = order.payment.status === 'refunded'
+  const refundPlace = isDelivery ? 'by the shop' : 'at the counter'
+  const orderNote = parseKitchenNotes(order.kitchenNotes).note
+  const lines = order.lines || []
+
+  const handleRetrySend = async () => {
+    setSendState('trying')
+    const ok = await syncNow().catch(() => false)
+    setSendState(ok ? 'idle' : 'failed')
+  }
+
+  const openCancel = () => {
+    setCancelMessage(null)
+    setCancelModalOpen(true)
+  }
+
   const handleCopyOrderId = () => {
     navigator.clipboard.writeText(order.shortId)
     setCopied(true)
@@ -441,9 +511,18 @@ export default function OrderTrackingPage() {
 
   const handleExecuteCancel = async () => {
     setCancelBusy(true)
-    cancelOrder(order.id, selectedReason)
-    setCancelBusy(false)
-    setCancelModalOpen(false)
+    try {
+      // A customer's cancellation is checked with the shop, so "cancelled" is only said when it is true.
+      const res = isStaff
+        ? cancelOrder(order.id, selectedReason, { actor: currentUser?.name })
+        : await cancelUnsentOrder(order.id, selectedReason)
+      setCancelMessage({ ok: res.ok, text: res.message })
+    } catch {
+      setCancelMessage({ ok: false, text: `We could not cancel this order. Please call us on ${getBusinessDetails().phone}.` })
+    } finally {
+      setCancelBusy(false)
+      setCancelModalOpen(false)
+    }
   }
 
   return (
@@ -525,15 +604,17 @@ export default function OrderTrackingPage() {
             <div>
               <div className="flex items-center gap-2.5 mb-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5C044]/20 border border-[#F5C044]/40 px-3 py-1 font-body text-[11px] font-black uppercase tracking-wider text-[#F5C044]">
-                  <span className={cx('h-2 w-2 rounded-full', isOffTrack ? 'bg-red-400' : isComplete ? 'bg-emerald-400' : 'bg-[#F5C044] animate-ping')} />
+                  <span className={cx('h-2 w-2 rounded-full', isOffTrack || notSent ? 'bg-red-400' : isComplete ? 'bg-emerald-400' : 'bg-[#F5C044] animate-ping')} />
                   {isCancelled
                     ? 'Order Cancelled'
                     : isFailed
                     ? 'Delivery Attempt Failed'
                     : isComplete
                     ? 'Completed'
-                    : order.isScheduled
-                    ? `📅 Pre-Order (${order.scheduledFor || order.estimatedDeliveryTime})`
+                    : notSent
+                    ? 'Not sent yet'
+                    : slot && !isReady
+                    ? `📅 Pre-Order (${slot})`
                     : isDelivery
                     ? '🛵 Live Delivery in Progress'
                     : '🛍️ Pick Up in Progress'}
@@ -548,8 +629,12 @@ export default function OrderTrackingPage() {
                   ? (order.payment.status === 'refunded' ? 'Order Cancelled & Refunded' : 'Order Cancelled')
                   : isFailed
                   ? 'We couldn’t complete your delivery'
-                  : order.isScheduled
-                  ? `Scheduled for ${order.scheduledFor || order.estimatedDeliveryTime}`
+                  : notSent
+                  ? 'Your order has not reached the shop yet'
+                  : order.status === 'placed'
+                  ? 'Waiting for the shop to accept'
+                  : slot && order.status === 'accepted'
+                  ? `Accepted for ${slot}`
                   : order.status === 'out_for_delivery'
                   ? 'Courier is on the way!'
                   : order.status === 'ready_for_pickup'
@@ -565,9 +650,7 @@ export default function OrderTrackingPage() {
 
               <p className="mt-1 font-body text-sm text-white/70 max-w-xl">
                 {isCancelled
-                  ? (order.payment.status === 'refunded'
-                    ? `Full refund of £${((order.cancellation?.refundAmount || order.payment.total) / 100).toFixed(2)} processed.`
-                    : 'This order was cancelled. No payment was collected.')
+                  ? (isRefunded ? `${gbp(refunded)} was refunded ${refundPlace}.` : 'This order was cancelled. Nothing was charged.')
                   : isFailed
                   ? `Our courier couldn’t hand over your order. Please call the shop on ${getBusinessDetails().phone} and we’ll put it right.`
                   : isDelivery
@@ -577,21 +660,68 @@ export default function OrderTrackingPage() {
             </div>
 
             {/* ETA Countdown Badge — no ETA makes sense once off the happy path */}
-            {!isOffTrack && !isComplete && (
+            {!isOffTrack && !isComplete && !notSent && (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-[#F5C044]/30 bg-white/10 px-6 py-4 backdrop-blur-md shrink-0">
                 <span className="font-body text-[10px] font-bold uppercase tracking-widest text-[#F5C044]">
-                  {order.isScheduled ? 'Scheduled For' : (isDelivery ? 'Estimated Arrival' : 'Estimated Ready In')}
+                  {eta.label}
                 </span>
                 <span className="display text-2xl sm:text-3xl text-white font-bold my-0.5 text-center">
-                  {order.isScheduled ? (order.scheduleTime || order.estimatedDeliveryTime) : (order.etaMinutes > 0 ? `${order.etaMinutes}m` : 'Ready')}
+                  {eta.main}
                 </span>
                 <span className="font-body text-[11px] text-white/70">
-                  {order.isScheduled ? (order.scheduleDate || 'Advance Order') : order.estimatedDeliveryTime}
+                  {eta.sub}
                 </span>
               </div>
             )}
           </div>
         </div>
+
+        {cancelMessage && (
+          <div
+            role="status"
+            className={cx(
+              'mb-8 rounded-3xl border p-5 font-body text-sm font-semibold',
+              cancelMessage.ok ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-red-300 bg-red-50 text-red-800',
+            )}
+          >
+            {cancelMessage.text}
+          </div>
+        )}
+
+        {notSent && (
+          <div role="alert" className="mb-8 rounded-3xl border-2 border-[#F5C044] bg-[#FFF8E6] p-5 sm:p-6 text-ink shadow-lg">
+            <h2 className="display text-xl font-bold">Not sent to the shop yet</h2>
+            <p className="mt-1.5 max-w-2xl font-body text-sm leading-relaxed text-slate-700">
+              We could not reach the shop, so they have not seen your order. It is saved on this phone and we keep trying. Please keep this page open.
+            </p>
+            {sendState === 'failed' && (
+              <p className="mt-2 font-body text-sm font-bold text-red-700">Still no connection to the shop. Check your internet, or call us to order.</p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={handleRetrySend}
+                disabled={sendState === 'trying'}
+                className="rounded-full bg-[#0E291E] px-6 py-3 font-body text-sm font-bold text-white transition hover:bg-[#163829] disabled:opacity-60"
+              >
+                {sendState === 'trying' ? 'Trying…' : 'Try again'}
+              </button>
+              <a
+                href={getBusinessDetails().phoneHref}
+                className="rounded-full border border-[#0E291E]/25 bg-white px-6 py-3 font-body text-sm font-bold text-[#0E291E]"
+              >
+                Call {getBusinessDetails().phone}
+              </a>
+              <button
+                type="button"
+                onClick={openCancel}
+                className="rounded-full border border-red-200 bg-white px-6 py-3 font-body text-sm font-bold text-red-700 hover:bg-red-50"
+              >
+                Cancel order
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* SECURE DELIVERY PIN (OTP) CALLOUT
             Only rendered once a PIN actually exists. It previously fell back to a
@@ -622,7 +752,7 @@ export default function OrderTrackingPage() {
         )}
 
         {/* STORE PICKUP COUNTER PASS & DIRECT STORE NAVIGATION */}
-        {!isDelivery && !isOffTrack && !isComplete && (
+        {!isDelivery && !isOffTrack && !isComplete && !notSent && (
           <div className="rounded-3xl border-2 border-[#F5C044]/50 bg-gradient-to-r from-[#D9A430]/15 via-[#F5C044]/10 to-[#D9A430]/5 p-6 mb-8 shadow-xl space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
@@ -693,32 +823,32 @@ export default function OrderTrackingPage() {
                     ❌
                   </span>
                   <div>
-                    <h2 className="display text-xl text-ink font-bold">Order Declined by Kitchen</h2>
+                    <h2 className="display text-xl text-ink font-bold">Order Cancelled</h2>
                     <span className="font-body text-xs text-steel">
-                      100% Refund processed automatically
+                      {isRefunded ? `Refunded ${refundPlace}` : 'Nothing was charged'}
                     </span>
                   </div>
                 </div>
 
                 <div className="rounded-2xl border border-[#F5C044]/40 bg-[#FAF8F4]/60 p-4 text-xs font-body text-ink space-y-1">
                   <p className="font-bold uppercase tracking-wider text-[#0E291E] text-[10px]">
-                    Kitchen Staff Explanation:
+                    Reason
                   </p>
                   <p className="text-slate-800 text-sm font-medium">
-                    &ldquo;{order.cancellation?.reason || 'Kitchen temporarily unavailable to fulfill this item.'}&rdquo;
+                    {order.cancellation?.reason || 'No reason was given. Please call us if you have any questions.'}
                   </p>
                 </div>
 
-                {order.payment.status === 'refunded' ? (
+                {isRefunded ? (
                   <div className="rounded-2xl border border-emerald-500/30 bg-emerald-50/80 p-4 flex items-center justify-between gap-3 text-xs font-body text-emerald-950">
                     <div>
                       <p className="font-bold text-emerald-900">Refund Summary</p>
                       <p className="text-emerald-800 text-[11px]">
-                        Full £{((order.cancellation?.refundAmount || order.payment.total) / 100).toFixed(2)} refunded.
+                        {gbp(refunded)} was refunded {refundPlace}.
                       </p>
                     </div>
                     <span className="rounded-full bg-emerald-600 px-3 py-1 text-[10px] font-black uppercase text-white shrink-0">
-                      Processed ✓
+                      Refunded
                     </span>
                   </div>
                 ) : (
@@ -831,9 +961,13 @@ export default function OrderTrackingPage() {
                       <div>
                         <p className="font-body text-xs font-bold text-ink">
                           {order.status === 'out_for_delivery'
-                            ? order.etaMinutes > 0
-                              ? `On its way — about ${order.etaMinutes} min${order.etaMinutes === 1 ? '' : 's'} to ${order.customer.postcode}`
-                              : `On its way to ${order.customer.postcode}`
+                            ? promised
+                              ? `On its way to ${order.customer.postcode || 'you'} — ${promised.minsLeft > 0 ? `about ${promised.clock}` : 'any minute now'}`
+                              : `On its way to ${order.customer.postcode || 'you'}`
+                            : notSent
+                            ? 'Not sent to the shop yet'
+                            : order.status === 'placed'
+                            ? 'Waiting for the shop to accept'
                             : isComplete
                             ? 'Order delivered'
                             : order.driver
@@ -882,7 +1016,7 @@ export default function OrderTrackingPage() {
                               isCurrent ? 'text-ink' : isPast ? 'text-ink' : 'text-steel/60'
                             )}
                           >
-                            {stage.label}
+                            {notSent && idx === 0 ? 'Not sent yet' : stage.label}
                           </h3>
                           {isCurrent && (
                             <span className="rounded-full bg-[#F5C044]/20 px-2.5 py-0.5 font-body text-[10px] font-black uppercase tracking-wider text-[#1D5C3E]">
@@ -890,7 +1024,9 @@ export default function OrderTrackingPage() {
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-steel mt-0.5">{stage.desc}</p>
+                        <p className="text-xs text-steel mt-0.5">
+                          {notSent && idx === 0 ? 'Saved on this phone, waiting for a connection to the shop' : stage.desc}
+                        </p>
                       </div>
                     </div>
                   )
@@ -902,7 +1038,7 @@ export default function OrderTrackingPage() {
                 Previously a hardcoded driver was stamped on every delivery order at
                 payment time, so this card always showed a name and phone number even
                 though nobody had accepted the job yet. */}
-            {isDelivery && !order.driver && !isOffTrack && !isComplete && (
+            {isDelivery && !order.driver && !isOffTrack && !isComplete && order.status !== 'placed' && (
               <div className="rounded-3xl border border-ink/10 bg-white p-6 shadow-xl flex items-center gap-4">
                 <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#FAF8F4] text-2xl">
                   🛵
@@ -1132,12 +1268,12 @@ export default function OrderTrackingPage() {
               <div className="flex items-center justify-between border-b border-ink/10 pb-3">
                 <h3 className="display text-base text-ink font-bold">Items in Your Order</h3>
                 <span className="font-mono text-xs font-bold text-steel">
-                  {order.lines.reduce((n, l) => n + l.qty, 0)} items
+                  {lines.reduce((n, l) => n + l.qty, 0)} items
                 </span>
               </div>
 
               <div className="divide-y divide-ink/10">
-                {order.lines.map((line, idx) => (
+                {lines.map((line, idx) => (
                   <div key={idx} className="py-3 flex items-start justify-between gap-2 text-xs">
                     <div>
                       <p className="font-bold text-ink">
@@ -1145,22 +1281,28 @@ export default function OrderTrackingPage() {
                       </p>
                       {line.meal && (
                         <p className="text-[11px] text-[#1D5C3E] font-semibold">
-                          Meal Deal (+{line.mealDrink || 'Drink'}, +{line.mealSnack || 'Crisps'})
+                          Meal Deal: {mealText(line) || 'drink + snack'}
                         </p>
                       )}
-                      {line.extras.length > 0 && (
-                        <p className="text-[11px] text-steel">+ {line.extras.join(', ')}</p>
-                      )}
-                      {line.sauces.length > 0 && (
-                        <p className="text-[11px] text-steel italic">Sauces: {line.sauces.join(', ')}</p>
+                      {extrasText(line) && <p className="text-[11px] text-steel">+ {extrasText(line)}</p>}
+                      {saladsText(line) && <p className="text-[11px] text-steel">Salad: {saladsText(line)}</p>}
+                      {saucesText(line) && <p className="text-[11px] text-steel">Sauces: {saucesText(line)}</p>}
+                      {line.notes && (
+                        <p className="mt-1 rounded-lg bg-[#F5C044]/25 px-2 py-1 text-[11px] font-bold text-ink break-words">Note: {line.notes}</p>
                       )}
                     </div>
                     <span className="font-mono font-bold text-ink shrink-0">
-                      {gbp(lineUnitPrice(line) * line.qty)}
+                      {gbp(lineUnitPrice({ ...line, extras: line.extras || [] }) * line.qty)}
                     </span>
                   </div>
                 ))}
               </div>
+
+              {orderNote && (
+                <p className="rounded-2xl bg-[#F5C044]/25 p-3 font-body text-xs font-bold text-ink break-words">
+                  Your note to the kitchen: {orderNote}
+                </p>
+              )}
 
               {/* PAYMENT BREAKDOWN */}
               <div className="border-t border-ink/10 pt-3 space-y-1.5 font-body text-xs text-steel">
@@ -1194,12 +1336,22 @@ export default function OrderTrackingPage() {
                     <span className="font-mono">-{gbp(order.payment.discount)}</span>
                   </div>
                 )}
+                {refunded > 0 && (
+                  <div className="flex justify-between font-bold text-ink">
+                    <span>Refunded</span>
+                    <span className="font-mono">-{gbp(refunded)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm font-bold text-ink border-t border-ink/10 pt-2">
                   <div>
-                    <span>{order.payment.status === 'paid' ? 'Total Paid' : 'Total Due'}</span>
+                    <span>{order.payment.status === 'paid' ? 'Total Paid' : isRefunded || isCancelled ? 'Order Total' : 'Total Due'}</span>
                     <span className="block text-[10px] text-slate-500 font-normal">
                       {order.payment.status === 'paid'
                         ? 'Payment completed'
+                        : isRefunded
+                        ? `Refunded ${refundPlace}`
+                        : isCancelled
+                        ? 'Nothing was charged'
                         : isDelivery
                         ? 'Pay to courier via card device or cash'
                         : 'Pay at counter upon pickup'}
@@ -1211,7 +1363,7 @@ export default function OrderTrackingPage() {
                       "block text-[10px] font-bold uppercase",
                       order.payment.status === 'paid' ? 'text-emerald-600' : 'text-[#1D5C3E]'
                     )}>
-                      {order.payment.status === 'paid' ? '✓ Paid' : 'Pending Payment'}
+                      {order.payment.status === 'paid' ? '✓ Paid' : isRefunded ? 'Refunded' : isCancelled ? 'Nothing to pay' : 'Pending Payment'}
                     </span>
                   </div>
                 </div>
@@ -1221,7 +1373,7 @@ export default function OrderTrackingPage() {
               {canCancel && !isCancelled && (
                 <button
                   type="button"
-                  onClick={() => setCancelModalOpen(true)}
+                  onClick={openCancel}
                   className="w-full rounded-2xl border border-red-200 bg-red-50 py-2.5 font-body text-xs font-bold text-red-600 hover:bg-red-100 transition"
                 >
                   Cancel Order
@@ -1244,7 +1396,7 @@ export default function OrderTrackingPage() {
                 Call the Just Spuds Market Square kitchen directly for live updates or special instructions:
               </p>
               <p className="font-mono font-bold text-ink text-sm">
-                📞 {getBusinessDetails().phone}
+                <a href={getBusinessDetails().phoneHref}>📞 {getBusinessDetails().phone}</a>
               </p>
             </div>
           </div>
@@ -1253,16 +1405,23 @@ export default function OrderTrackingPage() {
 
       {/* CANCELLATION MODAL */}
       {isCancelModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/60 backdrop-blur-sm">
+        <div
+          className="fixed inset-0 z-[100] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/60 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-title"
+        >
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl text-ink space-y-4">
-            <h3 className="display text-xl">Cancel Your Order?</h3>
+            <h3 id="cancel-title" className="display text-xl">Cancel Your Order?</h3>
             <p className="text-xs text-steel">
-              Because your order is still being prepared, you are eligible for an instant 100% refund of <strong>{gbp(order.payment.total)}</strong>.
+              {order.payment.status === 'paid'
+                ? `You paid ${gbp(order.payment.total - refunded)}. The shop will refund it.`
+                : 'Nothing has been charged, so there is nothing to pay or refund.'}
             </p>
 
             <div className="space-y-2">
               {CANCEL_REASONS.map((r) => (
-                <label key={r} className="flex items-center gap-2 text-xs cursor-pointer">
+                <label key={r} className="flex min-h-[40px] items-center gap-2.5 text-sm cursor-pointer">
                   <input
                     type="radio"
                     name="cancelReason"
@@ -1277,8 +1436,9 @@ export default function OrderTrackingPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
+                autoFocus
                 onClick={() => setCancelModalOpen(false)}
-                className="rounded-xl border border-ink/20 px-4 py-2 text-xs font-bold"
+                className="rounded-xl border border-ink/20 px-5 py-3 text-sm font-bold"
               >
                 Keep Order
               </button>
@@ -1286,9 +1446,9 @@ export default function OrderTrackingPage() {
                 type="button"
                 disabled={cancelBusy}
                 onClick={handleExecuteCancel}
-                className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700"
+                className="rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
               >
-                {cancelBusy ? 'Cancelling...' : 'Confirm Cancellation'}
+                {cancelBusy ? 'Cancelling…' : 'Cancel order'}
               </button>
             </div>
           </div>

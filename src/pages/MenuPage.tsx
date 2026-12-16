@@ -16,6 +16,7 @@ import { getOnlineProducts, isProductSoldOut, subscribeMenu, getCategories } fro
 import { SITE } from '../data/site'
 import { useCart } from '../hooks/useCart'
 import { cx, gbp } from '../utils/format'
+import { isGlutenFreeChoice } from '../utils/allergens'
 import { getMenuStockOverrides, subscribeStock } from '../services/orderStore'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
 
@@ -102,7 +103,7 @@ export default function MenuPage() {
       }
 
       if (activeFilter === 'veg' && !p.vegetarian) return false
-      if (activeFilter === 'gf' && !p.glutenFree) return false
+      if (activeFilter === 'gf' && !isGlutenFreeChoice(p)) return false
       if (activeFilter === 'protein') {
         const protNum = parseInt(p.protein?.replace(/\D/g, '') ?? '0', 10)
         if (protNum < 24) return false
@@ -401,7 +402,7 @@ export default function MenuPage() {
                                       V
                                     </span>
                                   )}
-                                  {p.glutenFree && (
+                                  {isGlutenFreeChoice(p) && (
                                     <span className="rounded-full bg-[#F5C044]/25 px-2 py-0.5 text-[10px] font-bold text-[#0E291E]">
                                       GF
                                     </span>
@@ -480,7 +481,7 @@ export default function MenuPage() {
                                         Veg
                                       </span>
                                     )}
-                                    {p.glutenFree && (
+                                    {isGlutenFreeChoice(p) && (
                                       <span className="rounded-full bg-white/95 px-2.5 py-1 font-editorial text-[10px] font-bold text-[#0E291E] shadow-xs">
                                         GF
                                       </span>
@@ -606,7 +607,7 @@ export default function MenuPage() {
                     Also available on delivery apps
                   </h3>
                   <p className="mt-1 font-editorial text-[13px] text-[#4E5C55]">
-                    Order direct here for best prices, or find us on:
+                    Order direct here, or find us on:
                   </p>
                 </div>
                 <div className="flex items-center gap-2 sm:min-w-[340px]">

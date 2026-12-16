@@ -25,6 +25,7 @@ import {
 } from '../services/terminalLockStore'
 import { isDevicePaired, isServerAuth, subscribeServerAuth } from '../services/serverAuthState'
 import PairDeviceScreen from '../components/PairDeviceScreen'
+import { LOGO_SMALL } from '../data/webpImages'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -268,7 +269,7 @@ export default function LoginPage() {
         {/* CENTER AUTHENTICATION CARD (FITS 100% WITHOUT SCROLLING) */}
         <main className="relative z-10 flex-1 min-h-0 w-full flex items-center justify-center overflow-y-auto py-2">
           {needsPairing ? (
-            <PairDeviceScreen portal="pos" onDone={() => setPaired(true)} />
+            <PairDeviceScreen portal={isDriverTarget ? 'driver' : 'pos'} onDone={() => setPaired(true)} />
           ) : (
           <div className="w-full max-w-sm rounded-3xl border border-[#D9A430]/30 bg-[#0E291E]/95 p-4 sm:p-6 shadow-2xl backdrop-blur-xl flex flex-col justify-center">
             {/* Terminal Title */}
@@ -533,7 +534,7 @@ export default function LoginPage() {
       <div className="editorial-card w-full max-w-md rounded-[32px] p-8 sm:p-10 space-y-6">
         <div className="text-center">
           <img
-            src="/assets/brand/logo.png"
+            src={LOGO_SMALL}
             alt="Just Spuds"
             className="mx-auto mb-4 h-16 w-16 rounded-full object-cover ring-2 ring-[#0E291E]/10 shadow-sm"
           />

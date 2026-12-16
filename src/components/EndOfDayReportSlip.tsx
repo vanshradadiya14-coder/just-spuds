@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { EndOfDayReport, ReportRow } from '../services/endOfDayReport'
 import { getBusinessDetails } from '../services/menuStore'
 import { gbp } from '../utils/format'
-import { printEndOfDayReport } from '../services/receiptPrinter'
+import { printEndOfDayReport, type PrintResult } from '../services/receiptPrinter'
+import { driverCashTotal, type ReportWithDriverCash } from '../services/driverCash'
 
 const dt = (iso?: string) =>
   iso
@@ -69,12 +70,14 @@ function RowsTable({ rows, vat, empty, showShare = true }: { rows: ReportRow[]; 
   )
 }
 
-export function EndOfDayReportSlip({ report }: { report: EndOfDayReport }) {
+export function EndOfDayReportSlip({ report }: { report: ReportWithDriverCash }) {
   const business = getBusinessDetails()
   const r = report
   const vat = r.vatRegistered
   const d = r.drawer
   const isZ = r.kind === 'Z'
+  const driverCash = r.driverCash || []
+  const refundTax = r.sales.refundTax ?? 0
   const balanced = typeof d.variance === 'number' && Math.abs(d.variance) < 1
 
   return (
@@ -103,6 +106,9 @@ export function EndOfDayReportSlip({ report }: { report: EndOfDayReport }) {
         <div className="text-[11px]">
           <Line label="Opening balance (float)" value={gbp(d.float)} />
           {d.floatAdjust !== 0 && <Line label="Withdrawn / deposited" value={signed(d.floatAdjust)} />}
+          {driverCash.map((x) => (
+            <Line key={x.driver} label={`Cash from driver ${x.driver}`} value={`+${gbp(x.amount)}`} />
+          ))}
           {d.petty > 0 && <Line label="Petty cash" value={gbp(-d.petty)} />}
           {d.tipOuts > 0 && <Line label="Cash tip outs" value={gbp(-d.tipOuts)} />}
           <Line label="Cash sales" value={`+${gbp(d.cashSales)}`} />
@@ -148,8 +154,10 @@ export function EndOfDayReportSlip({ report }: { report: EndOfDayReport }) {
       {r.deliveries && (r.deliveries.orders > 0 || r.deliveries.stillOut > 0) && (
         <Section title="Deliveries (paid to driver)">
           <div className="text-[11px]">
+            {!isZ && <p className="font-bold">All deliveries today (whole shop)</p>}
             <Line label={`Delivered & paid (${r.deliveries.orders})`} value={gbp(r.deliveries.total)} bold />
             <Line label="Cash with drivers" value={gbp(r.deliveries.cash)} />
+            {driverCash.length > 0 && <Line label="Handed in to the till" value={gbp(driverCashTotal(driverCash))} />}
             <Line label="Card on driver's machine" value={gbp(r.deliveries.card)} />
             {r.deliveries.stillOut > 0 && <Line label={`Still out / unpaid (${r.deliveries.stillOut})`} value={gbp(r.deliveries.stillOutTotal)} />}
             <p className="mt-0.5">Not in the till above. Drivers hand in the cash at close.</p>
@@ -217,6 +225,23 @@ export function EndOfDayReportSlip({ report }: { report: EndOfDayReport }) {
         )}
       </Section>
 
+      {r.refundsAway && r.refundsAway.length > 0 && (
+        <Section title="Refunded away from the till">
+          <div className="text-[11px]">
+            <p>Not in the drawer figure above.</p>
+            {r.refundsAway.map((f, i) => (
+              <div key={i} className="py-0.5 border-b border-dotted border-gray-400">
+                <Line
+                  label={`${new Date(f.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} #${f.orderShortId} ${f.cash > 0 && f.card > 0 ? 'CASH + CARD' : f.cash > 0 ? 'CASH' : 'CARD'}`}
+                  value={gbp(-f.amount)}
+                />
+                <p>{f.reason} — {f.staff}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
       <Section title="Sales by category">
         <RowsTable rows={r.byCategory} vat={vat} empty="No sales." />
       </Section>
@@ -262,6 +287,8 @@ export function EndOfDayReportSlip({ report }: { report: EndOfDayReport }) {
               </div>
             ))}
             <Line label="Total tax" value={gbp(r.sales.tax)} bold />
+            {vat && refundTax > 0 && <Line label="VAT on refunds" value={gbp(-refundTax)} />}
+            {vat && refundTax > 0 && <Line label="VAT after refunds" value={gbp(r.sales.tax - refundTax)} bold />}
           </div>
         )}
       </Section>
@@ -314,12 +341,12 @@ interface EndOfDayReportModalProps {
 export default function EndOfDayReportModal({ report, onClose, autoPrint = false }: EndOfDayReportModalProps) {
   // Paper gets the compact EPOS-style Z/X read (same layout on the Windows
   // printer and a direct receipt printer); this screen keeps the full report.
-  const [printMsg, setPrintMsg] = useState<string | null>(null)
-  const doPrint = () => void printEndOfDayReport(report).then((r) => setPrintMsg(r.message))
+  const [printed, setPrinted] = useState<PrintResult | null>(null)
+  const doPrint = () => void printEndOfDayReport(report).then(setPrinted)
 
   useEffect(() => {
     if (!autoPrint) return
-    const t = window.setTimeout(() => void printEndOfDayReport(report).then((r) => setPrintMsg(r.message)), 350)
+    const t = window.setTimeout(() => void printEndOfDayReport(report).then(setPrinted), 350)
     return () => window.clearTimeout(t)
   }, [autoPrint, report])
 
@@ -340,7 +367,7 @@ export default function EndOfDayReportModal({ report, onClose, autoPrint = false
             <p className="text-[11px] text-white/50">
               {report.tillName} • Shift #{report.shiftNumber} • {report.sales.transactions} sale{report.sales.transactions === 1 ? '' : 's'} • {gbp(report.takings.taken)} taken
             </p>
-            {printMsg && <p className="text-[11px] font-bold text-emerald-300">✓ {printMsg}</p>}
+            {printed && <p className={`text-[11px] font-bold ${printed.ok ? 'text-emerald-300' : 'text-rose-300'}`}>{printed.ok ? '✓ ' : ''}{printed.message}</p>}
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button

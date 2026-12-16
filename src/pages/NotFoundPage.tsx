@@ -5,6 +5,7 @@ export default function NotFoundPage() {
   useDocumentMeta({
     title: 'Page Not Found',
     description: 'That page doesn’t exist. Browse the Just Spuds Aylesbury menu instead.',
+    noindex: true,
   })
 
   return (

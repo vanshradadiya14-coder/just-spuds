@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { cx, gbp } from '../../../utils/format'
 import { extrasText, mealText, saladsText, saucesText } from '../../../utils/lineText'
-import { type Order } from '../../../services/orderStore'
+import { getStatusChangeBlocker, netPaid, refundedPence, type Order } from '../../../services/orderStore'
 import OrderDetailDrawer from './OrderDetailDrawer'
-import { nextStepLabel, sourceBadge, statusTone } from './orderLabels'
+import { canCancel, getNextStatus, nextStepLabel, OUT_WITH_DRIVER_HINT, sourceBadge, statusTone } from './orderLabels'
 
 interface AdminLiveOrdersProps {
   /** Every order, so the detail drawer can stay open on one that leaves the current filter. */
@@ -211,9 +211,20 @@ export default function AdminLiveOrders({
 
                   <td className="p-4 font-bold text-white">
                     <p className="text-sm">{gbp(ord.payment.total)}</p>
-                    <p className="text-[10px] text-white/50 uppercase">
-                      {ord.payment.status === 'paid' ? 'PAID' : ord.fulfilment === 'delivery' ? 'DRIVER DEVICE' : 'AT COUNTER'}
+                    <p className={cx('text-[10px] uppercase', ord.payment.status === 'refunded' ? 'text-red-300' : 'text-white/50')}>
+                      {ord.payment.status === 'refunded'
+                        ? 'REFUNDED'
+                        : ord.payment.status === 'paid'
+                        ? 'PAID'
+                        : ord.status === 'cancelled'
+                        ? 'NOT CHARGED'
+                        : ord.fulfilment === 'delivery'
+                        ? 'DRIVER DEVICE'
+                        : 'AT COUNTER'}
                     </p>
+                    {ord.payment.status === 'paid' && refundedPence(ord) > 0 && (
+                      <p className="text-[10px] text-red-300">{gbp(refundedPence(ord))} refunded, {gbp(netPaid(ord))} kept</p>
+                    )}
                   </td>
 
                   <td className="p-4 text-right space-x-2 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
@@ -235,7 +246,16 @@ export default function AdminLiveOrders({
                       </button>
                     )}
 
-                    {nextStepLabel(ord) && (
+                    {getNextStatus(ord) && getStatusChangeBlocker(ord, getNextStatus(ord)!) && (
+                      <Link
+                        to="/pos"
+                        title={getStatusChangeBlocker(ord, getNextStatus(ord)!)!}
+                        className="inline-block rounded-lg border border-[#F5C044]/50 bg-[#F5C044]/10 px-2.5 py-1 text-[11px] font-bold text-[#F7CC63] hover:bg-[#F5C044]/25"
+                      >
+                        💷 Take payment on the till
+                      </Link>
+                    )}
+                    {getNextStatus(ord) && !getStatusChangeBlocker(ord, getNextStatus(ord)!) && (
                       <button
                         type="button"
                         onClick={() => handleAdvanceStatus(ord.id)}
@@ -262,7 +282,12 @@ export default function AdminLiveOrders({
                       🖨️
                     </button>
 
-                    {!['cancelled', 'delivered', 'collected'].includes(ord.status) && (
+                    {ord.status === 'out_for_delivery' && (
+                      <span className="inline-block max-w-[150px] whitespace-normal text-left align-middle text-[10px] leading-tight text-white/60">
+                        {OUT_WITH_DRIVER_HINT}
+                      </span>
+                    )}
+                    {canCancel(ord) && (
                       <button
                         type="button"
                         onClick={() => handleRefundCancel(ord.id)}

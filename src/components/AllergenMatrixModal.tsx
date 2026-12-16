@@ -1,6 +1,5 @@
 import { useState, useMemo } from 'react'
-import { getOnlineProducts } from '../services/menuStore'
-import { SPUD_EXTRAS } from '../data/menu'
+import { getBusinessDetails, getExtras, getOnlineProducts } from '../services/menuStore'
 import { gbp } from '../utils/format'
 import { UK_14_ALLERGENS, hasAllergenInfo, isSafeFor, listedAllergens, type AllergenId } from '../utils/allergens'
 
@@ -16,7 +15,9 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
   const [dietaryFilter, setDietaryFilter] = useState<'all' | 'veg' | 'gf' | 'halal'>('all')
   const [activeTab, setActiveTab] = useState<'matrix' | 'disclaimer'>('matrix')
 
-  const products = useMemo(() => getOnlineProducts(), [])
+  // Read again each time it opens: allergens are edited while this page stays up.
+  const products = useMemo(() => (isOpen ? getOnlineProducts() : []), [isOpen])
+  const toppings = useMemo(() => (isOpen ? getExtras() : []), [isOpen])
 
   if (!isOpen) return null
 
@@ -264,7 +265,7 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
                   🥔 Spud Toppings &amp; Extra Fillings Allergen Matrix:
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 pt-2">
-                  {SPUD_EXTRAS.map((ex) => (
+                  {toppings.map((ex) => (
                     <div key={ex.id} className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs text-xs">
                       <div className="flex justify-between font-bold text-ink">
                         <span>{ex.label}</span>
@@ -272,8 +273,8 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
                       </div>
                       <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500">
                         <span>{ex.dietary || 'Standard'}</span>
-                        <span className={ex.allergen === 'None' ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
-                          {ex.allergen || 'None'}
+                        <span className={/^none$/i.test(ex.allergen || '') ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'}>
+                          {ex.allergen || 'Ask staff'}
                         </span>
                       </div>
                     </div>
@@ -320,10 +321,10 @@ export default function AllergenMatrixModal({ isOpen, onClose }: AllergenMatrixM
                   </p>
                 </div>
                 <a
-                  href="tel:+441296423456"
+                  href={getBusinessDetails().phoneHref}
                   className="rounded-full bg-[#F5C044] px-5 py-2.5 font-body text-xs font-bold text-ink hover:bg-[#F7CC63] transition shrink-0"
                 >
-                  📞 Call Store: 01296 423456
+                  📞 Call Store: {getBusinessDetails().phone}
                 </a>
               </div>
             </div>

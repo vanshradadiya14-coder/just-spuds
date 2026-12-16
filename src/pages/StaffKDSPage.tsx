@@ -1,14 +1,25 @@
 import { useScreenAwake } from '../hooks/useScreenAwake'
 import PinInput from '../components/PinInput'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import {
   subscribeOrders,
   updateOrderStatus,
   sendOrderToDrivers,
   cancelOrder,
+  getCancelRefund,
+  getOrderById,
+  getStatusChangeBlocker,
+  undoCompletedOrder,
+  isOnKitchenBoard,
+  getEarlierKitchenOrders,
+  getCompletedToday,
+  splitHeldPreorders,
+  preordersToStart,
+  preorderSlotLabel,
   subscribeStock,
   toggleItemStock,
+  optionStockKey,
   getKitchenPauseState,
   setKitchenPause,
   resumeKitchenOrders,
@@ -17,6 +28,7 @@ import {
   PAUSE_REASON_PRESETS,
   type Order,
   type OrderStatus,
+  type StatusChangeOptions,
   type KitchenPauseState,
 } from '../services/orderStore'
 import {
@@ -29,9 +41,10 @@ import {
   MANAGEMENT_ROLES,
   type AuthUser,
 } from '../services/authStore'
-import { getProducts, subscribeMenu } from '../services/menuStore'
+import { getProducts, getSauces, isProductSoldOut, subscribeMenu } from '../services/menuStore'
 import {
   dismissOrderAlert,
+  previewAlertSound,
   subscribeAlertSoundState,
   subscribeOrderAlerts,
   type AlertSoundState,
@@ -39,9 +52,12 @@ import {
 } from '../services/alertSoundBus'
 import { startOnlineOrderAlertWatcher } from '../services/orderAlerts'
 import { getTillSettings, subscribeTillSettings, updateTillSettings, type TillSettings } from '../services/tillStore'
-import { sellPrice, type Product } from '../data/menu'
+import { extrasFor, FRESH_SALAD_OPTIONS, sellPrice, type Option, type Product } from '../data/menu'
 import TicketCard from './staff/TicketCard'
 import AllDayBar from './staff/AllDayBar'
+import KitchenClock from './staff/KitchenClock'
+import { CompletedOrders, EarlierOrders, LaterOrders } from './staff/KitchenStrips'
+import { newExtraItems, oldestFirst } from './staff/kitchenBoard'
 import ThermalReceipt from '../components/ThermalReceipt'
 import { printKitchenTicket } from '../services/receiptPrinter'
 import { restoreDirectPrinter } from '../services/printerBridge'
@@ -59,6 +75,9 @@ import { KITCHEN_STATIONS, stationForLine, type KitchenStation } from '../utils/
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { getLocalDeviceName, isKitchenScreenDevice } from '../services/terminalLockStore'
+import { subscribeSyncStatus } from '../services/cloudSync'
+import { subscribeStorageFull } from '../services/sync/storageSpace'
+
 type StaffTab = 'active' | 'new' | 'baking' | 'dispatched' | 'completed' | 'stock'
 
 const REJECTION_REASON_PRESETS = [
@@ -67,6 +86,7 @@ const REJECTION_REASON_PRESETS = [
   { id: 'rush_overload', label: '⏰ Kitchen at peak capacity (cannot fulfill in time)', defaultText: 'Kitchen is currently experiencing an extreme rush and cannot prepare your order to quality standard.' },
   { id: 'outside_radius', label: '🏠 Delivery address outside delivery radius', defaultText: 'Delivery address is outside our safe hot delivery perimeter in Aylesbury.' },
   { id: 'closing_early', label: '🚫 Store closing early for maintenance', defaultText: 'Kitchen is closing early for scheduled oven cleaning and maintenance.' },
+  { id: 'not_collected', label: 'Never collected', defaultText: 'Your order was not collected, so it has been cancelled.' },
   { id: 'custom', label: '📝 Other / Custom Reason', defaultText: '' },
 ]
 
@@ -93,6 +113,7 @@ export default function StaffKDSPage() {
   const [tillSettings, setTillSettings] = useState<TillSettings>(() => getTillSettings())
   const [isSoundSettingsOpen, setIsSoundSettingsOpen] = useState(false)
   const [isMoreOpen, setIsMoreOpen] = useState(false)
+  const [showFilters, setShowFilters] = useState(false)
   const moreButtonRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!isMoreOpen) return
@@ -117,6 +138,17 @@ export default function StaffKDSPage() {
   const [rejectingOrder, setRejectingOrder] = useState<Order | null>(null)
   const [rejectionPresetId, setRejectionPresetId] = useState<string>(REJECTION_REASON_PRESETS[0].id)
   const [customRejectionText, setCustomRejectionText] = useState<string>(REJECTION_REASON_PRESETS[0].defaultText)
+  const [rejectionError, setRejectionError] = useState('')
+
+  /** Short message at the bottom of the screen; `undoId` adds an Undo button for the order just completed. */
+  const [notice, setNotice] = useState<{ text: string; undoId?: string } | null>(null)
+  useEffect(() => {
+    if (!notice) return
+    const t = setTimeout(() => setNotice(null), 12_000)
+    return () => clearTimeout(t)
+  }, [notice])
+  const [storageFull, setStorageFull] = useState(false)
+  const [unpaired, setUnpaired] = useState(false)
 
   useEffect(() => {
     const unsub = subscribeMenu(() => {
@@ -131,7 +163,8 @@ export default function StaffKDSPage() {
 
   // Thermal receipt modal state
   const [printingOrder, setPrintingOrder] = useState<Order | null>(null)
-  const [currentTime, setCurrentTime] = useState(new Date())
+  // The board's clock: holds end and days change by it. The tickets count their own seconds.
+  const [now, setNow] = useState(() => new Date())
   const { supported: canFullscreen, isFullscreen, toggle: toggleFullScreen } = useFullscreen()
 
   useEffect(() => {
@@ -144,7 +177,9 @@ export default function StaffKDSPage() {
     const unsubSound = subscribeAlertSoundState(setSoundState)
     const unsubTill = subscribeTillSettings(setTillSettings)
     const unsubStock = subscribeStock(setStockOverrides)
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000)
+    const unsubStorage = subscribeStorageFull(setStorageFull)
+    const unsubSync = subscribeSyncStatus((s) => setUnpaired(s.unpaired))
+    const timer = setInterval(() => setNow(new Date()), 15_000)
     void restoreDirectPrinter()
     return () => {
       unsubAuth()
@@ -155,6 +190,8 @@ export default function StaffKDSPage() {
       unsubAlerts()
       unsubSound()
       unsubTill()
+      unsubStorage()
+      unsubSync()
       clearInterval(timer)
     }
   }, [])
@@ -169,8 +206,43 @@ export default function StaffKDSPage() {
     }
   }, [alerts.length])
 
-  const handleAcceptAlert = (order: Order, print: boolean) => {
-    const accepted = updateOrderStatus(order.id, 'accepted')
+  // Ring once when a pre-order has to be started, and when the till adds items to a ticket that is already here.
+  const heldRef = useRef<Set<string> | null>(null)
+  const extrasRef = useRef<Map<string, number> | null>(null)
+  useEffect(() => {
+    if (orders.length === 0) return
+    const { held, start } = preordersToStart(heldRef.current, orders, now)
+    const { seen, added } = newExtraItems(extrasRef.current, orders)
+    heldRef.current = held
+    extrasRef.current = seen
+    if (start.length === 0 && added.length === 0) return
+    if (tillSettings.soundAlerts) previewAlertSound()
+    setNotice({
+      text: [
+        ...start.map((o) => `Start pre-order #${o.shortId} now, for ${preorderSlotLabel(o, now)}.`),
+        ...added.map((o) => `Extra items added to #${o.shortId}.`),
+      ].join(' '),
+    })
+  }, [orders, now, tillSettings.soundAlerts])
+
+  /** Changes an order and says so when it did not happen. */
+  const changeStatus = (orderId: string, next: OrderStatus, options?: StatusChangeOptions): Order | undefined => {
+    const changed = updateOrderStatus(orderId, next, options)
+    if (!changed) {
+      const current = getOrderById(orderId)
+      setNotice({
+        text: current
+          ? `#${current.shortId}: ${getStatusChangeBlocker(current, next) || 'Not saved. This device may be out of storage space. Try again, or tell the manager.'}`
+          : 'This order is no longer on this device.',
+      })
+    }
+    return changed
+  }
+
+  const handleAcceptAlert = (order: Order, print: boolean, readyInMins?: number) => {
+    const accepted = changeStatus(order.id, 'accepted', { readyInMins })
+    // Not saved: it is still waiting, so keep ringing.
+    if (!accepted && getOrderById(order.id)?.status === 'placed') return
     dismissOrderAlert(order.id)
     // Straight to the printer — the ticket, not a preview to click through.
     if (print && accepted) void printKitchenTicket(accepted)
@@ -193,13 +265,16 @@ export default function StaffKDSPage() {
     }
   }
 
-  const handleStatusChange = (orderId: string, nextStatus: OrderStatus) => {
-    updateOrderStatus(orderId, nextStatus)
+  const handleStatusChange = (orderId: string, nextStatus: OrderStatus, options?: StatusChangeOptions) => {
+    const changed = changeStatus(orderId, nextStatus, options)
+    if (changed && (nextStatus === 'delivered' || nextStatus === 'collected')) {
+      setNotice({ text: `#${changed.shortId} marked as done.`, undoId: changed.id })
+    }
   }
 
-  const handleStockToggle = (productId: string, current: boolean) => {
-    toggleItemStock(productId, !current)
-    setStockOverrides((prev) => ({ ...prev, [productId]: !current }))
+  const handleUndoDone = (orderId: string) => {
+    const back = undoCompletedOrder(orderId, user?.name || 'Kitchen')
+    setNotice({ text: back ? `#${back.shortId} is back on the screen.` : 'Could not undo. Find the order under Completed.' })
   }
 
   const handleOpenPauseModal = () => {
@@ -238,10 +313,20 @@ export default function StaffKDSPage() {
     resumeKitchenOrders()
   }
 
-  const handleOpenRejectModal = (order: Order) => {
+  /** Money already taken goes back over the till, by a manager. Null = this order can be declined here. */
+  const paidRefusal = (order: Order) =>
+    getCancelRefund(order).amount > 0 ? `#${order.shortId} is paid. Refund it on the till (Orders), then it can be cancelled.` : null
+
+  const handleOpenRejectModal = (shown: Order) => {
+    const order = getOrderById(shown.id) || shown
+    const refusal = paidRefusal(order)
+    if (refusal) {
+      setNotice({ text: refusal })
+      return
+    }
+    setRejectionError('')
     setRejectingOrder(order)
-    setRejectionPresetId(REJECTION_REASON_PRESETS[0].id)
-    setCustomRejectionText(REJECTION_REASON_PRESETS[0].defaultText)
+    handleSelectRejectionPreset(order.status === 'ready_for_pickup' ? 'not_collected' : REJECTION_REASON_PRESETS[0].id)
   }
 
   const handleSelectRejectionPreset = (presetId: string) => {
@@ -257,9 +342,65 @@ export default function StaffKDSPage() {
   const handleConfirmRejection = () => {
     if (!rejectingOrder) return
     const reasonFinal = customRejectionText.trim() || 'Kitchen unavailable to prepare order.'
-    cancelOrder(rejectingOrder.id, reasonFinal)
+    // The till may have taken payment while this was open.
+    const refusal = paidRefusal(getOrderById(rejectingOrder.id) || rejectingOrder)
+    const res = refusal ? { ok: false, message: refusal } : cancelOrder(rejectingOrder.id, reasonFinal, { actor: user?.name || 'Kitchen' })
+    if (!res.ok) {
+      setRejectionError(res.message)
+      return
+    }
+    dismissOrderAlert(rejectingOrder.id)
     setRejectingOrder(null)
+    setNotice({ text: res.message })
   }
+
+  // Filtered & station-routed orders
+  const isSearching = searchQuery.trim() !== ''
+  const isFiltered = stationFilter !== 'all' || channelFilter !== 'all'
+  const filtersOpen = showFilters || isFiltered
+  const { newOrders, bakingOrders, laterOrders, dispatchedOrders, completedOrders, earlierOrders } = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    const filtered = orders.filter((o) => {
+      if (q) {
+        const matchesOrder =
+          o.shortId.toLowerCase().includes(q) ||
+          o.customer.name.toLowerCase().includes(q) ||
+          o.customer.phone.toLowerCase().includes(q) ||
+          (o.customer.postcode || '').toLowerCase().includes(q) ||
+          o.lines.some((l) => l.name.toLowerCase().includes(q))
+        if (!matchesOrder) return false
+      }
+      if (stationFilter !== 'all' && !o.lines.some((l) => stationForLine(l) === stationFilter)) return false
+      if (channelFilter === 'delivery' && o.fulfilment !== 'delivery') return false
+      if (channelFilter === 'pickup' && o.fulfilment !== 'pickup') return false
+      if (channelFilter === 'scheduled' && !o.isScheduled) return false
+      return true
+    })
+    const inColumn = (list: Order[], column: ReturnType<typeof getKDSColumnBucket>) => list.filter((o) => getKDSColumnBucket(o.status) === column)
+    // A search looks through every day; otherwise only today's work is on the board.
+    const board = q ? filtered : filtered.filter((o) => isOnKitchenBoard(o, now))
+    const cooking = inColumn(board, 'cooking')
+    const { live, later } = q ? { live: cooking, later: [] } : splitHeldPreorders(cooking, now)
+    return {
+      newOrders: oldestFirst(inColumn(board, 'new'), now),
+      bakingOrders: oldestFirst(live, now),
+      laterOrders: later,
+      dispatchedOrders: oldestFirst(inColumn(board, 'dispatch'), now),
+      completedOrders: q ? inColumn(filtered, 'completed') : getCompletedToday(filtered, now),
+      // Not narrowed by the station and channel buttons: nothing may be hidden without a trace.
+      earlierOrders: q ? [] : getEarlierKitchenOrders(orders, now),
+    }
+  }, [orders, now, searchQuery, stationFilter, channelFilter])
+
+  const optionGroups = useMemo(() => {
+    const toppings = new Map<string, Option>()
+    products.forEach((p) => extrasFor(p).forEach((o) => toppings.has(o.id) || toppings.set(o.id, o)))
+    return [
+      { kind: 'extra' as const, label: 'Toppings', options: [...toppings.values()] },
+      { kind: 'sauce' as const, label: 'Sauces', options: getSauces() },
+      { kind: 'salad' as const, label: 'Salads', options: FRESH_SALAD_OPTIONS },
+    ]
+  }, [products])
 
   // A device paired as the kitchen screen opens straight on the orders (like an
   // EPOS / Foodhub kitchen display); anywhere else a staff PIN is needed.
@@ -375,35 +516,20 @@ export default function StaffKDSPage() {
   // Changing a ticket's payment or total is a manager action, not a line cook's.
   const canManualFix = hasRole(user, MANAGEMENT_ROLES)
 
-  // Filtered & station-routed orders
-  const filteredOrders = orders.filter((o) => {
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase()
-      const matchesOrder =
-        o.shortId.toLowerCase().includes(q) ||
-        o.customer.name.toLowerCase().includes(q) ||
-        o.customer.phone.toLowerCase().includes(q) ||
-        (o.customer.postcode || '').toLowerCase().includes(q) ||
-        o.lines.some((l) => l.name.toLowerCase().includes(q))
-      if (!matchesOrder) return false
-    }
-    if (stationFilter !== 'all') {
-      const hasStationItem = o.lines.some((l) => stationForLine(l) === stationFilter)
-      if (!hasStationItem) return false
-    }
-    if (channelFilter === 'delivery' && o.fulfilment !== 'delivery') return false
-    if (channelFilter === 'pickup' && o.fulfilment !== 'pickup') return false
-    if (channelFilter === 'scheduled' && !o.isScheduled) return false
-    return true
-  })
+  const renderTicket = (ord: Order) => (
+    <TicketCard
+      key={ord.id}
+      ord={ord}
+      handleStatusChange={handleStatusChange}
+      handleOpenRejectModal={handleOpenRejectModal}
+      setPrintingOrder={setPrintingOrder}
+      sendOrderToDrivers={sendOrderToDrivers}
+      setFixingOrder={canManualFix ? setFixingOrder : undefined}
+      stationFilter={stationFilter}
+      actor={user?.name || 'Kitchen'}
+    />
+  )
 
-  // Active counts using canonical KDS column buckets
-  const newOrders = filteredOrders.filter((o) => getKDSColumnBucket(o.status) === 'new')
-  const bakingOrders = filteredOrders.filter((o) => getKDSColumnBucket(o.status) === 'cooking')
-  const dispatchedOrders = filteredOrders.filter((o) => getKDSColumnBucket(o.status) === 'dispatch')
-  const completedOrders = filteredOrders.filter((o) => getKDSColumnBucket(o.status) === 'completed')
-
-  // Filter list
   return (
     // overflow-x-clip (not overflow-hidden) so the sticky column headings keep working.
     <div className="relative min-h-screen bg-portal-dark text-slate-100 pb-20 pt-3 sm:pt-5 overflow-x-clip">
@@ -418,32 +544,18 @@ export default function StaffKDSPage() {
               👨‍🍳
             </span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h1 className="display text-lg sm:text-2xl text-white font-bold tracking-wide">
-                  <span className="hidden 2xl:inline">JUST SPUDS &bull; </span>KITCHEN DISPLAY
-                </h1>
-                {hasRole(user, MANAGEMENT_ROLES) ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#D9A430]/20 border border-[#D9A430]/40 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#F7CC63]">
-                    👑 Store Manager
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-400">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    👨‍🍳 {!user ? 'Kitchen screen' : user.role === 'KITCHEN_STAFF' ? 'Kitchen' : user.role === 'CASHIER' ? 'Cashier' : 'Staff'}
-                  </span>
-                )}
-              </div>
+              <h1 className="display text-lg sm:text-xl text-white font-bold">Kitchen</h1>
               <p className="font-body text-xs text-white/60">
-                {user ? <>Signed in: <strong>{user.name}</strong></> : <>Kitchen screen &bull; {getLocalDeviceName()}</>}
+                {user ? <>Signed in: <strong>{user.name}</strong></> : <>{getLocalDeviceName()}</>}
               </p>
             </div>
           </div>
 
           {/* Header Action Tools — the everyday ones; the rest sit under "More". */}
-          <div className="flex flex-wrap items-center gap-2 lg:justify-end [&>*]:shrink-0">
+          <div className="flex flex-wrap items-center gap-2 lg:justify-end [&>*]:shrink-0 [&_button]:min-h-[44px]">
             {/* Live Clock */}
-            <div className="hidden sm:block rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs font-bold text-[#F7CC63]">
-              🕒 {currentTime.toLocaleTimeString()}
+            <div className="hidden xl:block rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-xs font-bold text-[#F7CC63]">
+              🕒 <KitchenClock />
             </div>
 
             <SyncStatusPill />
@@ -571,6 +683,17 @@ export default function StaffKDSPage() {
           </div>
         </div>
 
+        {storageFull && (
+          <div role="alert" className="mb-4 rounded-2xl border-2 border-red-400 bg-red-700 p-4 font-body text-sm font-bold text-white">
+            This device is out of storage space. New orders may not save. Tell the manager.
+          </div>
+        )}
+        {unpaired && (
+          <div role="alert" className="mb-4 rounded-2xl border-2 border-[#F5C044] bg-[#163829] p-4 font-body text-sm font-bold text-white">
+            This device is not paired. Orders are kept here until a manager pairs it again.
+          </div>
+        )}
+
         {/* ACTIVE KITCHEN PAUSE ALERT BANNER */}
         {kitchenPause.isPaused && (
           <div className="mb-5 rounded-2xl border border-rose-500/50 bg-gradient-to-r from-rose-950 via-[#0E291E] to-rose-950 p-4 shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-3 animate-fade-in">
@@ -610,100 +733,109 @@ export default function StaffKDSPage() {
 
         {/* KITCHEN KANBAN BOARD */}
         <div className="flex flex-col flex-1 min-h-0">
-          {/* Top Control Bar */}
-          <div className="flex flex-col gap-3 border-b border-white/10 pb-4 mb-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <h2 className="text-xl font-display font-bold text-white whitespace-nowrap">Live Kitchen Flow</h2>
-                <div className="flex items-center gap-2 whitespace-nowrap">
-                  <span className="h-3 w-3 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span className="text-xs text-white/60 font-body uppercase tracking-wider font-bold">Live Sync</span>
-                </div>
-              </div>
-
-              <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:flex-1 sm:justify-end">
-                <div className="relative flex-1 sm:flex-none sm:w-64 min-w-0">
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search order #, customer, item..."
-                    className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      className="absolute right-3 top-2 text-white/50 hover:text-white text-xs"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab(activeTab === 'stock' ? 'active' : 'stock')}
-                  className={cx(
-                    'shrink-0 whitespace-nowrap rounded-xl px-4 py-2 font-body text-xs font-black uppercase tracking-wider transition shadow-glow',
-                    activeTab === 'stock' ? 'bg-[#F5C044] text-ink' : 'bg-white/10 text-white hover:bg-white/20'
-                  )}
-                >
-                  📦 86 Items / Stock
-                </button>
-              </div>
-            </div>
-
-            {/* Station Routing & Channel Filters */}
-            {activeTab !== 'stock' && (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Kitchen station filter">
-                  {KITCHEN_STATIONS.map((st) => (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => setStationFilter(st.id)}
-                      className={cx(
-                        'rounded-xl border px-3 py-1.5 font-body text-xs font-bold transition flex items-center gap-1.5',
-                        stationFilter === st.id
-                          ? 'border-[#F5C044] bg-[#F5C044] text-ink font-black shadow'
-                          : 'border-white/10 bg-white/5 text-white/75 hover:bg-white/10 hover:text-white'
-                      )}
-                    >
-                      <span>{st.icon}</span>
-                      <span>{st.label}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Fulfilment channel filter">
-                  {(
-                    [
-                      { id: 'all', label: 'All Channels' },
-                      { id: 'delivery', label: '🛵 Delivery' },
-                      { id: 'pickup', label: '🛍️ Pick Up' },
-                      { id: 'scheduled', label: '📅 Pre-Orders' },
-                    ] as const
-                  ).map((ch) => (
-                    <button
-                      key={ch.id}
-                      type="button"
-                      onClick={() => setChannelFilter(ch.id)}
-                      className={cx(
-                        'rounded-xl border px-3 py-1.5 font-body text-[11px] font-bold transition',
-                        channelFilter === ch.id
-                          ? 'border-emerald-400 bg-emerald-400/20 text-emerald-200 font-black'
-                          : 'border-white/10 bg-white/5 text-white/60 hover:bg-white/10 hover:text-white'
-                      )}
-                    >
-                      {ch.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
+          {/* One row. The filters stay folded away unless one is on, so nobody works from a half-hidden board. */}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-expanded={filtersOpen}
+              className="min-h-[44px] rounded-xl border border-white/20 bg-white/5 px-4 font-body text-xs font-bold text-white hover:bg-white/10"
+            >
+              Filter
+            </button>
+            {isFiltered && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStationFilter('all')
+                  setChannelFilter('all')
+                }}
+                className="min-h-[44px] rounded-xl bg-[#F5C044] px-4 font-body text-xs font-black text-ink hover:bg-[#F7CC63]"
+              >
+                Some orders are hidden. Show all
+              </button>
             )}
+            <div className="relative ml-auto min-w-0 flex-1 sm:w-64 sm:flex-none">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Find an order, name or item"
+                aria-label="Find an order"
+                className="w-full min-h-[44px] rounded-xl border border-white/20 bg-white/10 pl-4 pr-12 font-body text-sm text-white placeholder:text-white/60 focus:border-[#F5C044] focus:outline-none"
+              />
+              {searchQuery && (
+                <button type="button" onClick={() => setSearchQuery('')} aria-label="Clear search" className="absolute inset-y-0 right-0 w-11 text-sm text-white/70 hover:text-white">
+                  ✕
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab(activeTab === 'stock' ? 'active' : 'stock')}
+              className={cx(
+                'min-h-[44px] shrink-0 whitespace-nowrap rounded-xl px-4 font-body text-xs font-bold transition',
+                activeTab === 'stock' ? 'bg-[#F5C044] text-ink' : 'border border-white/20 bg-white/5 text-white hover:bg-white/10',
+              )}
+            >
+              {activeTab === 'stock' ? 'Back to orders' : 'Sold out / Stock'}
+            </button>
           </div>
 
-          {activeTab !== 'stock' && <AllDayBar orders={filteredOrders} stationFilter={stationFilter} />}
+          {activeTab !== 'stock' && filtersOpen && (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Kitchen station">
+                {KITCHEN_STATIONS.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setStationFilter(st.id)}
+                    aria-pressed={stationFilter === st.id}
+                    className={cx(
+                      'min-h-[44px] rounded-xl border px-3 font-body text-xs font-bold transition',
+                      stationFilter === st.id ? 'border-[#F5C044] bg-[#F5C044] text-ink' : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/10',
+                    )}
+                  >
+                    {st.icon} {st.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Kind of order">
+                {(
+                  [
+                    { id: 'all', label: 'All orders' },
+                    { id: 'delivery', label: 'Delivery' },
+                    { id: 'pickup', label: 'Pick up' },
+                    { id: 'scheduled', label: 'Pre-orders' },
+                  ] as const
+                ).map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => setChannelFilter(ch.id)}
+                    aria-pressed={channelFilter === ch.id}
+                    className={cx(
+                      'min-h-[44px] rounded-xl border px-3 font-body text-xs font-bold transition',
+                      channelFilter === ch.id ? 'border-[#F5C044] bg-[#F5C044] text-ink' : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/10',
+                    )}
+                  >
+                    {ch.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab !== 'stock' && (
+            <>
+              {/* Held pre-orders have their own line below. */}
+              <AllDayBar orders={[...newOrders, ...bakingOrders]} stationFilter={stationFilter} />
+              <div className="flex flex-wrap items-start gap-x-3">
+                <LaterOrders orders={laterOrders} now={now} renderCard={renderTicket} />
+                <EarlierOrders orders={earlierOrders} actor={user?.name || 'Kitchen'} renderCard={renderTicket} />
+              </div>
+            </>
+          )}
 
           {activeTab === 'stock' ? (
             /* TAB: STOCK AVAILABILITY */
@@ -711,13 +843,13 @@ export default function StaffKDSPage() {
               <div className="border-b border-white/10 pb-4">
                 <h2 className="display text-xl text-white">Kitchen Stock &amp; Ingredient Availability</h2>
                 <p className="font-body text-xs text-white/60 mt-0.5">
-                  Toggle items on/off. Sold out items instantly update across customer apps in real-time.
+                  Tap to take an item off sale or put it back. The website and every till follow straight away.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                 {products.map((product) => {
-                  const isOutOfStock = stockOverrides[product.id] === false
+                  const isOutOfStock = isProductSoldOut(product, stockOverrides)
                   return (
                     <div
                       key={product.id}
@@ -735,9 +867,9 @@ export default function StaffKDSPage() {
 
                       <button
                         type="button"
-                        onClick={() => handleStockToggle(product.id, !isOutOfStock)}
+                        onClick={() => toggleItemStock(product.id, isOutOfStock)}
                         className={cx(
-                          'rounded-xl px-3 py-1.5 font-body text-[10px] font-black uppercase tracking-wider transition',
+                          'min-h-[44px] shrink-0 rounded-xl px-3 font-body text-[11px] font-black uppercase tracking-wider transition',
                           isOutOfStock
                             ? 'bg-red-500 text-white shadow'
                             : 'bg-emerald-500 text-slate-950'
@@ -749,90 +881,83 @@ export default function StaffKDSPage() {
                   )
                 })}
               </div>
+
+              {optionGroups.map((group) => (
+                <div key={group.kind}>
+                  <h3 className="mb-2 font-body text-sm font-black text-[#F7CC63]">{group.label}</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {group.options.map((o) => {
+                      const key = optionStockKey(group.kind, o.id)
+                      const soldOut = stockOverrides[key] === false
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => toggleItemStock(key, soldOut)}
+                          aria-pressed={soldOut}
+                          className={cx(
+                            'min-h-[44px] rounded-xl border px-3 font-body text-xs font-bold transition',
+                            soldOut ? 'border-red-400 bg-red-500 text-white' : 'border-white/15 bg-white/5 text-white hover:bg-white/10',
+                          )}
+                        >
+                          {o.label}: {soldOut ? 'Sold out' : 'On sale'}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           ) : (
             /* KANBAN BOARD */
             <div className="flex-1 pb-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 xl:gap-5 items-start">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_minmax(0,0.7fr)] gap-4 items-start">
                 
                 {/* Column 1: NEW / PENDING */}
-                <div className="min-w-0 flex flex-col gap-4 lg:border-r lg:border-white/10 lg:pr-4 xl:pr-5">
+                <div className="min-w-0 flex flex-col gap-4 lg:border-r lg:border-white/10 lg:pr-4">
                   <div className="flex items-center justify-between sticky top-0 bg-[#081A12] py-2 z-10">
                     <h3 className="font-display text-lg font-bold text-[#F5C044] flex items-center gap-2">
-                      📝 New &amp; Pending
+                      New
                     </h3>
-                    <span className="bg-[#F5C044]/20 text-[#F7CC63] rounded-full px-2.5 py-0.5 text-xs font-black">
+                    <span className="bg-[#F5C044]/20 text-[#F7CC63] rounded-full px-3 py-0.5 text-lg font-black tabular-nums">
                       {newOrders.length}
                     </span>
                   </div>
-                  <div className="flex flex-col gap-4 overflow-y-auto pb-8 custom-scrollbar pr-2 flex-1">
-                    {newOrders.map(ord => (
-                      <TicketCard 
-                        key={ord.id} 
-                        ord={ord} 
-                        handleStatusChange={handleStatusChange} 
-                        handleOpenRejectModal={handleOpenRejectModal} 
-                        setPrintingOrder={setPrintingOrder} 
-                        sendOrderToDrivers={sendOrderToDrivers} 
-                        setFixingOrder={canManualFix ? setFixingOrder : undefined}
-                        stationFilter={stationFilter}
-                      />
-                    ))}
-                    {newOrders.length === 0 && <div className="text-center text-white/30 text-xs py-8 font-body italic border border-dashed border-white/10 rounded-xl">No new tickets</div>}
+                  <div className="flex flex-col gap-4 pb-8 flex-1">
+                    {newOrders.map(renderTicket)}
+                    {newOrders.length === 0 && <div className="text-center text-white/60 text-sm py-8 font-body border border-dashed border-white/10 rounded-xl">No new orders</div>}
                   </div>
                 </div>
 
                 {/* Column 2: IN PREP / OVEN */}
-                <div className="min-w-0 flex flex-col gap-4 lg:border-r lg:border-white/10 lg:pr-4 xl:pr-5">
+                <div className="min-w-0 flex flex-col gap-4 lg:border-r lg:border-white/10 lg:pr-4">
                   <div className="flex items-center justify-between sticky top-0 bg-[#081A12] py-2 z-10">
                     <h3 className="font-display text-lg font-bold text-orange-400 flex items-center gap-2">
-                      🍳 In Oven (Baking)
+                      Cooking
                     </h3>
-                    <span className="bg-orange-400/20 text-orange-300 rounded-full px-2.5 py-0.5 text-xs font-black">
+                    <span className="bg-orange-400/20 text-orange-300 rounded-full px-3 py-0.5 text-lg font-black tabular-nums">
                       {bakingOrders.length}
                     </span>
                   </div>
-                  <div className="flex flex-col gap-4 overflow-y-auto pb-8 custom-scrollbar pr-2 flex-1">
-                    {bakingOrders.map(ord => (
-                      <TicketCard 
-                        key={ord.id} 
-                        ord={ord} 
-                        handleStatusChange={handleStatusChange} 
-                        handleOpenRejectModal={handleOpenRejectModal} 
-                        setPrintingOrder={setPrintingOrder} 
-                        sendOrderToDrivers={sendOrderToDrivers} 
-                        setFixingOrder={canManualFix ? setFixingOrder : undefined}
-                        stationFilter={stationFilter}
-                      />
-                    ))}
-                    {bakingOrders.length === 0 && <div className="text-center text-white/30 text-xs py-8 font-body italic border border-dashed border-white/10 rounded-xl">Oven is empty</div>}
+                  <div className="flex flex-col gap-4 pb-8 flex-1">
+                    {bakingOrders.map(renderTicket)}
+                    {bakingOrders.length === 0 && <div className="text-center text-white/60 text-sm py-8 font-body border border-dashed border-white/10 rounded-xl">Nothing cooking</div>}
                   </div>
                 </div>
 
                 {/* Column 3: READY / DISPATCH */}
-                <div className="min-w-0 flex flex-col gap-4 lg:border-r lg:border-white/10 lg:pr-4 xl:pr-5">
+                <div className="min-w-0 flex flex-col gap-4 lg:border-r lg:border-white/10 lg:pr-4">
                   <div className="flex items-center justify-between sticky top-0 bg-[#081A12] py-2 z-10">
                     <h3 className="font-display text-lg font-bold text-emerald-400 flex items-center gap-2">
-                      🛵 Ready for Dispatch
+                      Ready
                     </h3>
-                    <span className="bg-emerald-400/20 text-emerald-300 rounded-full px-2.5 py-0.5 text-xs font-black">
+                    <span className="bg-emerald-400/20 text-emerald-300 rounded-full px-3 py-0.5 text-lg font-black tabular-nums">
                       {dispatchedOrders.length}
                     </span>
                   </div>
-                  <div className="flex flex-col gap-4 overflow-y-auto pb-8 custom-scrollbar pr-2 flex-1">
-                    {dispatchedOrders.map(ord => (
-                      <TicketCard 
-                        key={ord.id} 
-                        ord={ord} 
-                        handleStatusChange={handleStatusChange} 
-                        handleOpenRejectModal={handleOpenRejectModal} 
-                        setPrintingOrder={setPrintingOrder} 
-                        sendOrderToDrivers={sendOrderToDrivers} 
-                        setFixingOrder={canManualFix ? setFixingOrder : undefined}
-                        stationFilter={stationFilter}
-                      />
-                    ))}
-                    {dispatchedOrders.length === 0 && <div className="text-center text-white/30 text-xs py-8 font-body italic border border-dashed border-white/10 rounded-xl">No waiting dispatches</div>}
+                  <div className="flex flex-col gap-4 pb-8 flex-1">
+                    {dispatchedOrders.map(renderTicket)}
+                    {dispatchedOrders.length === 0 && <div className="text-center text-white/60 text-sm py-8 font-body border border-dashed border-white/10 rounded-xl">Nothing waiting</div>}
                   </div>
                 </div>
 
@@ -840,26 +965,15 @@ export default function StaffKDSPage() {
                 <div className="min-w-0 flex flex-col gap-4">
                   <div className="flex items-center justify-between sticky top-0 bg-[#081A12] py-2 z-10">
                     <h3 className="font-display text-lg font-bold text-slate-400 flex items-center gap-2">
-                      ✓ Completed (Recent)
+                      {isSearching ? 'Done' : 'Done today'}
                     </h3>
-                    <span className="bg-white/10 text-white/60 rounded-full px-2.5 py-0.5 text-xs font-black">
+                    <span className="bg-white/10 text-white/60 rounded-full px-3 py-0.5 text-lg font-black tabular-nums">
                       {completedOrders.length}
                     </span>
                   </div>
-                  <div className="flex flex-col gap-4 overflow-y-auto pb-8 custom-scrollbar pr-2 flex-1">
-                    {completedOrders.slice(0, 15).map(ord => (
-                      <TicketCard 
-                        key={ord.id} 
-                        ord={ord} 
-                        handleStatusChange={handleStatusChange} 
-                        handleOpenRejectModal={handleOpenRejectModal} 
-                        setPrintingOrder={setPrintingOrder} 
-                        sendOrderToDrivers={sendOrderToDrivers} 
-                        setFixingOrder={canManualFix ? setFixingOrder : undefined}
-                        stationFilter={stationFilter}
-                      />
-                    ))}
-                    {completedOrders.length === 0 && <div className="text-center text-white/30 text-xs py-8 font-body italic border border-dashed border-white/10 rounded-xl">No recent completions</div>}
+                  <div className="flex flex-col gap-4 pb-8 flex-1">
+                    <CompletedOrders orders={completedOrders.slice(0, 15)} renderCard={renderTicket} />
+                    {completedOrders.length === 0 && <div className="text-center text-white/60 text-sm py-8 font-body border border-dashed border-white/10 rounded-xl">None yet</div>}
                   </div>
                 </div>
 
@@ -873,7 +987,8 @@ export default function StaffKDSPage() {
           alerts={alerts}
           orders={orders}
           soundState={soundState}
-          printByDefault={tillSettings.autoPrintOnline}
+          // The till already printed the ticket when the order arrived.
+          printByDefault={tillSettings.autoPrintOnline && !kitchenDevice}
           onAccept={handleAcceptAlert}
           onDecline={handleOpenRejectModal}
           onSilence={handleSilenceAlert}
@@ -890,7 +1005,7 @@ export default function StaffKDSPage() {
         <ThermalReceipt order={printingOrder} onClose={() => setPrintingOrder(null)} isModal={true} kind="kitchen" staff />
       )}
 
-      {/* REJECT & AUTOMATIC REFUND MODAL */}
+      {/* DECLINE MODAL: unpaid or already refunded orders only */}
       {rejectingOrder && (
         <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/80 backdrop-blur-md animate-fade-in">
           <div className="w-full max-w-lg rounded-3xl border border-red-500/50 bg-gradient-to-b from-[#0E291E] via-[#0E291E] to-[#081A12] p-6 sm:p-8 shadow-2xl text-slate-100 space-y-6">
@@ -922,12 +1037,10 @@ export default function StaffKDSPage() {
               <span className="text-2xl">ℹ️</span>
               <div>
                 <p className="font-bold text-[#F7CC63]">
-                  {rejectingOrder.payment.status === 'paid' ? '100% Customer Refund' : 'No Online Payment Collected'}
+                  {rejectingOrder.payment.status === 'refunded' ? 'Already refunded' : 'Nothing was paid'}
                 </p>
                 <p className="text-[11px] text-white/70 mt-0.5">
-                  {rejectingOrder.payment.status === 'paid'
-                    ? `Confirming rejection will return ${gbp(rejectingOrder.payment.total)} to customer.`
-                    : `No online charge was made. Customer will be notified that order #${rejectingOrder.shortId} was declined.`}
+                  No money to give back. The customer sees the note below on their order page.
                 </p>
               </div>
             </div>
@@ -973,6 +1086,12 @@ export default function StaffKDSPage() {
                 placeholder="Type explanation displayed to customer on their live order screen..."
               />
             </div>
+
+            {rejectionError && (
+              <p role="alert" className="rounded-xl border border-red-400 bg-red-950/60 p-3 font-body text-sm font-bold text-red-100">
+                {rejectionError}
+              </p>
+            )}
 
             {/* Modal Actions */}
             <div className="flex items-center gap-3 pt-2">
@@ -1131,15 +1250,27 @@ export default function StaffKDSPage() {
         />
       )}
 
-      {/* CREATE MANUAL PHONE / COUNTER ORDER MODAL */}
+      {/* CREATE MANUAL PHONE / COUNTER ORDER MODAL. The new ticket arrives through subscribeOrders. */}
       <CreateManualOrderModal
         isOpen={isCreateManualOrderOpen}
         onClose={() => setIsCreateManualOrderOpen(false)}
         currentActorName={user?.name || 'Kitchen'}
-        onOrderCreated={(newOrder) => {
-          setOrders((prev) => [newOrder, ...prev])
-        }}
       />
+
+      {/* Above the alarm pop-up (z-70), which can be what the message is about. */}
+      {notice && (
+        <div role="status" className="fixed inset-x-3 bottom-4 z-[80] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-[#F5C044] bg-[#163829] p-4 font-body text-sm font-bold text-white shadow-2xl">
+          <span className="min-w-0 flex-1">{notice.text}</span>
+          {notice.undoId && (
+            <button type="button" onClick={() => handleUndoDone(notice.undoId!)} className="min-h-[44px] shrink-0 rounded-xl bg-[#F5C044] px-4 font-black text-ink hover:bg-[#F7CC63]">
+              Undo
+            </button>
+          )}
+          <button type="button" onClick={() => setNotice(null)} className="min-h-[44px] shrink-0 rounded-xl border border-white/20 px-3 text-white/80 hover:bg-white/10" aria-label="Close message">
+            ✕
+          </button>
+        </div>
+      )}
     </div>
     </div>
   )

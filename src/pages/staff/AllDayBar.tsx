@@ -54,13 +54,13 @@ export default function AllDayBar({
   const activeStationMeta = KITCHEN_STATIONS.find((s) => s.id === stationFilter)
 
   return (
-    <div className="mb-4 rounded-2xl border border-orange-400/30 bg-orange-500/5 p-3 font-body" aria-label="All-day item counts">
+    <div className="mb-3 rounded-2xl border border-orange-400/30 bg-orange-500/5 p-2.5 font-body" aria-label="All-day item counts">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-black uppercase tracking-wider text-orange-300">
-          🔥 All day{stationFilter !== 'all' && activeStationMeta ? ` (${activeStationMeta.shortLabel})` : ''} · {tickets} ticket{tickets === 1 ? '' : 's'}
+        <span className="text-sm font-black text-orange-300">
+          All day{stationFilter !== 'all' && activeStationMeta ? ` (${activeStationMeta.shortLabel})` : ''} · {tickets} ticket{tickets === 1 ? '' : 's'}
         </span>
         {making.map(([name, qty]) => (
-          <span key={name} className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 text-sm font-bold text-white">
+          <span key={name} className="rounded-lg border border-white/10 bg-black/40 px-2.5 py-1 text-lg leading-tight font-bold text-white">
             <span className="mr-1 font-black text-[#F7CC63]">{qty}×</span>
             {name}
           </span>

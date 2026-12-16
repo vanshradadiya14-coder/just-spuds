@@ -1,0 +1,74 @@
+{
+  "name": "Just Spuds Store Suite & EPOS",
+  "short_name": "Just Spuds POS",
+  "description": "Professional EPOS food till, kitchen display system, and store management console for Just Spuds Aylesbury.",
+  "id": "/pos",
+  "start_url": "/pos",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#020617",
+  "theme_color": "#f59e0b",
+  "categories": [
+    "business",
+    "food",
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "/favicon-48x48.png",
+      "sizes": "48x48",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/brand/logo.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Counter Till & EPOS",
+      "short_name": "Till POS",
+      "url": "/pos",
+      "description": "Open full-screen counter till with split tender and thermal receipt printing"
+    },
+    {
+      "name": "Admin Management Console",
+      "short_name": "Admin",
+      "url": "/admin",
+      "description": "Open live order analytics, staff rosters, menu management, and Z-reports"
+    },
+    {
+      "name": "Kitchen Display System (KDS)",
+      "short_name": "Kitchen",
+      "url": "/staff",
+      "description": "Open live kitchen bump bar and ticket station"
+    },
+    {
+      "name": "Courier Dispatch Hub",
+      "short_name": "Courier",
+      "url": "/driver",
+      "description": "Open courier delivery dispatch feed"
+    }
+  ]
+}

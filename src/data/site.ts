@@ -140,7 +140,7 @@ export const FAQS = [
   },
   {
     q: 'What is included in the Meal Deal?',
-    a: 'Add just £1.50 to any main spud, baguette, or panini to add a cold drink and a bag of crisps/snack of your choice!',
+    a: 'Add £1.95 to any main spud, baguette, panini, wrap, rice box or salad and choose a cold drink plus a bag of crisps or a chocolate bar. Red Bull and Orange Juice are not included.',
   },
 ]
 

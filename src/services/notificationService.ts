@@ -44,7 +44,7 @@ export function triggerDeliverySystemAlert(order: { shortId: string; customer?: 
 
   if (Notification.permission === 'granted') {
     const title = `🛵 New Just Spuds Delivery: #${order.shortId}`
-    const body = `📍 Area: ${order.customer?.postcode || 'Aylesbury'} • £4.50 Payout + Tips • Tap to open and claim!`
+    const body = `📍 Area: ${order.customer?.postcode || 'Aylesbury'} • Tap to open and claim!`
 
     // Try service worker notification first (works in background / locked phone)
     if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
@@ -118,8 +118,17 @@ const CUSTOMER_STATUS_MESSAGES: Record<string, { title: string; body: string }> 
   },
   cancelled: {
     title: 'Order cancelled',
-    body: 'Your order was cancelled and a refund has been processed.',
+    body: 'Your order was cancelled. Nothing was charged.',
   },
+}
+
+/** What the customer is told. Web orders are paid on collection, so most cancellations refund nothing. */
+export function customerStatusMessage(order: { status: string; payment?: { status?: string } }): { title: string; body: string } | undefined {
+  const copy = CUSTOMER_STATUS_MESSAGES[order.status]
+  if (order.status === 'cancelled' && order.payment?.status === 'refunded') {
+    return { ...copy, body: 'Your order was cancelled and your payment refunded.' }
+  }
+  return copy
 }
 
 /**
@@ -131,11 +140,11 @@ const CUSTOMER_STATUS_MESSAGES: Record<string, { title: string; body: string }> 
  * notified, not the staff member who advanced the ticket. That also mirrors how a
  * real backend would push to the customer's device.
  */
-export function notifyCustomerOrderUpdate(order: { id: string; shortId: string; status: string }): void {
+export function notifyCustomerOrderUpdate(order: { id: string; shortId: string; status: string; payment?: { status?: string } }): void {
   if (typeof window === 'undefined' || !('Notification' in window)) return
   if (Notification.permission !== 'granted') return
 
-  const copy = CUSTOMER_STATUS_MESSAGES[order.status]
+  const copy = customerStatusMessage(order)
   if (!copy) return
 
   const title = copy.title

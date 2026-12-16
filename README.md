@@ -541,21 +541,7 @@ menu now has its own photograph instead, shot to one spec: round matte charcoal
 ceramic carrying the JUST SPUDS label, single soft key light from upper left,
 seamless dark ground, restrained near-monochrome grade.
 
-The only 3D left is abstract: a raymarched signed-distance field in
-`src/gl/`, drawn in raw WebGL2 as a background of light and form. It falls back
-to the CSS mesh if the context is missing, the shader fails to compile, or the
-context is lost.
-
 ## Motion
-
-`ProductStage` treats a photograph as an object on a lit stage rather than as
-wallpaper — pointer tilt with inertia, an idle float, and (on the hero only)
-scroll-linked recession. Transforms are written straight to `style` inside one
-rAF loop; routing them through React state would re-render the page every frame.
-
-`NameBand` runs the menu across the screen in giant type. Each name is a real
-link, and only the first pass is exposed to assistive tech — the repeats that
-make the loop seamless are `aria-hidden` with `tabIndex={-1}`.
 
 Route changes fade and lift via `AnimatePresence` in `Layout`. It reads the
 outlet with `useOutlet()` so the outgoing page keeps its own content while it

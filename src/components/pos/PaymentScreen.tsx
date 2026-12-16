@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { lineUnitPrice, type CartLine } from '../../hooks/useCart'
 import { playPOSTouchTone } from '../../services/printerBridge'
+import { guestShare, handBackText, type Tender } from '../../services/tillTicket'
 import { gbp } from '../../utils/format'
+import { otherDialogOpen } from './dialogGuard'
 
 /**
  * EPOS-style payment screen. Money is taken in one or more tenders — all cash,
@@ -13,25 +15,20 @@ import { gbp } from '../../utils/format'
  * once the machine says so. Nothing pretends to talk to a bank.
  */
 
-export interface Tender {
-  method: 'cash' | 'card' | 'other'
-  /** Pence applied to the bill. */
-  amount: number
-  /** Cash handed over (for change); defaults to amount. */
-  tendered?: number
-}
-
 export type PaymentTab = 'payment' | 'discount' | 'items' | 'covers'
 type Tab = PaymentTab
 
-const COMP_PRESETS = [
-  { percent: 10, label: '10% NHS / Blue light' },
-  { percent: 20, label: '20% Regulars' },
-  { percent: 50, label: '50% Staff meal' },
-  { percent: 100, label: '100% Full comp' },
+/** A preset is recorded under its own reason unless the cashier picks another. Free of charge has none: say why. */
+export const COMP_PRESETS = [
+  { percent: 10, label: 'NHS / Blue light', reason: 'NHS / Blue light' },
+  { percent: 20, label: 'Regulars', reason: 'Regular customer' },
+  { percent: 50, label: 'Staff meal', reason: 'Staff Meal Allowance' },
+  { percent: 100, label: 'Free of charge', reason: '' },
 ]
 
 export const COMP_REASONS = [
+  'NHS / Blue light',
+  'Regular customer',
   'Spillage / Food Remake',
   'Customer Courtesy / Service Delay',
   'VIP / Owner Courtesy',
@@ -47,6 +44,11 @@ export function quickCashOptions(remaining: number): number[] {
   return [...new Set(candidates)].filter((v) => v >= remaining).sort((a, b) => a - b).slice(0, 5)
 }
 
+/** A second tap this soon after a part payment is the touchscreen bouncing. */
+const DOUBLE_TAP_MS = 700
+/** More change than this is a typing mistake or a barcode: ask first. */
+const BIG_CHANGE_PENCE = 10_000
+
 interface PaymentScreenProps {
   className?: string
   initialTab?: PaymentTab
@@ -61,11 +63,21 @@ interface PaymentScreenProps {
   showVat: boolean
   lines: CartLine[]
   tipPromptEnabled: boolean
+  /** Part payments taken so far. Kept by the till page, so leaving this screen does not lose them. */
+  tenders: Tender[]
+  onTendersChange: (tenders: Tender[]) => void
+  /** Split by guest: how many people (0 = off). */
+  covers: number
+  onCoversChange: (covers: number) => void
   onSetTip: (pence: number) => void
   onApplyComp: (percent: number, reason: string) => void
+  onApplyFixedDiscount: (pence: number, reason: string) => void
   onClearDiscount: () => void
   /** Keep these lines on this bill; the rest goes to Held as its own ticket. */
   onSplitItems: (keepLineIds: string[]) => void
+  /** Makes a line of its own from one of "2x Coke", so two people can pay for one each. */
+  onSplitOne: (lineId: string) => void
+  /** `changeDuePence` is what the last person gets back. */
   onComplete: (tenders: Tender[], changeDuePence: number) => void
   onClose: () => void
 }
@@ -83,88 +95,118 @@ export default function PaymentScreen({
   showVat,
   lines,
   tipPromptEnabled,
+  tenders,
+  onTendersChange,
+  covers,
+  onCoversChange,
   onSetTip,
   onApplyComp,
+  onApplyFixedDiscount,
   onClearDiscount,
   onSplitItems,
+  onSplitOne,
   onComplete,
   onClose,
 }: PaymentScreenProps) {
   const [tab, setTab] = useState<Tab>(initialTab)
   const [entry, setEntry] = useState('')
-  const [tenders, setTenders] = useState<Tender[]>([])
   const [cardStep, setCardStep] = useState<null | { stage: 'tip' | 'confirm'; requested: number | null }>(null)
   const [otherOpen, setOtherOpen] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
-  const [compReason, setCompReason] = useState(COMP_REASONS[0])
+  const [bigCash, setBigCash] = useState<number | null>(null)
+  const [compReason, setCompReason] = useState('')
+  const [customDiscount, setCustomDiscount] = useState('')
+  const [customUnit, setCustomUnit] = useState<'£' | '%'>('£')
   const [splitIds, setSplitIds] = useState<string[]>([])
-  const [covers, setCovers] = useState(0)
+  /** The payment whose change the cashier has confirmed handing back (split by guest). */
+  const [changeGiven, setChangeGiven] = useState<Tender | null>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+  const lastTenderAt = useRef(0)
+  /** The amount box holds a suggestion: the first key replaces it. */
+  const suggested = useRef(false)
+  /** Recent key presses, to tell a barcode scanner from a person. */
+  const burst = useRef({ count: 0, start: 0, last: 0 })
 
   const due = Math.max(0, subtotalPence - discountPence) + tipPence
   const paid = tenders.reduce((n, t) => n + t.amount, 0)
   const remaining = Math.max(0, due - paid)
   const entryPence = entry ? Math.round(parseFloat(entry) * 100) || 0 : 0
   const locked = tenders.length > 0
-  const coverPortion = covers > 1 ? Math.ceil(due / covers) : 0
-  const coversPaid = covers > 1 ? tenders.length : 0
+  const { portion: coverPortion, guest, share } = guestShare(due, paid, covers)
+
+  const clearEntry = () => {
+    suggested.current = covers > 1 && share > 0
+    setEntry(suggested.current ? (share / 100).toFixed(2) : '')
+  }
 
   // Split by guest: line the next guest's share up in the amount box.
   useEffect(() => {
-    if (covers > 1 && remaining > 0) setEntry((Math.min(coverPortion, remaining) / 100).toFixed(2))
-  }, [covers, coverPortion, remaining])
+    if (covers > 1 && share > 0) {
+      suggested.current = true
+      setEntry((share / 100).toFixed(2))
+    }
+  }, [covers, share, tenders.length])
+
+  // Change for a guest who has paid while others have not: the "Sale complete" screen comes only at the end.
+  const last = tenders[tenders.length - 1]
+  const guestChange = last && last !== changeGiven ? Math.max(0, (last.tendered ?? last.amount) - last.amount) : 0
+  const guestBefore = guestChange > 0 ? guestShare(due, paid - last.amount, covers).guest : 0
 
   const finish = (all: Tender[], change: number) => {
     playPOSTouchTone('action')
     onComplete(all, change)
   }
 
-  const takeCash = (handedOver: number) => {
-    if (remaining <= 0 || handedOver <= 0) return
-    const applied = Math.min(handedOver, remaining)
-    const next = [...tenders, { method: 'cash' as const, amount: applied, tendered: handedOver }]
-    setEntry('')
-    if (applied >= remaining) finish(next, handedOver - applied)
-    else {
-      playPOSTouchTone('tap')
-      setTenders(next)
+  const bounced = () => Date.now() - lastTenderAt.current < DOUBLE_TAP_MS
+
+  const addTender = (t: Tender) => {
+    const all = [...tenders, t]
+    if (t.amount >= remaining) {
+      finish(all, Math.max(0, (t.tendered ?? t.amount) - t.amount))
+      return
     }
+    lastTenderAt.current = Date.now()
+    playPOSTouchTone(t.method === 'cash' ? 'tap' : 'action')
+    setEntry('')
+    onTendersChange(all)
+  }
+
+  const takeCash = (handedOver: number, sure = false) => {
+    if (remaining <= 0 || handedOver <= 0 || bounced()) return
+    if (!sure && handedOver - share > BIG_CHANGE_PENCE) {
+      setBigCash(handedOver)
+      return
+    }
+    addTender({ method: 'cash', amount: Math.min(handedOver, share), tendered: handedOver })
   }
 
   const startCard = () => {
-    if (remaining <= 0) return
+    if (remaining <= 0 || bounced()) return
     playPOSTouchTone('tap')
-    const requested = entryPence > 0 ? Math.min(entryPence, remaining) : null
+    // null = the whole share, which still grows if a tip is added on the next step.
+    const requested = entryPence > 0 && entryPence !== share ? Math.min(entryPence, remaining) : null
     setCardStep({ stage: tipPromptEnabled && tipPence === 0 && !locked ? 'tip' : 'confirm', requested })
   }
 
-  const cardAmount = cardStep ? (cardStep.requested !== null ? Math.min(cardStep.requested, remaining) : remaining) : 0
+  const cardAmount = cardStep ? (cardStep.requested !== null ? Math.min(cardStep.requested, remaining) : share) : 0
 
   const approveCard = () => {
     const amount = cardAmount
     setCardStep(null)
-    setEntry('')
-    if (amount <= 0) return
-    const next = [...tenders, { method: 'card' as const, amount }]
-    if (amount >= remaining) finish(next, 0)
-    else {
-      playPOSTouchTone('action')
-      setTenders(next)
-    }
+    if (amount > 0) addTender({ method: 'card', amount })
   }
 
+  const otherAmount = entryPence > 0 ? Math.min(entryPence, remaining) : share
   const takeOther = () => {
-    const amount = entryPence > 0 ? Math.min(entryPence, remaining) : remaining
     setOtherOpen(false)
-    setEntry('')
-    if (amount <= 0) return
-    const next = [...tenders, { method: 'other' as const, amount }]
-    if (amount >= remaining) finish(next, 0)
-    else setTenders(next)
+    if (otherAmount > 0) addTender({ method: 'other', amount: otherAmount })
   }
 
   const press = (k: string) => {
     playPOSTouchTone('numpad')
-    if (k === 'C') return setEntry('')
+    const replace = suggested.current
+    suggested.current = false
+    if (replace) return setEntry(k === '⌫' ? '' : k === '.' ? '0.' : k)
     if (k === '⌫') return setEntry((v) => v.slice(0, -1))
     if (k === '.') return setEntry((v) => (v.includes('.') ? v : v ? `${v}.` : '0.'))
     setEntry((v) => {
@@ -175,29 +217,47 @@ export default function PaymentScreen({
     })
   }
 
+  /** A barcode scanner "types" six or more characters within a few milliseconds each, then Enter. */
+  const isScan = (now: number) => {
+    const b = burst.current
+    return b.count >= 6 && now - b.last < 100 && (b.last - b.start) / (b.count - 1) < 35
+  }
+
   // Keyboard: digits / . / Backspace on the amount, Enter = cash, Esc = back.
+  // Capture phase: see otherDialogOpen. An Enter meant for an order alert must not take this customer's cash.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
+      if (e.defaultPrevented || otherDialogOpen(sectionRef.current)) return
       if (el?.tagName === 'INPUT' || el?.tagName === 'SELECT' || el?.tagName === 'TEXTAREA') return
-      if (cardStep || otherOpen || confirmCancel) {
+      if (cardStep || otherOpen || confirmCancel || bigCash !== null) {
         if (e.key === 'Escape') {
           setCardStep(null)
           setOtherOpen(false)
           setConfirmCancel(false)
+          setBigCash(null)
         }
         return
+      }
+      const now = e.timeStamp
+      if (e.key.length === 1) {
+        const b = burst.current
+        burst.current = now - b.last < 100 ? { count: b.count + 1, start: b.start, last: now } : { count: 1, start: now, last: now }
+        if (isScan(now)) return clearEntry()
       }
       if (/^[0-9]$/.test(e.key)) press(e.key)
       else if (e.key === '.') press('.')
       else if (e.key === 'Backspace') press('⌫')
       else if (e.key === 'Enter') {
         e.preventDefault()
-        takeCash(entryPence > 0 ? entryPence : remaining)
+        if (e.repeat) return
+        if (isScan(now)) clearEntry()
+        else takeCash(entryPence > 0 ? entryPence : share)
+        burst.current = { count: 0, start: 0, last: 0 }
       } else if (e.key === 'Escape') back()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   })
 
   const back = () => {
@@ -205,12 +265,15 @@ export default function PaymentScreen({
     else onClose()
   }
 
-  const quick = useMemo(() => quickCashOptions(remaining), [remaining])
-  const tenderTotals = {
-    cash: tenders.filter((t) => t.method === 'cash').reduce((n, t) => n + t.amount, 0),
-    card: tenders.filter((t) => t.method === 'card').reduce((n, t) => n + t.amount, 0),
-    other: tenders.filter((t) => t.method === 'other').reduce((n, t) => n + t.amount, 0),
+  const applyDiscount = (percent: number, reason: string) => {
+    onApplyComp(percent, reason)
+    setCompReason('')
   }
+  const customValue = parseFloat(customDiscount) || 0
+  const customPence = customUnit === '£' ? Math.min(subtotalPence, Math.round(customValue * 100)) : 0
+  const customOk = Boolean(compReason) && (customUnit === '£' ? customPence > 0 : customValue > 0 && customValue <= 100)
+
+  const quick = useMemo(() => quickCashOptions(share), [share])
 
   const TabButton = ({ id, label }: { id: Tab; label: string }) => (
     <button
@@ -226,7 +289,7 @@ export default function PaymentScreen({
   )
 
   return (
-    <section className={`flex min-h-0 flex-col bg-[#081A12] text-white font-body ${className}`} aria-label="Take payment" data-update-blocker="payment">
+    <section ref={sectionRef} className={`flex min-h-0 flex-col bg-[#081A12] text-white font-body ${className}`} aria-label="Take payment" data-update-blocker="payment">
       {/* Header */}
       <div className="flex shrink-0 items-center gap-2 border-b border-white/10 bg-[#0E291E] px-2">
         <button type="button" onClick={back} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-lg text-white/70 hover:bg-white/10 hover:text-white" aria-label="Back to menu">
@@ -281,8 +344,8 @@ export default function PaymentScreen({
                       {gbp(t.amount)}
                       <button
                         type="button"
-                        onClick={() => setTenders((prev) => prev.filter((_, idx) => idx !== i))}
-                        className="text-white/40 hover:text-rose-300"
+                        onClick={() => onTendersChange(tenders.filter((_, idx) => idx !== i))}
+                        className="grid h-9 w-9 place-items-center rounded-lg text-white/50 hover:bg-white/10 hover:text-rose-300"
                         title={t.method === 'card' ? 'Remove — reverse it on the card machine' : 'Remove — hand the cash back'}
                         aria-label="Remove this payment"
                       >
@@ -297,11 +360,23 @@ export default function PaymentScreen({
 
           {/* Right side: the active tab */}
           <div className="space-y-3">
+            {guestChange > 0 && (
+              <div role="status" className="flex items-center justify-between gap-3 rounded-2xl border-2 border-emerald-400 bg-emerald-950/60 p-4">
+                <div>
+                  <p className="text-xs font-black uppercase tracking-wider text-emerald-200">{covers > 1 ? `Guest ${guestBefore} change` : 'Change'}</p>
+                  <p className="font-mono text-4xl font-black text-emerald-300">{gbp(guestChange)}</p>
+                </div>
+                <button type="button" onClick={() => setChangeGiven(last)} className="min-h-[48px] rounded-xl bg-emerald-500 px-5 text-sm font-black text-ink hover:bg-emerald-400">
+                  Given
+                </button>
+              </div>
+            )}
+
             {tab === 'payment' && (
               <>
                 <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/40 px-4 py-3">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-white/50">Amount</span>
-                  <span className="font-mono text-3xl font-black text-white">{entry ? `£${entry}` : gbp(remaining)}</span>
+                  <span className="font-mono text-3xl font-black text-white">{entry ? `£${entry}` : gbp(share)}</span>
                 </div>
                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,5.5rem)] gap-2">
                   <div className="grid grid-cols-3 gap-2">
@@ -344,7 +419,7 @@ export default function PaymentScreen({
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
-                    onClick={() => takeCash(entryPence > 0 ? entryPence : remaining)}
+                    onClick={() => takeCash(entryPence > 0 ? entryPence : share)}
                     disabled={remaining <= 0}
                     className="rounded-2xl bg-emerald-500 py-4 text-sm font-black uppercase tracking-wider text-ink shadow-glow hover:bg-emerald-400 disabled:opacity-40"
                   >
@@ -367,7 +442,7 @@ export default function PaymentScreen({
                     ⋯ More
                   </button>
                 </div>
-                {entryPence > 0 && entryPence < remaining && (
+                {entryPence > 0 && entryPence < share && (
                   <p className="text-[11px] text-white/50">Part payment: {gbp(entryPence)} now, {gbp(remaining - entryPence)} left to pay after.</p>
                 )}
               </>
@@ -382,6 +457,9 @@ export default function PaymentScreen({
                     <label className="block text-[11px] font-black uppercase tracking-wider text-white/50">
                       Reason
                       <select value={compReason} onChange={(e) => setCompReason(e.target.value)} className="mt-1 w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm font-bold normal-case tracking-normal text-white focus:border-[#F5C044] focus:outline-none">
+                        <option value="" className="bg-[#0E291E]">
+                          Choose…
+                        </option>
                         {COMP_REASONS.map((r) => (
                           <option key={r} value={r} className="bg-[#0E291E]">
                             {r}
@@ -390,14 +468,48 @@ export default function PaymentScreen({
                       </select>
                     </label>
                     <div className="grid grid-cols-2 gap-2">
-                      {COMP_PRESETS.map((c) => (
-                        <button key={c.percent} type="button" onClick={() => onApplyComp(c.percent, compReason)} className="rounded-xl border border-[#F5C044]/30 bg-[#D9A430]/10 p-3 text-left hover:bg-[#D9A430]/20">
-                          <span className="block text-sm font-black text-[#EFE0B0]">{c.percent}%</span>
-                          <span className="block text-[11px] text-white/60">{c.label}</span>
+                      {COMP_PRESETS.map((c) => {
+                        const reason = compReason || c.reason
+                        return (
+                          <button key={c.percent} type="button" disabled={!reason} onClick={() => applyDiscount(c.percent, reason)} className="rounded-xl border border-[#F5C044]/30 bg-[#D9A430]/10 p-3 text-left hover:bg-[#D9A430]/20 disabled:opacity-50">
+                            <span className="block text-sm font-black text-[#EFE0B0]">{c.percent}%</span>
+                            <span className="block text-[11px] text-white/60">{reason ? c.label : `${c.label}: choose a reason first`}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        if (!customOk) return
+                        if (customUnit === '£') onApplyFixedDiscount(customPence, compReason)
+                        else onApplyComp(customValue, compReason)
+                        setCompReason('')
+                        setCustomDiscount('')
+                      }}
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={customDiscount}
+                        onChange={(e) => /^\d*\.?\d{0,2}$/.test(e.target.value) && setCustomDiscount(e.target.value)}
+                        placeholder="Other amount"
+                        aria-label="Other discount amount"
+                        className="h-12 min-w-[7rem] flex-1 rounded-xl border border-white/10 bg-black/50 px-3 font-mono text-sm text-white placeholder-white/30 focus:border-[#F5C044] focus:outline-none"
+                      />
+                      {(['£', '%'] as const).map((u) => (
+                        <button key={u} type="button" onClick={() => setCustomUnit(u)} aria-pressed={customUnit === u} className={`h-12 w-12 rounded-xl text-sm font-black ${customUnit === u ? 'bg-[#F5C044] text-ink' : 'bg-white/5 text-white/70 hover:bg-white/10'}`}>
+                          {u}
                         </button>
                       ))}
-                    </div>
-                    <p className="text-[10px] text-white/40">Over 20% needs a manager PIN.</p>
+                      <button type="submit" disabled={!customOk} className="h-12 rounded-xl bg-[#F5C044] px-4 text-xs font-black text-ink hover:bg-[#F7CC63] disabled:opacity-40">
+                        Take off
+                      </button>
+                    </form>
+                    <p className="text-[11px] text-white/50">
+                      {customValue > 0 && !compReason ? 'Choose a reason first. ' : ''}Over 20% needs a manager PIN.
+                    </p>
                     {discountPence > 0 && (
                       <button type="button" onClick={onClearDiscount} className="w-full rounded-xl border border-rose-500/40 bg-rose-950/40 py-2.5 text-xs font-black text-rose-200 hover:bg-rose-900/60">
                         ✕ Remove discount ({gbp(discountPence)})
@@ -414,7 +526,7 @@ export default function PaymentScreen({
                   <p className="text-xs text-white/60">{splitItemsDisabledReason}</p>
                 ) : locked ? (
                   <p className="text-xs text-white/60">Part of this bill is already paid — finish it, or remove those payments, before splitting by item.</p>
-                ) : lines.length < 2 ? (
+                ) : lines.length < 2 && (lines[0]?.qty ?? 0) < 2 ? (
                   <p className="text-xs text-white/60">There is only one item on this bill.</p>
                 ) : (
                   <>
@@ -423,11 +535,11 @@ export default function PaymentScreen({
                       {lines.map((l) => {
                         const on = splitIds.includes(l.lineId)
                         return (
-                          <li key={l.lineId}>
+                          <li key={l.lineId} className="flex items-stretch gap-1.5">
                             <button
                               type="button"
                               onClick={() => setSplitIds((prev) => (on ? prev.filter((id) => id !== l.lineId) : [...prev, l.lineId]))}
-                              className={`flex w-full items-center justify-between gap-2 rounded-xl border p-2.5 text-left text-xs font-bold transition ${on ? 'border-sky-400 bg-sky-500/20 text-sky-100' : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/10'}`}
+                              className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border p-2.5 text-left text-xs font-bold transition ${on ? 'border-sky-400 bg-sky-500/20 text-sky-100' : 'border-white/10 bg-white/5 text-white/80 hover:bg-white/10'}`}
                               aria-pressed={on}
                             >
                               <span>
@@ -435,6 +547,11 @@ export default function PaymentScreen({
                               </span>
                               <span className="font-mono">{gbp(lineUnitPrice(l) * l.qty)}</span>
                             </button>
+                            {l.qty > 1 && (
+                              <button type="button" onClick={() => onSplitOne(l.lineId)} className="shrink-0 rounded-xl border border-white/15 bg-white/5 px-3 text-[11px] font-bold text-white/80 hover:bg-white/15" title="Put one on its own line">
+                                Split 1 off
+                              </button>
+                            )}
                           </li>
                         )
                       })}
@@ -465,7 +582,7 @@ export default function PaymentScreen({
                       key={n}
                       type="button"
                       onClick={() => {
-                        setCovers(n)
+                        onCoversChange(n)
                         setTab('payment')
                       }}
                       className={`rounded-xl border py-3 text-sm font-black transition ${covers === n ? 'border-[#F7CC63] bg-[#F5C044] text-ink' : 'border-white/10 bg-white/5 text-white hover:bg-white/10'}`}
@@ -474,7 +591,11 @@ export default function PaymentScreen({
                     </button>
                   ))}
                   {covers > 1 && (
-                    <button type="button" onClick={() => setCovers(0)} className="rounded-xl border border-white/10 bg-white/5 py-3 text-xs font-bold text-white/70 hover:bg-white/10">
+                    <button type="button" onClick={() => {
+                        onCoversChange(0)
+                        suggested.current = false
+                        setEntry('')
+                      }} className="rounded-xl border border-white/10 bg-white/5 py-3 text-xs font-bold text-white/70 hover:bg-white/10">
                       Off
                     </button>
                   )}
@@ -489,7 +610,7 @@ export default function PaymentScreen({
 
             {covers > 1 && tab === 'payment' && remaining > 0 && (
               <p className="rounded-xl border border-[#F5C044]/30 bg-[#D9A430]/10 px-3 py-2 text-center text-xs font-bold text-[#EFE0B0]">
-                Guest {Math.min(coversPaid + 1, covers)} of {covers} — {gbp(Math.min(coverPortion, remaining))}
+                Guest {guest} of {covers}: {gbp(share)}
               </p>
             )}
           </div>
@@ -547,7 +668,7 @@ export default function PaymentScreen({
           <div className="w-full max-w-sm space-y-4 rounded-3xl border border-white/15 bg-[#0E291E] p-5 text-white shadow-2xl">
             <p className="text-sm font-black">Other payment</p>
             <p className="text-xs text-white/60">
-              Payment link, bank transfer or app — only once the money has arrived. {gbp(entryPence > 0 ? Math.min(entryPence, remaining) : remaining)} will be recorded as “Payment link / online”.
+              Payment link, bank transfer or app — only once the money has arrived. {gbp(otherAmount)} will be recorded as “Payment link / online”.
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setOtherOpen(false)} className="rounded-xl border border-white/15 py-3 text-xs font-bold text-white/70 hover:bg-white/10">
@@ -561,15 +682,45 @@ export default function PaymentScreen({
         </div>
       )}
 
+      {bigCash !== null && (
+        <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-label="Check the amount">
+          <div className="w-full max-w-sm space-y-4 rounded-3xl border border-[#F5C044]/40 bg-[#0E291E] p-5 text-white shadow-2xl">
+            <p className="text-base font-black">Is {gbp(bigCash)} cash right?</p>
+            <p className="text-sm text-white/70">
+              {gbp(share)} is due, so the change would be {gbp(bigCash - share)}.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setBigCash(null)
+                  clearEntry()
+                }}
+                className="min-h-[48px] rounded-xl bg-[#F5C044] text-sm font-black text-ink hover:bg-[#F7CC63]"
+              >
+                No, change it
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBigCash(null)
+                  takeCash(bigCash, true)
+                }}
+                className="min-h-[48px] rounded-xl border border-white/15 text-sm font-bold text-white/80 hover:bg-white/10"
+              >
+                Yes, it is right
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {confirmCancel && (
-        <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true">
+        <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-label="Cancel this payment">
           <div className="w-full max-w-sm space-y-4 rounded-3xl border border-rose-500/40 bg-[#0E291E] p-5 text-white shadow-2xl">
             <p className="text-sm font-black">Cancel this payment?</p>
             <p className="text-xs text-white/70">
-              {gbp(paid)} has been taken so far
-              {tenderTotals.cash > 0 && <> — hand back {gbp(tenderTotals.cash)} cash</>}
-              {tenderTotals.card > 0 && <> — refund {gbp(tenderTotals.card)} on the card machine</>}
-              {tenderTotals.other > 0 && <> — return the {gbp(tenderTotals.other)} link payment</>}. Nothing is recorded until the bill is fully paid.
+              {gbp(paid)} has been taken so far: {handBackText(tenders)}. Nothing is recorded until the bill is fully paid.
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setConfirmCancel(false)} className="rounded-xl bg-emerald-500 py-3 text-xs font-black uppercase text-ink hover:bg-emerald-400">
@@ -579,7 +730,8 @@ export default function PaymentScreen({
                 type="button"
                 onClick={() => {
                   setConfirmCancel(false)
-                  setTenders([])
+                  onTendersChange([])
+                  onCoversChange(0)
                   onClose()
                 }}
                 className="rounded-xl border border-rose-500/40 bg-rose-950/40 py-3 text-xs font-black uppercase text-rose-200 hover:bg-rose-900/60"

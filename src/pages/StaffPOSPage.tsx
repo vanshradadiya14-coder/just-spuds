@@ -26,23 +26,37 @@ import {
   getOrderById,
   getOpenTillChecks,
   getOpenChecksDueToday,
+  addLinesToOpenOrder,
+  collectionSlot,
+  needsKitchen,
   settleOpenOrder,
   voidOpenOrderLine,
   cancelOrder,
+  getCancelRefund,
+  getStatusChangeBlocker,
   recordReceiptDelivery,
+  soldOutOptions,
   getMenuStockOverrides,
   subscribeStock,
   getKDSColumnBucket,
+  isOnKitchenBoard,
+  getEarlierKitchenOrders,
+  getCompletedToday,
+  splitHeldPreorders,
+  preordersToStart,
+  preorderSlotLabel,
   type Order,
   type OrderStatus,
+  type StatusChangeOptions,
   type PaymentMethod,
   type SplitTenderPortion,
 } from '../services/orderStore'
-import SaleCompleteModal from '../components/pos/SaleCompleteModal'
+import SaleCompleteModal, { RECEIPT_PRINTING, receiptStatus, type ReceiptStatus } from '../components/pos/SaleCompleteModal'
+import PhoneOrderModal, { type PhoneOrderDetails } from '../components/pos/PhoneOrderModal'
 import TimeclockModal from '../components/pos/TimeclockModal'
 import CustomerLookupModal, { type AttachedCustomer } from '../components/pos/CustomerLookupModal'
 import ItemOptionsWizard, { stationFor } from '../components/pos/ItemOptionsWizard'
-import PaymentScreen, { type PaymentTab, type Tender } from '../components/pos/PaymentScreen'
+import PaymentScreen, { type PaymentTab } from '../components/pos/PaymentScreen'
 import OrdersScreen, { type OrdersTab } from '../components/pos/OrdersScreen'
 import TillSideMenu, { type SideMenuAction } from '../components/pos/TillSideMenu'
 import CashMovementModal from '../components/pos/CashMovementModal'
@@ -52,6 +66,8 @@ import EndOfDayReportModal from '../components/EndOfDayReportSlip'
 import EndOfDayHistoryModal, { reportForShift } from '../components/EndOfDayHistory'
 import TicketCard from './staff/TicketCard'
 import AllDayBar from './staff/AllDayBar'
+import { EarlierOrders, LaterOrders } from './staff/KitchenStrips'
+import { oldestFirst } from './staff/kitchenBoard'
 import NewOrderAlertModal from '../components/staff/NewOrderAlertModal'
 import AlertSoundSettingsModal from '../components/staff/AlertSoundSettingsModal'
 import { formatDuration, getActiveTimeclockEntry, isOnBreak, subscribeTimeclock, workedMs, type TimeclockEntry } from '../services/timeclockStore'
@@ -74,22 +90,39 @@ import { gbp } from '../utils/format'
 import { lineExtras, mealText, modifierText, saladsText, saucesText, KITCHEN_STATIONS, stationForLine, type KitchenStation } from '../utils/lineText'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
 import { playPOSTouchTone, restoreDirectPrinter } from '../services/printerBridge'
-import { printKitchenTicket, printOrderReceipt } from '../services/receiptPrinter'
+import { printDrawerSlip, printExtraItemsTicket, printKitchenTicket, printOrderReceipt } from '../services/receiptPrinter'
 import { armCustomerDisplayAutoOpen, openCustomerDisplay } from '../services/customerDisplay'
 import TillSettingsModal from '../components/TillSettingsModal'
 import {
   dismissOrderAlert,
   subscribeOrderAlerts,
   subscribeAlertSoundState,
+  previewAlertSound,
   type AlertSoundState,
   type OnlineOrderAlert,
 } from '../services/alertSoundBus'
-import { startOnlineOrderAlertWatcher } from '../services/orderAlerts'
+import { markTicketAutoPrinted, startOnlineOrderAlertWatcher, wasTicketAutoPrinted } from '../services/orderAlerts'
+import { subscribeStorageFull } from '../services/sync/storageSpace'
 import SyncStatusPill from '../components/SyncStatusPill'
 import { computeVat, isVatRegistered } from '../services/vat'
 import { broadcastCFDState, resetCFDState } from '../services/cfdBus'
 import { getHeldTickets, holdTicket, subscribeHeldTickets, takeHeldTicket, type HeldTicket } from '../services/heldTickets'
-import { buildEndOfDayReport, type EndOfDayReport } from '../services/endOfDayReport'
+import {
+  handBackText,
+  isWaitingForPayment,
+  orderTypeOf,
+  oversoldWarning,
+  resumePayment,
+  saveOrderDetails,
+  savePayment,
+  splitFixedDiscount,
+  ticketDiscount,
+  unsentLines,
+  type OpenOrderDetails,
+  type Tender,
+  type TillOrderType as OrderType,
+} from '../services/tillTicket'
+import type { EndOfDayReport } from '../services/endOfDayReport'
 import FixedAmbientBackdrop from '../components/FixedAmbientBackdrop'
 import FullscreenButton from '../components/FullscreenButton'
 import RefreshButton, { refreshScreen } from '../components/RefreshButton'
@@ -108,8 +141,6 @@ const REJECTION_REASON_PRESETS = [
   { id: 'custom', label: '📝 Other / Custom Reason', defaultText: '' },
 ]
 
-type OrderType = 'takeaway' | 'eat_in' | 'phone'
-
 /** Categories whose dishes open the options pop-up (toppings, sauces, meal deal, leave-offs). */
 const DISH_CATEGORIES = new Set(['SPUDS', OFFER_CATEGORY, 'BAGUETTES', 'PANINIS', 'WRAPS', 'RICE_BOXES', 'SALADS'])
 const hasOptions = (p: Product) => DISH_CATEGORIES.has(p.category) || extrasFor(p).length > 0 || p.sauces || p.mealEligible
@@ -127,6 +158,8 @@ const CATEGORY_TILE: Record<string, string> = {
   COLD_DRINKS: 'from-sky-500/35 to-sky-600/15 border-sky-400/50 text-sky-100',
   SNACKS: 'from-rose-500/30 to-rose-600/10 border-rose-400/50 text-rose-100',
 }
+
+const NOT_HELD = { title: 'Ticket not held', text: 'This till is out of storage space, so the ticket stays on screen. Finish it now, and tell the manager.' }
 
 const COMP_SUMMARY = (percent: number, reason: string) => (percent >= 100 ? `Comp — ${reason}` : `${percent}% — ${reason}`)
 
@@ -151,7 +184,9 @@ export default function StaffPOSPage() {
   const [searchQuery, setSearchQuery] = useState('')
 
   // Ticket - Auto-recovered persistent EposNow state (persists across tab close / browser relaunch)
-  const savedTicket = useMemo(() => getActiveTillTicket(), [])
+  // and at the same part payment: money already taken is never forgotten.
+  const resumed = useMemo(() => resumePayment(getActiveTillTicket()), [])
+  const savedTicket = useMemo(() => (resumed ? resumed.ticket : getActiveTillTicket()), [resumed])
   const [cartLines, setCartLines] = useState<CartLine[]>(() => savedTicket?.cartLines || [])
   const [customerName, setCustomerName] = useState(() => savedTicket?.customerName || '')
   const [buzzerNumber, setBuzzerNumber] = useState(() => savedTicket?.buzzerNumber || '')
@@ -162,34 +197,47 @@ export default function StaffPOSPage() {
   const [discountReason, setDiscountReason] = useState(() => savedTicket?.discountReason || '')
   const [tipPence, setTipPence] = useState(() => savedTicket?.tipPence || 0)
   const [selectedLineId, setSelectedLineId] = useState<string | null>(() => savedTicket?.selectedLineId || null)
-  const [attachedCustomer, setAttachedCustomer] = useState<AttachedCustomer | null>(null)
-  const [settlingOrder, setSettlingOrder] = useState<Order | null>(null)
+  const [attachedCustomer, setAttachedCustomer] = useState<AttachedCustomer | null>(() => savedTicket?.attachedCustomer || null)
+  const [settlingOrder, setSettlingOrder] = useState<Order | null>(() => resumed?.order || null)
+  /** Part payments taken towards this bill. Here, not in PaymentScreen, so Kitchen Flow cannot lose them. */
+  const [tenders, setTenders] = useState<Tender[]>(() => resumed?.tenders || [])
+  const [covers, setCovers] = useState(() => resumed?.covers || 0)
+  /** When a phone order will be collected (ISO, '' = as soon as possible). */
+  const [collectAt, setCollectAt] = useState(() => savedTicket?.collectAt || '')
+  /** The caller's number and time were asked for (or skipped) on this ticket. */
+  const [phoneAsked, setPhoneAsked] = useState(() => Boolean(savedTicket?.collectAt || savedTicket?.attachedCustomer))
 
   // Auto-persist active ticket to localStorage so tab closure or refresh resumes exactly at the sale
   useEffect(() => {
-    if (settlingOrder) return // Do not save settling open-order checks over the draft ticket
-    if (cartLines.length > 0) {
-      saveActiveTillTicket({
-        cartLines,
-        customerName,
-        buzzerNumber,
-        tableNumber,
-        orderType,
-        discountPercent,
-        discountFixedPence,
-        discountReason,
-        tipPence,
-        selectedLineId,
-        updatedAt: new Date().toISOString(),
-      })
+    const ticket = {
+      cartLines,
+      customerName,
+      buzzerNumber,
+      tableNumber,
+      orderType,
+      discountPercent,
+      discountFixedPence,
+      discountReason,
+      tipPence,
+      selectedLineId,
+      attachedCustomer: attachedCustomer || undefined,
+      collectAt: collectAt || undefined,
+      updatedAt: new Date().toISOString(),
+    }
+    if (settlingOrder) {
+      savePayment({ orderId: settlingOrder.id, tenders, covers, ticket }) // never over the draft ticket
+    } else if (cartLines.length > 0) {
+      saveActiveTillTicket(ticket)
+      savePayment(tenders.length > 0 || covers > 1 ? { tenders, covers } : null)
     } else {
       clearActiveTillTicket()
+      savePayment(null)
     }
-  }, [cartLines, customerName, buzzerNumber, tableNumber, orderType, discountPercent, discountFixedPence, discountReason, tipPence, selectedLineId, settlingOrder])
+  }, [cartLines, customerName, buzzerNumber, tableNumber, orderType, discountPercent, discountFixedPence, discountReason, tipPence, selectedLineId, attachedCustomer, collectAt, settlingOrder, tenders, covers])
 
   // Screens & pop-ups
   const [wizard, setWizard] = useState<{ product: Product; editLineId?: string } | null>(null)
-  const [paying, setPaying] = useState<PaymentTab | null>(null)
+  const [paying, setPaying] = useState<PaymentTab | null>(() => (resumed?.tenders.length ? 'payment' : null))
   const [ordersTab, setOrdersTab] = useState<OrdersTab | null>(null)
   const [isSideMenuOpen, setIsSideMenuOpen] = useState(false)
   const [cashMovement, setCashMovement] = useState<CashMovementKind | null>(null)
@@ -214,6 +262,16 @@ export default function StaffPOSPage() {
   const [priceOverrideLineId, setPriceOverrideLineId] = useState<string | null>(null)
   const [priceOverrideInput, setPriceOverrideInput] = useState('')
   const [lineVoidTarget, setLineVoidTarget] = useState<CartLine | null>(null)
+  const [lineVoidMade, setLineVoidMade] = useState(false)
+  /** The phone order questions are open: what to do after them. */
+  const [phoneStep, setPhoneStep] = useState<'order' | 'edit' | PaymentTab | null>(null)
+  /** Items not sent yet would be lost: ask, then carry on with this. */
+  const [confirmPutBack, setConfirmPutBack] = useState<{ then: () => void } | null>(null)
+  /** Something the cashier has to read and act on, so not a message that fades. */
+  const [notice, setNotice] = useState<{ title: string; text: string } | null>(() =>
+    resumed?.handBack ? { title: 'Give the money back', text: `The order on this till was paid or cancelled somewhere else. Now ${resumed.handBack}.` } : null,
+  )
+  const [storageFull, setStorageFull] = useState(false)
   const [flash, setFlash] = useState<string | null>(null)
 
   // Opening float
@@ -222,7 +280,7 @@ export default function StaffPOSPage() {
 
   // Receipts & sale-complete
   const [lastOrder, setLastOrder] = useState<Order | null>(() => getLastCompletedTillOrder())
-  const [saleComplete, setSaleComplete] = useState<{ order: Order; changeDuePence: number; tenderLabel: string; cashTendered?: number; printStatus?: string } | null>(null)
+  const [saleComplete, setSaleComplete] = useState<{ order: Order; changeDuePence: number; totalChangePence: number; tenderLabel: string; cashTendered?: number; printStatus?: ReceiptStatus } | null>(null)
 
   // Online order alerts & Unified KDS
   const [activeAlerts, setActiveAlerts] = useState<OnlineOrderAlert[]>([])
@@ -279,20 +337,24 @@ export default function StaffPOSPage() {
     const unsubSound = subscribeAlertSoundState((s) => setAlertSoundState(s))
     const unsubAlerts = subscribeOrderAlerts((a) => {
       // "Receipt when an online order arrives": pop the ticket for anything new, without accepting it.
-      const fresh = a.find((alert) => !seenAlertIds.current.has(alert.orderId))
+      const fresh = a.filter((alert) => !seenAlertIds.current.has(alert.orderId))
       a.forEach((alert) => seenAlertIds.current.add(alert.orderId))
-      if (fresh && getTillSettings().autoPrintOnline) {
-        const order = getOrderById(fresh.orderId)
-        if (order) void printKitchenTicket(order)
+      if (getTillSettings().autoPrintOnline) {
+        for (const { orderId } of fresh) {
+          // Remembered across reloads, so a waiting order does not print again.
+          const order = wasTicketAutoPrinted(orderId) ? undefined : getOrderById(orderId)
+          if (!order) continue
+          markTicketAutoPrinted(orderId)
+          void printKitchenTicket(order)
+        }
       }
-      if (fresh) {
-        setIsOnlineOrdersModalOpen(true)
-      }
+      if (fresh.length > 0) setIsOnlineOrdersModalOpen(true)
       setActiveAlerts(a)
     })
     const unsubMenu = subscribeMenu(() => setProducts(getProducts()))
     const unsubStock = subscribeStock(setStockOverrides)
     const unsubHeld = subscribeHeldTickets(setHeldTickets)
+    const unsubStorage = subscribeStorageFull(setStorageFull)
     const unsubOrders = subscribeOrders((allOrders) => {
       setAllOrdersList(allOrders)
       setOpenChecksCount(getOpenTillChecks().length)
@@ -333,6 +395,7 @@ export default function StaffPOSPage() {
       unsubMenu()
       unsubStock()
       unsubHeld()
+      unsubStorage()
       stopAlertWatcher()
       clearInterval(timer)
       window.removeEventListener('keydown', handleBarcodeKey)
@@ -400,7 +463,7 @@ export default function StaffPOSPage() {
   }, [flash])
 
   // ------------------------------------------------------------------ live kitchen flow
-  const filteredKdsOrders = useMemo(() => {
+  const { newOrders, bakingOrders, dispatchedOrders, completedOrders, laterOrders, earlierOrders } = useMemo(() => {
     let list = allOrdersList
     const q = kdsSearchQuery.trim().toLowerCase()
     if (q) {
@@ -416,60 +479,118 @@ export default function StaffPOSPage() {
     if (kdsStationFilter !== 'all') {
       list = list.filter((o) => o.lines?.some((l) => stationForLine(l) === kdsStationFilter))
     }
-    return list
-  }, [allOrdersList, kdsSearchQuery, kdsStationFilter])
-
-  const newOrders = useMemo(() => filteredKdsOrders.filter((o) => getKDSColumnBucket(o.status) === 'new'), [filteredKdsOrders])
-  const bakingOrders = useMemo(
-    () => filteredKdsOrders.filter((o) => getKDSColumnBucket(o.status) === 'cooking'),
-    [filteredKdsOrders]
-  )
-  const dispatchedOrders = useMemo(
-    () => filteredKdsOrders.filter((o) => getKDSColumnBucket(o.status) === 'dispatch'),
-    [filteredKdsOrders]
-  )
-  const completedOrders = useMemo(
-    () => filteredKdsOrders.filter((o) => getKDSColumnBucket(o.status) === 'completed'),
-    [filteredKdsOrders]
-  )
+    const now = currentTime
+    const inColumn = (orders: Order[], column: ReturnType<typeof getKDSColumnBucket>) => orders.filter((o) => getKDSColumnBucket(o.status) === column)
+    // A search looks through every day; otherwise only today's work is on the board.
+    const board = q ? list : list.filter((o) => isOnKitchenBoard(o, now))
+    const cooking = inColumn(board, 'cooking')
+    const { live, later } = q ? { live: cooking, later: [] } : splitHeldPreorders(cooking, now)
+    return {
+      newOrders: oldestFirst(inColumn(board, 'new'), now),
+      bakingOrders: oldestFirst(live, now),
+      dispatchedOrders: oldestFirst(inColumn(board, 'dispatch'), now),
+      completedOrders: q ? inColumn(list, 'completed') : getCompletedToday(list, now),
+      laterOrders: later,
+      // Not narrowed by the station buttons: nothing may be hidden without a trace.
+      earlierOrders: q ? [] : getEarlierKitchenOrders(allOrdersList, now),
+    }
+  }, [allOrdersList, currentTime, kdsSearchQuery, kdsStationFilter])
   const activeKitchenCount = newOrders.length + bakingOrders.length
 
-  const handleKitchenStatusChange = (orderId: string, nextStatus: OrderStatus) => {
-    playPOSTouchTone('action')
-    updateOrderStatus(orderId, nextStatus)
+  // Ring once when a pre-order has to be started.
+  const heldPreordersRef = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (allOrdersList.length === 0) return
+    const { held, start } = preordersToStart(heldPreordersRef.current, allOrdersList, currentTime)
+    heldPreordersRef.current = held
+    if (start.length === 0) return
+    if (getTillSettings().soundAlerts) previewAlertSound()
+    setFlash(start.map((o) => `Start pre-order #${o.shortId} now, for ${preorderSlotLabel(o, currentTime)}.`).join(' '))
+  }, [allOrdersList, currentTime])
+
+  /** Changes an order, and says so when it did not happen. */
+  const changeStatus = (orderId: string, next: OrderStatus, options?: StatusChangeOptions): Order | undefined => {
+    const changed = updateOrderStatus(orderId, next, options)
+    if (!changed) {
+      const current = getOrderById(orderId)
+      setNotice({
+        title: 'Not changed',
+        text: current
+          ? `#${current.shortId}: ${getStatusChangeBlocker(current, next) || 'Not saved. This till may be out of storage space. Try again, or tell the manager.'}`
+          : 'This order is no longer on this till.',
+      })
+    }
+    return changed
   }
 
-  const handleAcceptOnlineOrder = (order: Order, print: boolean) => {
+  const handleKitchenStatusChange = (orderId: string, nextStatus: OrderStatus, options?: StatusChangeOptions) => {
     playPOSTouchTone('action')
-    const accepted = updateOrderStatus(order.id, 'accepted')
+    changeStatus(orderId, nextStatus, options)
+  }
+
+  const handleAcceptOnlineOrder = (order: Order, print: boolean, readyInMins?: number) => {
+    playPOSTouchTone('action')
+    const accepted = changeStatus(order.id, 'accepted', { readyInMins, actor })
+    // Not saved: it is still waiting, so keep ringing.
+    if (!accepted && getOrderById(order.id)?.status === 'placed') return
     dismissOrderAlert(order.id)
-    if (print) void printKitchenTicket(accepted || order)
-    setFlash(`Order #${order.shortId || order.id.slice(-4)} accepted! Sent to Kitchen Flow.`)
+    if (!accepted) return
+    if (print) void printKitchenTicket(accepted)
+    setFlash(`Order #${order.shortId} accepted. It is in Kitchen Flow.`)
   }
 
-  const handleOpenRejectModal = (order: Order) => {
-    setRejectingOrder(order)
+  const handleOpenRejectModal = (shown: Order) => {
+    setRejectingOrder(getOrderById(shown.id) || shown)
     setRejectionPresetId(REJECTION_REASON_PRESETS[0].id)
     setCustomRejectionText(REJECTION_REASON_PRESETS[0].defaultText)
   }
 
+  /** An unpaid order cancelled at the till: listed under Voids on the report. */
+  const recordCheckVoid = (order: Order, approvedBy: string, reason: string) =>
+    recordTillVoid({
+      kind: 'check',
+      staff: actor,
+      approvedBy,
+      item: `#${order.shortId}: ${order.lines.map((l) => `${l.qty}x ${l.name}`).join(', ')}`,
+      qty: order.lines.reduce((n, l) => n + l.qty, 0),
+      value: order.payment.total,
+      reason,
+      orderShortId: order.shortId,
+    })
+
   const handleConfirmRejection = () => {
     if (!rejectingOrder) return
+    const onScreen = settlingOrder?.id === rejectingOrder.id
+    if (onScreen && blockedByPayment()) {
+      setRejectingOrder(null)
+      return
+    }
     const reasonFinal = customRejectionText.trim() || 'Kitchen unavailable to prepare order.'
-    cancelOrder(rejectingOrder.id, reasonFinal)
-    dismissOrderAlert(rejectingOrder.id)
+    // It may have been paid while this was open.
+    const order = getOrderById(rejectingOrder.id) || rejectingOrder
+    const decline = (by: string) => {
+      const res = cancelOrder(order.id, reasonFinal, { actor: by })
+      if (!res.ok) {
+        setNotice({ title: `#${order.shortId} was not cancelled`, text: res.message })
+        return
+      }
+      dismissOrderAlert(order.id)
+      if (order.payment.status.startsWith('pending') && (order.source === 'TILL' || order.source === 'PHONE')) recordCheckVoid(order, by, reasonFinal)
+      if (onScreen) resetTicket()
+      if (res.refund?.cash) void printDrawerSlip(`Refund #${order.shortId} ${gbp(res.refund.cash)}`, by).then((r) => setFlash(r.message))
+      if (res.refund) setNotice({ title: 'Give the money back', text: res.message })
+      else setFlash(res.message)
+    }
     setRejectingOrder(null)
-    setFlash(`Order #${rejectingOrder.shortId || rejectingOrder.id.slice(-4)} declined & customer notified.`)
+    // The kitchen may turn down an unpaid web order; money or a counter sale needs a manager, as in Orders.
+    if (order.payment.status === 'paid' || order.source !== 'WEBSITE') {
+      requireManagerAuth('Cancel order', `#${order.shortId} (${gbp(order.payment.total)}, ${order.payment.status === 'paid' ? 'paid' : 'not paid'}): ${reasonFinal}`, decline)
+    } else decline(actor)
   }
 
   // ------------------------------------------------------------------ money
   const subtotalPence = useMemo(() => cartLines.reduce((acc, l) => acc + lineUnitPrice(l) * l.qty, 0), [cartLines])
-  const discountPence = useMemo(() => {
-    let disc = 0
-    if (discountPercent > 0) disc += Math.round((subtotalPence * discountPercent) / 100)
-    if (discountFixedPence > 0) disc += discountFixedPence
-    return Math.min(disc, subtotalPence)
-  }, [subtotalPence, discountPercent, discountFixedPence])
+  const discountPence = ticketDiscount(subtotalPence, discountPercent, discountFixedPence)
   // Tips are not VATable and sit on top of the discounted goods total.
   const totalDuePence = Math.max(0, subtotalPence - discountPence) + tipPence
   const vatIncludedPence = useMemo(
@@ -479,6 +600,16 @@ export default function StaffPOSPage() {
   )
   const showVat = isVatRegistered()
   const itemCount = cartLines.reduce((n, l) => n + l.qty, 0)
+
+  const takenPence = tenders.reduce((n, t) => n + t.amount, 0)
+  /** True (and says why) while part of this bill is paid: the ticket stays until that is finished or handed back. */
+  const blockedByPayment = () => {
+    if (tenders.length === 0) return false
+    setFlash(`${gbp(takenPence)} is already paid on this ticket. Finish the payment, or cancel it and hand the money back.`)
+    return true
+  }
+  /** On an open order: items the kitchen does not have yet. */
+  const unsent = settlingOrder ? unsentLines(cartLines, settlingOrder) : []
 
   // Customer-facing display mirrors the ticket.
   useEffect(() => {
@@ -516,6 +647,7 @@ export default function StaffPOSPage() {
 
   // -------------------------------------------------------------- sign-off / switch operator
   const handleSignOffOperator = (customReason?: string) => {
+    if (blockedByPayment()) return
     playPOSTouchTone('tap')
     const reason =
       customReason ||
@@ -545,8 +677,8 @@ export default function StaffPOSPage() {
         F2: () => setIsFastSearchOpen(true),
         F4: () => openPayment('payment'),
         F5: () => openPayment('payment'),
-        F8: () => handleSendToKitchen(),
-        F9: () => handleHoldTicket(),
+        F8: () => (settlingOrder ? void sendExtras() : handleSendToKitchen()),
+        F9: () => void handleHoldTicket(),
         F12: () => handleSignOffOperator(),
       }
       const action = actions[e.key]
@@ -582,7 +714,15 @@ export default function StaffPOSPage() {
   // ----------------------------------------------------------------- items
   const isSoldOut = (p: Product) => isProductSoldOut(p, stockOverrides)
 
+  /** "Only 2 left", once, when the ticket goes past the stock count. Sent items are off the count already. */
+  const warnIfOversold = (productId: string, change: number) => {
+    const before = unsentLines(cartLines, settlingOrder).reduce((n, l) => n + (l.productId === productId ? l.qty : 0), 0)
+    const warning = oversoldWarning(products.find((p) => p.id === productId), before, before + change, stockOverrides)
+    if (warning) setFlash(warning)
+  }
+
   const addSimpleItem = (product: Product) => {
+    warnIfOversold(product.id, 1)
     playPOSTouchTone('tap')
     // Same plain item again (a second Coke) just bumps the quantity, like EPOS.
     const existing = cartLines.find(
@@ -639,6 +779,7 @@ export default function StaffPOSPage() {
 
   const handleWizardConfirm = (line: Omit<CartLine, 'lineId'>) => {
     const editId = wizard?.editLineId
+    warnIfOversold(line.productId, line.qty - (cartLines.find((l) => l.lineId === editId)?.qty ?? 0))
     if (editId) {
       setCartLines((prev) => prev.map((l) => (l.lineId === editId ? { ...line, lineId: editId } : l)))
       setSelectedLineId(editId)
@@ -654,6 +795,8 @@ export default function StaffPOSPage() {
 
   const handleUpdateLineQty = (lineId: string, delta: number) => {
     playPOSTouchTone('numpad')
+    const line = cartLines.find((l) => l.lineId === lineId)
+    if (line && delta > 0) warnIfOversold(line.productId, delta)
     // Never below 1 here: taking an item off goes through Delete (logged as a void).
     setCartLines((prev) => prev.map((l) => (l.lineId === lineId ? { ...l, qty: Math.max(1, l.qty + delta) } : l)))
   }
@@ -662,8 +805,9 @@ export default function StaffPOSPage() {
     if (!selectedLineId) return
     const line = cartLines.find((l) => l.lineId === selectedLineId)
     if (!line) return
-    if (isSentLine(line.lineId)) {
+    if (settlingOrder && isSentLine(line.lineId)) {
       setLineVoidTarget(line)
+      setLineVoidMade(!['placed', 'accepted'].includes(settlingOrder.status) || Boolean(settlingOrder.checkedLineIds?.includes(line.lineId)))
       return
     }
     const lineDesc = `${line.qty}x ${line.name}`
@@ -692,30 +836,28 @@ export default function StaffPOSPage() {
     setSelectedLineId(null)
     setSettlingOrder(null)
     setOrderType('takeaway')
+    setTenders([])
+    setCovers(0)
+    setCollectAt('')
+    setPhoneAsked(false)
     clearActiveTillTicket()
+    savePayment(null)
     resetCFDState()
   }
 
   const handleVoidTicket = () => {
     if (cartLines.length === 0) return
     if (settlingOrder) {
-      const check = settlingOrder
+      const check = getOrderById(settlingOrder.id) || settlingOrder
       requireManagerAuth('Void open order', `Void #${check.shortId} (${gbp(check.payment.total)}) — sent to kitchen, never paid`, (mgrName) => {
-        const res = cancelOrder(check.id, `Till void by ${mgrName}`)
-        if (res.ok) {
-          recordTillVoid({
-            kind: 'check',
-            staff: actor,
-            approvedBy: mgrName,
-            item: `#${check.shortId}: ${check.lines.map((l) => `${l.qty}x ${l.name}`).join(', ')}`,
-            qty: check.lines.reduce((n, l) => n + l.qty, 0),
-            value: check.payment.total,
-            reason: 'Voided at the till',
-            orderShortId: check.shortId,
-          })
+        const res = cancelOrder(check.id, `Till void by ${mgrName}`, { actor: mgrName })
+        if (!res.ok) {
+          setNotice({ title: `#${check.shortId} was not voided`, text: res.message })
+          return
         }
+        recordCheckVoid(check, mgrName, 'Voided at the till')
         resetTicket()
-        setFlash(res.ok ? `#${check.shortId} voided` : res.message)
+        setFlash(`#${check.shortId} voided`)
       })
       return
     }
@@ -735,10 +877,11 @@ export default function StaffPOSPage() {
     })
   }
 
-  const handleHoldTicket = () => {
-    if (cartLines.length === 0 || settlingOrder) return
+  /** True when the ticket is safely on hold. */
+  const handleHoldTicket = (): boolean => {
+    if (cartLines.length === 0 || settlingOrder || blockedByPayment()) return false
     playPOSTouchTone('action')
-    holdTicket({
+    const held = holdTicket({
       customer: customerName.trim() || `Customer ${heldTickets.length + 1}`,
       lines: cartLines,
       type: orderType,
@@ -747,65 +890,137 @@ export default function StaffPOSPage() {
       table: tableNumber.trim() || undefined,
       discountPercent: discountPercent || undefined,
       discountFixedPence: discountFixedPence || undefined,
+      discountReason: discountReason || undefined,
+      tipPence: tipPence || undefined,
+      attachedCustomer: attachedCustomer || undefined,
+      collectAt: collectAt || undefined,
     })
+    if (!held) {
+      setNotice(NOT_HELD)
+      return false
+    }
     resetTicket()
     setFlash('Ticket held — recall it from Orders › Held')
+    return true
   }
 
-  /** Clears the way for something else to be loaded: an unsent ticket is held, not lost. */
-  const parkCurrentTicket = () => {
-    if (cartLines.length > 0 && !settlingOrder) handleHoldTicket()
-    else if (settlingOrder) resetTicket()
+  const openOrderDetails = (): OpenOrderDetails => ({
+    name: customerName,
+    buzzer: buzzerNumber,
+    table: tableNumber,
+    type: orderType,
+    phone: attachedCustomer?.phone,
+    email: attachedCustomer?.email,
+  })
+
+  /** The open order goes back to Orders › Open, with any new name, table or type. */
+  const putBack = () => {
+    const saved = !settlingOrder || saveOrderDetails(settlingOrder.id, openOrderDetails())
+    resetTicket()
+    if (!saved) setFlash('The new name and table were not saved: this till may be out of storage space.')
   }
 
-  const handleRecallHeld = (ticket: HeldTicket) => {
-    parkCurrentTicket()
-    const taken = takeHeldTicket(ticket.id)
-    if (!taken) {
-      setFlash('That ticket was already recalled on another tab.')
+  /**
+   * Runs `then` once the ticket on screen is put away: an unsent ticket is held,
+   * an open order goes back. Asks first when items on it were not sent yet.
+   */
+  const leaveTicket = (then: () => void = () => {}) => {
+    if (blockedByPayment()) return
+    if (unsent.length > 0) {
+      setConfirmPutBack({ then })
       return
     }
-    playPOSTouchTone('action')
-    setCartLines(taken.lines)
-    setCustomerName(taken.customer)
-    setBuzzerNumber(taken.buzzer || '')
-    setTableNumber(taken.table || '')
-    setOrderType(taken.type)
-    setDiscountPercent(taken.discountPercent || 0)
-    setDiscountFixedPence(taken.discountFixedPence || 0)
-    setOrdersTab(null)
+    if (settlingOrder) putBack()
+    else if (cartLines.length > 0 && !handleHoldTicket()) return
+    then()
   }
 
-  /** Load an unpaid order (open check, or a website order paid on collection) and go straight to payment. */
-  const handleSettleOpenCheck = (order: Order) => {
-    parkCurrentTicket()
+  /** Extra items on an open order: to the kitchen now, paid with the rest. */
+  const sendExtras = (): boolean => {
+    if (!settlingOrder || unsent.length === 0) return false
     playPOSTouchTone('action')
-    setCartLines(order.lines)
-    setCustomerName(order.customer.name)
-    setBuzzerNumber(order.customer.buzzerNumber || '')
-    setTableNumber(order.customer.tableNumber || '')
-    setDiscountPercent(0)
-    setDiscountFixedPence(order.payment.discount || 0)
-    setDiscountReason(order.payment.promoCode || '')
-    setTipPence(order.payment.tip || 0)
-    setSelectedLineId(null)
-    setOrderType(order.source === 'PHONE' ? 'phone' : /EAT[_ ]IN/i.test(order.kitchenNotes || '') ? 'eat_in' : 'takeaway')
-    setSettlingOrder(order)
-    setOrdersTab(null)
-    setPaying('payment')
+    saveOrderDetails(settlingOrder.id, openOrderDetails())
+    const res = addLinesToOpenOrder(settlingOrder.id, unsent, actor)
+    if (!res.ok || !res.order) {
+      setNotice({ title: 'Extra items not sent', text: res.message })
+      return false
+    }
+    setSettlingOrder(res.order)
+    if (res.toKitchen && tillSettings.autoPrintTillReceipt) void printExtraItemsTicket(res.order, res.added)
+    setFlash(res.message)
+    return true
   }
+
+  const handleRecallHeld = (ticket: HeldTicket) =>
+    leaveTicket(() => {
+      const taken = takeHeldTicket(ticket.id)
+      if (!taken) {
+        setFlash('That ticket was already recalled on another tab.')
+        return
+      }
+      playPOSTouchTone('action')
+      setCartLines(taken.lines)
+      setCustomerName(taken.customer)
+      setBuzzerNumber(taken.buzzer || '')
+      setTableNumber(taken.table || '')
+      setOrderType(taken.type)
+      setDiscountPercent(taken.discountPercent || 0)
+      setDiscountFixedPence(taken.discountFixedPence || 0)
+      setDiscountReason(taken.discountReason || '')
+      setTipPence(taken.tipPence || 0)
+      setAttachedCustomer(taken.attachedCustomer || null)
+      setCollectAt(taken.collectAt || '')
+      setPhoneAsked(Boolean(taken.collectAt || taken.attachedCustomer))
+      setOrdersTab(null)
+      // Stock may have run out while it was on hold.
+      const warnings = [...new Set(taken.lines.map((l) => l.productId))].map((id) => {
+        const product = products.find((p) => p.id === id)
+        if (product && isSoldOut(product)) return `${product.name} is sold out now`
+        return oversoldWarning(product, 0, taken.lines.reduce((n, l) => n + (l.productId === id ? l.qty : 0), 0), stockOverrides)
+      })
+      const options = soldOutOptions(taken.lines, stockOverrides).map((name) => `${name} is sold out now`)
+      const all = [...warnings, ...options].filter(Boolean)
+      if (all.length > 0) setFlash(all.join('. '))
+    })
+
+  /** Load an unpaid order (open check, or a website order paid on collection) and go straight to payment. */
+  const handleSettleOpenCheck = (shown: Order) =>
+    leaveTicket(() => {
+      const order = getOrderById(shown.id)
+      if (!isWaitingForPayment(order)) {
+        setFlash(`#${shown.shortId} is already paid or finished.`)
+        return
+      }
+      playPOSTouchTone('action')
+      setCartLines(order.lines)
+      setCustomerName(order.customer.name)
+      setBuzzerNumber(order.customer.buzzerNumber || '')
+      setTableNumber(order.customer.tableNumber || '')
+      setDiscountPercent(0)
+      setDiscountFixedPence(order.payment.discount || 0)
+      setDiscountReason(order.payment.promoCode || '')
+      setTipPence(order.payment.tip || 0)
+      setSelectedLineId(null)
+      setOrderType(orderTypeOf(order))
+      setSettlingOrder(order)
+      setOrdersTab(null)
+      setTerminalMode('till')
+      setPaying('payment')
+    })
 
   /** Void a line that was already fired to the kitchen: reason + manager, stock goes back. */
   const handleVoidOpenCheckLine = (line: CartLine, reason: string) => {
     if (!settlingOrder) return
     requireManagerAuth('Void sent item', `${line.qty}x ${line.name} on #${settlingOrder.shortId} — ${reason}`, (mgrName) => {
-      const pending = cartLines.filter((l) => !settlingOrder.lines.some((sent) => sent.lineId === l.lineId))
-      const res = voidOpenOrderLine(settlingOrder.id, line.lineId, reason, mgrName, pending)
+      const res = voidOpenOrderLine(settlingOrder.id, line.lineId, reason, mgrName, unsent, lineVoidMade)
       if (!res.ok || !res.order) {
         setFlash(res.message)
         setLineVoidTarget(null)
         return
       }
+      // The last sent item was swapped for new ones: the kitchen has to see those.
+      const swapped = unsent.filter((l) => res.order?.lines.some((o) => o.lineId === l.lineId))
+      if (swapped.some(needsKitchen) && tillSettings.autoPrintTillReceipt) void printExtraItemsTicket(res.order, swapped)
       recordTillVoid({
         kind: 'line',
         staff: actor,
@@ -827,8 +1042,9 @@ export default function StaffPOSPage() {
   /** Manager price override on one line (Square "edit price"). */
   const handleApplyPriceOverride = () => {
     const lineId = priceOverrideLineId
-    const pence = Math.round((parseFloat(priceOverrideInput) || 0) * 100)
-    if (!lineId || pence < 0) return
+    // An empty box is not a price of zero.
+    const pence = priceOverrideInput.trim() === '' ? NaN : Math.round(Number(priceOverrideInput) * 100)
+    if (!lineId || !Number.isFinite(pence) || pence < 0) return
     const line = cartLines.find((l) => l.lineId === lineId)
     if (!line) return
     requireManagerAuth('Price Override', `${line.name}: ${gbp(lineUnitPrice(line))} → ${gbp(pence)}`, (mgrName) => {
@@ -888,6 +1104,20 @@ export default function StaffPOSPage() {
     else apply(actor)
   }
 
+  const handleApplyFixedDiscount = (pence: number, reason: string) => {
+    const off = Math.min(Math.round(pence), subtotalPence)
+    if (off <= 0) return
+    const apply = (by: string) => {
+      playPOSTouchTone('comp')
+      setDiscountPercent(0)
+      setDiscountFixedPence(off)
+      setDiscountReason(off >= subtotalPence ? COMP_SUMMARY(100, reason) : `${gbp(off)} — ${reason}`)
+      logAuditEvent(by, 'pos.discount', `${gbp(off)} Discount Applied`, `Reason: ${reason}`)
+    }
+    if (off > subtotalPence * 0.2) requireManagerAuth('Discount', `${gbp(off)} off ${gbp(subtotalPence)} — ${reason}`, apply)
+    else apply(actor)
+  }
+
   const handleClearDiscount = () => {
     playPOSTouchTone('action')
     setDiscountPercent(0)
@@ -914,25 +1144,67 @@ export default function StaffPOSPage() {
    * on collection. It waits in Orders › Open until settled or voided.
    */
   const handleSendToKitchen = () => {
-    if (cartLines.length === 0 || settlingOrder) return
+    if (cartLines.length === 0 || settlingOrder || askPhoneFirst('order')) return
+    sendToKitchen()
+  }
+
+  /** A phone order asks once who is calling and when they collect. True = the question is open now. */
+  const askPhoneFirst = (next: 'order' | PaymentTab) => {
+    if (orderType !== 'phone' || settlingOrder || phoneAsked) return false
+    setPhoneStep(next)
+    return true
+  }
+
+  const currentPhoneDetails = (): PhoneOrderDetails => ({ name: customerName.trim(), customer: attachedCustomer, collectAt })
+
+  /** After the phone questions: carry on with what the cashier had tapped. */
+  const continuePhoneStep = (details: PhoneOrderDetails) => {
+    const next = phoneStep
+    setCustomerName(details.name)
+    setAttachedCustomer(details.customer)
+    setCollectAt(details.collectAt)
+    setPhoneAsked(true)
+    setPhoneStep(null)
+    if (next === 'order') sendToKitchen(details)
+    else if (next && next !== 'edit') {
+      setIsTicketSheetOpen(false)
+      setPaying(next)
+    }
+  }
+
+  /** What every new order from this ticket has in common. `who`: answers given a moment ago, not in state yet. */
+  const newOrderBase = (who: PhoneOrderDetails = currentPhoneDetails()) => {
+    const at = orderType === 'phone' && who.collectAt ? new Date(who.collectAt) : null
+    return {
+      customerName: who.name || (orderType === 'eat_in' ? 'Dine In Customer' : orderType === 'phone' ? 'Phone order' : 'Counter Takeaway'),
+      customerPhone: who.customer?.phone || '',
+      customerEmail: who.customer?.email,
+      fulfilment: 'pickup' as const,
+      lines: cartLines,
+      discount: discountPence,
+      tip: tipPence,
+      buzzerNumber: buzzerNumber.trim() || undefined,
+      tableNumber: tableNumber.trim() || undefined,
+      source: orderType === 'phone' ? ('PHONE' as const) : ('TILL' as const),
+      ...(at && at.getTime() > Date.now() ? collectionSlot(at) : {}),
+    }
+  }
+
+  /** The ticket stays on screen: nothing was stored, so there is no order and no sale. */
+  const showNotSaved = (err: unknown, advice: string) => {
+    console.error('Order not saved:', err)
+    setNotice({ title: 'Order not saved', text: `${err instanceof Error ? err.message : 'Something went wrong.'} ${advice}` })
+  }
+
+  const sendToKitchen = (who?: PhoneOrderDetails) => {
     playPOSTouchTone('action')
-    const sent = createManualCounterOrder(
-      {
-        customerName: customerName.trim() || (orderType === 'eat_in' ? 'Dine In Customer' : 'Counter Takeaway'),
-        customerPhone: attachedCustomer?.phone || '01296 423456',
-        customerEmail: attachedCustomer?.email,
-        fulfilment: 'pickup',
-        lines: cartLines,
-        paymentMethod: 'in_store',
-        paymentStatus: 'pending_store',
-        discount: discountPence,
-        buzzerNumber: buzzerNumber.trim() || undefined,
-        tableNumber: tableNumber.trim() || undefined,
-        notes: orderNotes('OPEN CHECK'),
-        source: orderType === 'phone' ? 'PHONE' : 'TILL',
-      },
-      actor,
-    )
+    let sent: Order
+    try {
+      sent = createManualCounterOrder({ ...newOrderBase(who), paymentMethod: 'in_store', paymentStatus: 'pending_store', notes: orderNotes('OPEN CHECK') }, actor)
+    } catch (err) {
+      showNotSaved(err, 'The kitchen does not have this order. It is still on the till.')
+      return
+    }
     // The kitchen ticket (no prices, order number large) — payment comes later.
     if (tillSettings.autoPrintTillReceipt) void printKitchenTicket(sent)
     resetTicket()
@@ -940,27 +1212,33 @@ export default function StaffPOSPage() {
   }
 
   const openPayment = (tab: PaymentTab = 'payment') => {
-    if (cartLines.length === 0) return
+    if (cartLines.length === 0 || askPhoneFirst(tab)) return
     playPOSTouchTone('tap')
     setIsTicketSheetOpen(false)
     setPaying(tab)
   }
 
   /** Common tail for every completed sale: last-order memory, CFD, receipt, and the sale-complete screen. */
-  const finishSale = (order: Order, changeDue: number, tenderLabel: string, cashTendered?: number) => {
+  const finishSale = (order: Order, paid: Tender[], changeDue: number, tenderLabel: string) => {
     setLastCompletedTillOrder(order)
     setLastOrder(order)
-    let printStatus: string | undefined
-    if (tillSettings.autoPrintTillReceipt) {
+    const cash = paid.filter((t) => t.method === 'cash')
+    const cashTendered = cash.reduce((n, t) => n + (t.tendered ?? t.amount), 0) || undefined
+    // A split bill can give change to more than one person: the receipt shows it all, the screen the last one's.
+    const totalChangePence = cash.reduce((n, t) => n + Math.max(0, (t.tendered ?? t.amount) - t.amount), 0)
+    const autoPrint = tillSettings.autoPrintTillReceipt
+    if (autoPrint) {
       // Straight to the printer — no preview, no extra click (EPOS behaviour).
       recordReceiptDelivery(order.id, 'print', undefined, actor)
-      printStatus = 'Receipt printing…'
-      void printOrderReceipt(order, { cashTendered, changeDue }).then((res) =>
-        setSaleComplete((s) => (s && s.order.id === order.id ? { ...s, printStatus: res.message } : s)),
+      void printOrderReceipt(order, { cashTendered, changeDue: totalChangePence }).then((res) =>
+        setSaleComplete((s) => (s && s.order.id === order.id ? { ...s, printStatus: receiptStatus(res) } : s)),
       )
+    } else if (cash.length > 0 && tillSettings.kickDrawerOnCash) {
+      // No receipt to open the drawer with.
+      void printDrawerSlip(`Cash sale #${order.shortId}`, actor).then((r) => setFlash(r.message))
     }
     resetTicket()
-    setSaleComplete({ order, changeDuePence: changeDue, tenderLabel, cashTendered, printStatus })
+    setSaleComplete({ order, changeDuePence: changeDue, totalChangePence, tenderLabel, cashTendered, printStatus: autoPrint ? RECEIPT_PRINTING : undefined })
   }
 
   /** Reprints: straight to the printer as well. */
@@ -972,43 +1250,39 @@ export default function StaffPOSPage() {
     void printKitchenTicket(order).then((res) => setFlash(res.message))
   }
 
-  const completePayment = (tenders: Tender[], changeDue: number) => {
+  const completePayment = (paid: Tender[], changeDue: number) => {
     if (cartLines.length === 0) return
-    const cash = tenders.filter((t) => t.method === 'cash').reduce((n, t) => n + t.amount, 0)
-    const card = tenders.filter((t) => t.method === 'card').reduce((n, t) => n + t.amount, 0)
-    const other = tenders.filter((t) => t.method === 'other').reduce((n, t) => n + t.amount, 0)
-    const single = tenders.length === 1 && tenders[0].method !== 'other'
-    const paymentMethod: PaymentMethod = tenders.length === 0 ? 'complimentary' : single ? (tenders[0].method as 'cash' | 'card') : 'split'
+    const cash = paid.filter((t) => t.method === 'cash').reduce((n, t) => n + t.amount, 0)
+    const card = paid.filter((t) => t.method === 'card').reduce((n, t) => n + t.amount, 0)
+    const other = paid.filter((t) => t.method === 'other').reduce((n, t) => n + t.amount, 0)
+    const single = paid.length === 1 && paid[0].method !== 'other'
+    const paymentMethod: PaymentMethod = paid.length === 0 ? 'complimentary' : single ? (paid[0].method as 'cash' | 'card') : 'split'
     const now = new Date().toISOString()
     const splitDetails: SplitTenderPortion[] | undefined =
-      paymentMethod === 'split' ? tenders.map((t) => ({ method: t.method === 'other' ? 'online' : t.method, amount: t.amount, paidAt: now })) : undefined
+      paymentMethod === 'split' ? paid.map((t) => ({ method: t.method === 'other' ? 'online' : t.method, amount: t.amount, paidAt: now })) : undefined
 
-    const order = settlingOrder
-      ? settleOpenOrder(settlingOrder.id, { lines: cartLines, discount: discountPence, tip: tipPence, paymentMethod, splitDetails, actor })
-      : createManualCounterOrder(
-          {
-            customerName: customerName.trim() || (orderType === 'eat_in' ? 'Dine In Customer' : 'Counter Takeaway'),
-            customerPhone: attachedCustomer?.phone || '01296 423456',
-            customerEmail: attachedCustomer?.email,
-            fulfilment: 'pickup',
-            lines: cartLines,
-            paymentMethod,
-            paymentStatus: 'paid',
-            discount: discountPence,
-            tip: tipPence,
-            buzzerNumber: buzzerNumber.trim() || undefined,
-            tableNumber: tableNumber.trim() || undefined,
-            notes: orderNotes(),
-            splitDetails,
-            source: orderType === 'phone' ? 'PHONE' : 'TILL',
-          },
-          actor,
-        )
+    let order: Order | undefined
+    try {
+      if (settlingOrder) {
+        saveOrderDetails(settlingOrder.id, openOrderDetails())
+        order = settleOpenOrder(settlingOrder.id, { lines: cartLines, discount: discountPence, tip: tipPence, paymentMethod, splitDetails, actor })
+      } else {
+        order = createManualCounterOrder({ ...newOrderBase(), paymentMethod, paymentStatus: 'paid', notes: orderNotes(), splitDetails }, actor)
+      }
+    } catch (err) {
+      showNotSaved(err, 'This payment is not recorded. The ticket is still on the till.')
+      return
+    }
     if (!order) {
-      setFlash('That order has already been paid on another till.')
+      setNotice({
+        title: `#${settlingOrder?.shortId} is already paid or cancelled`,
+        text: `It was finished somewhere else, so nothing was recorded here.${paid.length > 0 ? ` Now ${handBackText(paid)}.` : ''}`,
+      })
       resetTicket()
       return
     }
+    // Added while paying: the kitchen has not seen these.
+    if (unsent.some(needsKitchen) && tillSettings.autoPrintTillReceipt) void printExtraItemsTicket(order, unsent)
 
     recordTillSale({
       paymentMethod: paymentMethod === 'cash' || paymentMethod === 'card' ? paymentMethod : 'split',
@@ -1024,9 +1298,8 @@ export default function StaffPOSPage() {
     })
 
     const label =
-      tenders.length === 0 ? '🎁 No charge' : single ? (tenders[0].method === 'cash' ? '💵 Cash' : '💳 Card') : `🔀 ${[cash && 'Cash', card && 'Card', other && 'Link'].filter(Boolean).join(' + ')}`
-    const cashHandedOver = tenders.filter((t) => t.method === 'cash').reduce((n, t) => n + (t.tendered ?? t.amount), 0)
-    finishSale(order, changeDue, label, cashHandedOver > 0 ? cashHandedOver : undefined)
+      paid.length === 0 ? '🎁 No charge' : single ? (paid[0].method === 'cash' ? '💵 Cash' : '💳 Card') : `🔀 ${[cash && 'Cash', card && 'Card', other && 'Link'].filter(Boolean).join(' + ')}`
+    finishSale(order, paid, changeDue, label)
   }
 
   /** Split by item: the ticked lines stay on this bill, the rest becomes a held ticket. */
@@ -1034,21 +1307,40 @@ export default function StaffPOSPage() {
     const keep = cartLines.filter((l) => keepIds.includes(l.lineId))
     const rest = cartLines.filter((l) => !keepIds.includes(l.lineId))
     if (keep.length === 0 || rest.length === 0) return
-    holdTicket({
+    // Both parts keep their share of the discount. The tip stays with this one.
+    const fixed = splitFixedDiscount(discountFixedPence, rest.reduce((n, l) => n + lineUnitPrice(l) * l.qty, 0), subtotalPence)
+    const held = holdTicket({
       customer: `${customerName.trim() || 'Guest'} — rest of bill`,
       lines: rest,
       type: orderType,
       heldBy: actor,
       buzzer: buzzerNumber.trim() || undefined,
       table: tableNumber.trim() || undefined,
+      discountPercent: discountPercent || undefined,
+      discountFixedPence: fixed.rest || undefined,
+      discountReason: discountReason || undefined,
+      attachedCustomer: attachedCustomer || undefined,
+      collectAt: collectAt || undefined,
     })
+    if (!held) {
+      setNotice(NOT_HELD)
+      return
+    }
+    setDiscountFixedPence(fixed.kept)
     setCartLines(keep)
     setFlash(`${rest.reduce((n, l) => n + l.qty, 0)} item(s) moved to Held for the next guest`)
   }
 
+  /** One of "2x Coke" on a line of its own, so two people can pay for one each. */
+  const handleSplitOne = (lineId: string) =>
+    setCartLines((prev) =>
+      prev.flatMap((l) => (l.lineId === lineId && l.qty > 1 ? [{ ...l, qty: l.qty - 1 }, { ...l, qty: 1, lineId: `${l.productId}-${Date.now()}-${l.qty}` }] : [l])),
+    )
+
   // ------------------------------------------------------------- reports
-  const buildLiveReport = (s: TillShift) =>
-    buildEndOfDayReport({ shift: s, orders: allOrdersList, products, categories: getCategories(), vatRegistered: isVatRegistered(), kind: 'X' })
+  const showXRead = () => {
+    if (shift) setEodReport({ report: reportForShift(shift), autoPrint: false })
+  }
 
   const handleSideMenu = (action: SideMenuAction) => {
     setIsSideMenuOpen(false)
@@ -1064,17 +1356,20 @@ export default function StaffPOSPage() {
         requireManagerAuth('No sale', 'Open the cash drawer without a sale', () => setIsNoSaleModalOpen(true))
         break
       case 'x_read':
-        if (shift) setEodReport({ report: buildLiveReport(shift), autoPrint: false })
+        // It shows the expected cash, which a blind count must not.
+        if (tillSettings.blindShiftClose) requireManagerAuth('X read', 'Shows the expected cash in the drawer', showXRead)
+        else showXRead()
         break
       case 'close_till':
+        if (blockedByPayment()) break
         requireManagerAuth(
           'Sign in to close the till',
           `${tillName} — manager or supervisor PIN`,
-          (closer) => {
-            if (cartLines.length > 0 && !settlingOrder) handleHoldTicket()
-            setClosingBy(closer)
-            setIsCloseTillOpen(true)
-          },
+          (closer) =>
+            leaveTicket(() => {
+              setClosingBy(closer)
+              setIsCloseTillOpen(true)
+            }),
           { button: 'Sign in & close till' },
         )
         break
@@ -1098,6 +1393,9 @@ export default function StaffPOSPage() {
         break
       case 'settings':
         requireManagerAuth('Till settings', 'Till name, printer, drawer, sounds and float defaults', () => setIsSettingsModalOpen(true))
+        break
+      case 'setup':
+        setShowSoftwareModal(true)
         break
       case 'shortcuts':
         setIsShortcutsOpen(true)
@@ -1195,6 +1493,7 @@ export default function StaffPOSPage() {
       (mgrName) => {
         const openedBy = isManagerOrAdmin(user?.role) ? actor : `${actor} (Authorized by ${mgrName})`
         openTillShift(openedBy, floatPence)
+        void printDrawerSlip(`Opening float ${gbp(floatPence)}`, openedBy).then((r) => setFlash(r.message))
       },
     )
   }
@@ -1485,13 +1784,24 @@ export default function StaffPOSPage() {
             </button>
           </div>
         )}
+        {orderType === 'phone' && !settlingOrder && (
+          <button
+            type="button"
+            disabled={paying !== null}
+            onClick={() => setPhoneStep('edit')}
+            className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl border border-[#F5C044]/40 bg-[#D9A430]/10 px-2.5 text-xs font-bold text-[#EFE0B0] disabled:opacity-60"
+          >
+            <span>📞 {collectAt ? `Collecting at ${new Date(collectAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : 'Collecting as soon as possible'}</span>
+            <span className="text-[#F7CC63]">{attachedCustomer || collectAt ? 'Change' : 'Add number and time'}</span>
+          </button>
+        )}
         {settlingOrder && (
           <div className="flex items-center justify-between gap-2 rounded-xl border border-[#F5C044]/40 bg-[#D9A430]/10 px-2.5 py-1.5 text-[11px]">
             <span className="text-[#EFE0B0]">
               Paying for <span className="font-mono font-black">#{settlingOrder.shortId}</span>
               {settlingOrder.source === 'WEBSITE' ? ' (website order)' : ''} — taking a sent item off needs a void reason.
             </span>
-            <button type="button" onClick={resetTicket} className="shrink-0 rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 font-bold text-white/70 hover:bg-white/15">
+            <button type="button" onClick={() => leaveTicket()} className="min-h-[40px] shrink-0 rounded-lg border border-white/15 bg-white/5 px-3 font-bold text-white/80 hover:bg-white/15">
               Put back
             </button>
           </div>
@@ -1684,12 +1994,12 @@ export default function StaffPOSPage() {
           </button>
           <button
             type="button"
-            disabled={cartLines.length === 0 || !!settlingOrder || paying !== null}
-            onClick={handleSendToKitchen}
+            disabled={cartLines.length === 0 || (settlingOrder !== null && unsent.length === 0) || paying !== null}
+            onClick={() => (settlingOrder ? void sendExtras() : handleSendToKitchen())}
             className="rounded-xl border border-orange-400/60 bg-orange-500/15 py-3.5 text-xs font-black uppercase tracking-wider text-orange-200 hover:bg-orange-500/25 disabled:opacity-30"
-            title="Send to the kitchen now, take payment on collection (F8)"
+            title={settlingOrder ? 'Send the new items to the kitchen, take payment later (F8)' : 'Send to the kitchen now, take payment on collection (F8)'}
           >
-            Order
+            {settlingOrder ? 'Send extras' : 'Order'}
           </button>
           <button
             type="button"
@@ -1708,6 +2018,22 @@ export default function StaffPOSPage() {
         )}
       </div>
     </aside>
+  )
+
+  const rejectRefund = rejectingOrder ? getCancelRefund(rejectingOrder) : null
+
+  const renderTicket = (ord: Order) => (
+    <TicketCard
+      key={ord.id}
+      ord={ord}
+      handleStatusChange={handleKitchenStatusChange}
+      handleOpenRejectModal={handleOpenRejectModal}
+      setPrintingOrder={reprintKitchenTicket}
+      sendOrderToDrivers={sendOrderToDrivers}
+      stationFilter={kdsStationFilter}
+      onTakePayment={handleSettleOpenCheck}
+      actor={actor}
+    />
   )
 
   return (
@@ -1784,7 +2110,8 @@ export default function StaffPOSPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto scrollbar-none [&>*]:shrink-0 py-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto scrollbar-none [&>*]:shrink-0 py-1">
           {isOnline ? (
             <SyncStatusPill compact />
           ) : (
@@ -1861,80 +2188,34 @@ export default function StaffPOSPage() {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowSoftwareModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#F5C044]/40 bg-[#F5C044]/15 px-2.5 py-1.5 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044] hover:text-slate-950 transition shadow-sm"
-            title="Terminal Hardware Station, Standalone Software & Offline Launchers"
-          >
-            <span>🛡️</span>
-            <span className="hidden 2xl:inline">Station &amp; Software</span>
-          </button>
-
-          {/* Subway POS Per-Sale PIN Auto-Lock Indicator & Quick Toggle */}
-          <button
-            type="button"
-            onClick={() => {
-              const nextVal = !tillSettings.lockAfterSale
-              requireManagerAuth(
-                nextVal ? 'Enable Per-Sale PIN Lock' : 'Disable Per-Sale PIN Lock',
-                nextVal
-                  ? 'Require every operator to enter their PIN after each sale (Subway shared-till mode)'
-                  : 'Keep current cashier signed in after completing a sale',
-                (mgrName) => {
-                  updateTillSettings({ lockAfterSale: nextVal }, mgrName)
-                  setFlash(
-                    nextVal
-                      ? '🔒 Per-Sale PIN Lock ON — Till will ask for next operator PIN after every sale'
-                      : '🔓 Per-Sale PIN Lock OFF — Operator stays signed in between sales',
-                  )
-                },
-              )
-            }}
-            className={`hidden md:inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition ${
-              tillSettings.lockAfterSale
-                ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
-                : 'border-white/15 bg-white/5 text-white/60 hover:text-white hover:bg-white/10'
-            }`}
-            title={
-              tillSettings.lockAfterSale
-                ? 'Asks for a PIN after every sale (tap to change)'
-                : 'Stays signed in after a sale (tap to ask for a PIN after every sale)'
-            }
-          >
-            <span>{tillSettings.lockAfterSale ? '🔐' : '🔓'}</span>
-            <span className="hidden 2xl:inline">{tillSettings.lockAfterSale ? 'Per-Sale PIN' : 'Stay Signed In'}</span>
-          </button>
-
           <RefreshButton />
           <FullscreenButton />
-
-          {/* Subway POS Operator Capsule + 1-Tap Switch / Sign Off (F12) */}
-          <div className="flex items-center rounded-xl border border-[#F5C044]/40 bg-black/50 p-0.5 pl-2 gap-1.5">
-            <div className="hidden sm:flex items-center gap-1 text-xs font-bold text-white pr-0.5">
-              <span>{isManagerOrAdmin(user?.role) ? '👑' : '👤'}</span>
-              <span className="max-w-[90px] truncate">{user?.name}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleSignOffOperator()}
-              className="inline-flex items-center gap-1 rounded-lg bg-rose-600/90 hover:bg-rose-500 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-white transition active:scale-95"
-              title="Sign off (F12) — the till and the sale stay open"
-              aria-label="Lock till"
-            >
-              <span>🔄</span>
-              <span className="hidden sm:inline">Sign Off</span>
-            </button>
           </div>
+
+          {/* Outside the scrolling row, so it is always in reach */}
+          <button
+            type="button"
+            onClick={() => handleSignOffOperator()}
+            className="shrink-0 rounded-xl bg-rose-600/90 px-3 py-2 text-xs font-black text-white transition hover:bg-rose-500 active:scale-95"
+            title="Sign off (F12) — the till and the sale stay open"
+          >
+            Sign off
+          </button>
         </div>
       </header>
 
       <TerminalAuthorityBanner
         actor={actor}
         requireManagerAuth={requireManagerAuth}
-        onClaimed={() => setFlash('Master register authority claimed on this system!')}
+        onClaimed={() => setFlash('This is now the main till')}
         onOpenSoftwareModal={() => setShowSoftwareModal(true)}
       />
+
+      {storageFull && (
+        <div role="alert" className="shrink-0 bg-red-700 px-4 py-2.5 text-center text-sm font-bold text-white">
+          This till is out of storage space. New orders may not save. Tell the manager.
+        </div>
+      )}
 
       <div className="flex-1 flex overflow-hidden">
         {terminalMode === 'kitchen' ? (
@@ -1945,14 +2226,14 @@ export default function StaffPOSPage() {
               <div className="flex items-center gap-3">
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                  <h2 className="text-sm font-black uppercase tracking-wider text-white">Live Kitchen Display &amp; Expediter</h2>
+                  <h2 className="text-sm font-black uppercase tracking-wider text-white">Kitchen</h2>
                 </div>
                 <div className="hidden sm:flex items-center gap-1.5 text-xs text-white/60">
                   <span className="rounded-md bg-[#F5C044]/20 px-2 py-0.5 font-bold text-[#F7CC63]">
                     {newOrders.length} New
                   </span>
                   <span className="rounded-md bg-orange-400/20 px-2 py-0.5 font-bold text-orange-300">
-                    {bakingOrders.length} In Oven
+                    {bakingOrders.length} Cooking
                   </span>
                   <span className="rounded-md bg-emerald-400/20 px-2 py-0.5 font-bold text-emerald-300">
                     {dispatchedOrders.length} Ready
@@ -2022,10 +2303,11 @@ export default function StaffPOSPage() {
 
             {/* All Day Summary Counter Bar */}
             <div className="px-3 pt-2">
-              <AllDayBar
-                orders={filteredKdsOrders.filter((o) => o.status !== 'delivered' && o.status !== 'cancelled' && o.status !== 'collected')}
-                stationFilter={kdsStationFilter}
-              />
+              <AllDayBar orders={[...newOrders, ...bakingOrders, ...dispatchedOrders]} stationFilter={kdsStationFilter} />
+              <div className="max-h-[45vh] overflow-y-auto overscroll-contain">
+                <LaterOrders orders={laterOrders} now={currentTime} renderCard={renderTicket} />
+                <EarlierOrders orders={earlierOrders} actor={actor} renderCard={renderTicket} />
+              </div>
             </div>
 
             {/* Kanban Columns */}
@@ -2036,26 +2318,16 @@ export default function StaffPOSPage() {
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
                     <h3 className="font-black text-xs uppercase tracking-wider text-[#F7CC63] flex items-center gap-1.5">
                       <span>📝</span>
-                      <span>New &amp; Pending</span>
+                      <span>New</span>
                     </h3>
                     <span className="rounded-full bg-[#F5C044]/20 px-2 py-0.5 font-mono text-[11px] font-black text-[#F7CC63]">
                       {newOrders.length}
                     </span>
                   </div>
                   <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
-                    {newOrders.map((ord) => (
-                      <TicketCard
-                        key={ord.id}
-                        ord={ord}
-                        handleStatusChange={handleKitchenStatusChange}
-                        handleOpenRejectModal={handleOpenRejectModal}
-                        setPrintingOrder={reprintKitchenTicket}
-                        sendOrderToDrivers={sendOrderToDrivers}
-                        stationFilter={kdsStationFilter}
-                      />
-                    ))}
+                    {newOrders.map(renderTicket)}
                     {newOrders.length === 0 && (
-                      <div className="py-12 text-center text-xs text-white/30 italic">No new incoming orders</div>
+                      <div className="py-12 text-center text-xs text-white/30 italic">Nothing new</div>
                     )}
                   </div>
                 </div>
@@ -2065,26 +2337,16 @@ export default function StaffPOSPage() {
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
                     <h3 className="font-black text-xs uppercase tracking-wider text-orange-300 flex items-center gap-1.5">
                       <span>🍳</span>
-                      <span>In Oven (Baking)</span>
+                      <span>Cooking</span>
                     </h3>
                     <span className="rounded-full bg-orange-400/20 px-2 py-0.5 font-mono text-[11px] font-black text-orange-300">
                       {bakingOrders.length}
                     </span>
                   </div>
                   <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
-                    {bakingOrders.map((ord) => (
-                      <TicketCard
-                        key={ord.id}
-                        ord={ord}
-                        handleStatusChange={handleKitchenStatusChange}
-                        handleOpenRejectModal={handleOpenRejectModal}
-                        setPrintingOrder={reprintKitchenTicket}
-                        sendOrderToDrivers={sendOrderToDrivers}
-                        stationFilter={kdsStationFilter}
-                      />
-                    ))}
+                    {bakingOrders.map(renderTicket)}
                     {bakingOrders.length === 0 && (
-                      <div className="py-12 text-center text-xs text-white/30 italic">Oven is currently empty</div>
+                      <div className="py-12 text-center text-xs text-white/30 italic">Nothing cooking</div>
                     )}
                   </div>
                 </div>
@@ -2094,26 +2356,16 @@ export default function StaffPOSPage() {
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
                     <h3 className="font-black text-xs uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
                       <span>🛵</span>
-                      <span>Ready for Dispatch</span>
+                      <span>Ready</span>
                     </h3>
                     <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 font-mono text-[11px] font-black text-emerald-300">
                       {dispatchedOrders.length}
                     </span>
                   </div>
                   <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
-                    {dispatchedOrders.map((ord) => (
-                      <TicketCard
-                        key={ord.id}
-                        ord={ord}
-                        handleStatusChange={handleKitchenStatusChange}
-                        handleOpenRejectModal={handleOpenRejectModal}
-                        setPrintingOrder={reprintKitchenTicket}
-                        sendOrderToDrivers={sendOrderToDrivers}
-                        stationFilter={kdsStationFilter}
-                      />
-                    ))}
+                    {dispatchedOrders.map(renderTicket)}
                     {dispatchedOrders.length === 0 && (
-                      <div className="py-12 text-center text-xs text-white/30 italic">No orders waiting for dispatch</div>
+                      <div className="py-12 text-center text-xs text-white/30 italic">Nothing waiting</div>
                     )}
                   </div>
                 </div>
@@ -2123,26 +2375,16 @@ export default function StaffPOSPage() {
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-white/10">
                     <h3 className="font-black text-xs uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                       <span>✓</span>
-                      <span>Completed Today</span>
+                      <span>Done today</span>
                     </h3>
                     <span className="rounded-full bg-white/10 px-2 py-0.5 font-mono text-[11px] font-bold text-white/60">
                       {completedOrders.length}
                     </span>
                   </div>
                   <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
-                    {completedOrders.slice(0, 15).map((ord) => (
-                      <TicketCard
-                        key={ord.id}
-                        ord={ord}
-                        handleStatusChange={handleKitchenStatusChange}
-                        handleOpenRejectModal={handleOpenRejectModal}
-                        setPrintingOrder={reprintKitchenTicket}
-                        sendOrderToDrivers={sendOrderToDrivers}
-                        stationFilter={kdsStationFilter}
-                      />
-                    ))}
+                    {completedOrders.slice(0, 15).map(renderTicket)}
                     {completedOrders.length === 0 && (
-                      <div className="py-12 text-center text-xs text-white/30 italic">No completed orders yet</div>
+                      <div className="py-12 text-center text-xs text-white/30 italic">Nothing yet</div>
                     )}
                   </div>
                 </div>
@@ -2163,11 +2405,17 @@ export default function StaffPOSPage() {
             showVat={showVat}
             lines={cartLines}
             tipPromptEnabled={tillSettings.tipPrompt}
+            tenders={tenders}
+            onTendersChange={setTenders}
+            covers={covers}
+            onCoversChange={setCovers}
             splitItemsDisabledReason={settlingOrder ? 'This order was already sent to the kitchen as one ticket — split it by guest instead.' : undefined}
             onSetTip={setTipPence}
             onApplyComp={handleApplyComp}
+            onApplyFixedDiscount={handleApplyFixedDiscount}
             onClearDiscount={handleClearDiscount}
             onSplitItems={handleSplitItems}
+            onSplitOne={handleSplitOne}
             onComplete={completePayment}
             onClose={() => setPaying(null)}
           />
@@ -2203,7 +2451,7 @@ export default function StaffPOSPage() {
                   title="View orders currently baking in the oven"
                 >
                   <span>🍳</span>
-                  <span>{bakingOrders.length} In Oven</span>
+                  <span>{bakingOrders.length} Cooking</span>
                 </button>
                 <button
                   type="button"
@@ -2479,7 +2727,7 @@ export default function StaffPOSPage() {
                 onClick={() => {
                   performNoSaleDrawerKick(actor, reason)
                   setIsNoSaleModalOpen(false)
-                  setFlash(`Drawer opened — ${reason}`)
+                  void printDrawerSlip(`No sale: ${reason}`, actor).then((r) => setFlash(`${r.message} (${reason})`))
                 }}
                 className="w-full rounded-xl border border-white/10 bg-white/5 p-3 text-left text-xs font-bold text-white hover:bg-[#F5C044] hover:text-ink transition"
               >
@@ -2502,7 +2750,7 @@ export default function StaffPOSPage() {
           tenderLabel={saleComplete.tenderLabel}
           actor={actor}
           printStatus={saleComplete.printStatus}
-          onPrint={(o) => printOrderReceipt(o, { cashTendered: saleComplete.cashTendered, changeDue: saleComplete.changeDuePence })}
+          onPrint={(o) => printOrderReceipt(o, { cashTendered: saleComplete.cashTendered, changeDue: saleComplete.totalChangePence })}
           onNewSale={() => {
             setSaleComplete(null)
             if (tillSettings.lockAfterSale) {
@@ -2540,12 +2788,13 @@ export default function StaffPOSPage() {
                 min={0}
                 step={0.05}
                 autoFocus
+                required
                 value={priceOverrideInput}
                 onChange={(e) => setPriceOverrideInput(e.target.value)}
                 className="flex-1 rounded-xl border border-white/10 bg-black/60 px-3 py-2 text-right text-xl text-white focus:border-sky-400 focus:outline-none"
               />
             </div>
-            <button type="submit" className="w-full rounded-xl bg-sky-400 py-2.5 text-xs font-black uppercase tracking-wider text-ink hover:bg-sky-300">
+            <button type="submit" disabled={priceOverrideInput.trim() === ''} className="w-full rounded-xl bg-sky-400 py-2.5 text-xs font-black uppercase tracking-wider text-ink hover:bg-sky-300 disabled:opacity-40">
               Apply →
             </button>
           </form>
@@ -2555,8 +2804,15 @@ export default function StaffPOSPage() {
       {lineVoidTarget && (
         <SimpleDialog title="Void sent item" onClose={() => setLineVoidTarget(null)}>
           <p className="text-[11px] text-white/60">
-            {lineVoidTarget.qty}× {lineVoidTarget.name} has already gone to the kitchen. Pick a reason — a manager PIN confirms it and stock is returned.
+            {lineVoidTarget.qty}× {lineVoidTarget.name} has already gone to the kitchen. Pick a reason — a manager PIN confirms it.
           </p>
+          <label className="mt-3 flex min-h-[48px] items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 text-sm font-bold">
+            <input type="checkbox" checked={lineVoidMade} onChange={(e) => setLineVoidMade(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#F5C044]" />
+            <span>
+              Already made
+              <span className="block text-[11px] font-normal text-white/60">{lineVoidMade ? 'It is wasted: stock does not go back.' : 'It goes back into stock.'}</span>
+            </span>
+          </label>
           <div className="mt-3 space-y-1.5">
             {['Customer changed mind', 'Wrong item rung up', 'Kitchen unable to make', 'Quality issue / remake', 'Duplicate line'].map((reason) => (
               <button
@@ -2572,7 +2828,7 @@ export default function StaffPOSPage() {
         </SimpleDialog>
       )}
 
-      {isOnlineOrdersModalOpen && activeAlerts.length > 0 && (
+      {isOnlineOrdersModalOpen && activeAlerts.length > 0 && !rejectingOrder && (
         <NewOrderAlertModal
           alerts={activeAlerts}
           orders={allOrdersList}
@@ -2581,7 +2837,9 @@ export default function StaffPOSPage() {
           onDecline={handleOpenRejectModal}
           onSilence={dismissOrderAlert}
           onOpenSoundSettings={() => setIsSoundSettingsOpen(true)}
-          printByDefault={Boolean(tillSettings.autoPrintOnline)}
+          // With the setting on, the ticket printed when the order arrived; with it off the shop does not want one.
+          printByDefault={false}
+          alreadyPrinted={tillSettings.autoPrintOnline}
         />
       )}
 
@@ -2604,8 +2862,14 @@ export default function StaffPOSPage() {
             </div>
             
             <p className="text-xs text-white/70">
-              Select reason for cancellation. The customer will be instantly notified with this reason:
+              {rejectingOrder.source === 'WEBSITE' ? 'Pick a reason. The customer sees it on their order page.' : 'Pick a reason.'}
             </p>
+            {rejectRefund && rejectRefund.amount > 0 && (
+              <p role="alert" className="rounded-xl border border-[#F5C044]/50 bg-[#163829] p-3 text-sm font-bold text-white">
+                This order is paid. Give back{' '}
+                {[rejectRefund.cash > 0 && `${gbp(rejectRefund.cash)} cash`, rejectRefund.card > 0 && `${gbp(rejectRefund.card)} on the card machine`].filter(Boolean).join(' and ')}. A manager confirms it.
+              </p>
+            )}
 
             <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
               {REJECTION_REASON_PRESETS.map((p) => (
@@ -2628,7 +2892,7 @@ export default function StaffPOSPage() {
             </div>
 
             <div>
-              <label className="text-[10px] font-bold uppercase tracking-wider text-white/50 block mb-1">Message sent to customer:</label>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-white/50 block mb-1">Reason</label>
               <textarea
                 value={customRejectionText}
                 onChange={(e) => setCustomRejectionText(e.target.value)}
@@ -2651,7 +2915,7 @@ export default function StaffPOSPage() {
                 onClick={handleConfirmRejection}
                 className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-black uppercase tracking-wider text-white hover:bg-rose-500 shadow-glow"
               >
-                Confirm Decline &amp; Refund
+                {rejectRefund && rejectRefund.amount > 0 ? 'Cancel & refund' : 'Cancel order'}
               </button>
             </div>
           </div>
@@ -2715,7 +2979,65 @@ export default function StaffPOSPage() {
         </div>
       )}
 
+      {phoneStep && (
+        <PhoneOrderModal
+          initial={currentPhoneDetails()}
+          onSave={continuePhoneStep}
+          onSkip={() => continuePhoneStep(currentPhoneDetails())}
+          onClose={() => setPhoneStep(null)}
+        />
+      )}
+
+      {confirmPutBack && settlingOrder && (
+        <SimpleDialog title={`#${settlingOrder.shortId}: items not sent yet`} onClose={() => setConfirmPutBack(null)}>
+          <p className="text-sm text-white/80">The kitchen does not have {unsent.map((l) => `${l.qty}× ${l.name}`).join(', ')}.</p>
+          <div className="mt-4 grid gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const { then } = confirmPutBack
+                setConfirmPutBack(null)
+                if (!sendExtras()) return
+                putBack()
+                then()
+              }}
+              className="min-h-[52px] rounded-xl bg-[#F5C044] px-4 text-sm font-black text-ink hover:bg-[#F7CC63]"
+            >
+              Send them to the kitchen
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const { then } = confirmPutBack
+                setConfirmPutBack(null)
+                logAuditEvent(actor, 'pos.extras_removed', `#${settlingOrder.shortId}`, unsent.map((l) => `${l.qty}x ${l.name}`).join(', '))
+                putBack()
+                then()
+              }}
+              className="min-h-[52px] rounded-xl border border-rose-500/40 bg-rose-950/40 px-4 text-sm font-bold text-rose-200 hover:bg-rose-900/60"
+            >
+              Take them off
+            </button>
+            <button type="button" onClick={() => setConfirmPutBack(null)} className="min-h-[48px] rounded-xl border border-white/15 px-4 text-sm font-bold text-white/80 hover:bg-white/10">
+              Stay on this order
+            </button>
+          </div>
+        </SimpleDialog>
+      )}
+
       {managerAuthModal}
+
+      {notice && (
+        <div className="fixed inset-0 z-[90] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4 backdrop-blur-md" role="alertdialog" aria-modal="true" aria-label={notice.title}>
+          <div className="w-full max-w-md space-y-4 rounded-3xl border-2 border-[#F5C044] bg-[#0E291E] p-6 text-white shadow-2xl">
+            <h3 className="text-xl font-black">{notice.title}</h3>
+            <p className="text-base leading-relaxed text-white/85">{notice.text}</p>
+            <button type="button" onClick={() => setNotice(null)} className="min-h-[52px] w-full rounded-xl bg-[#F5C044] text-base font-black text-ink hover:bg-[#F7CC63]">
+              OK
+            </button>
+          </div>
+        </div>
+      )}
 
       {isBarcodeModalOpen && (
         <SimpleDialog title="📟 Barcode / SKU" onClose={() => setIsBarcodeModalOpen(false)}>

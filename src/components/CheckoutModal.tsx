@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useNavigate } from 'react-router-dom'
 import { useCart } from '../hooks/useCart'
-import { processCheckout, SERVICE_FEE_PENCE } from '../services/checkout'
+import { priceBasket, processCheckout, SERVICE_FEE_PENCE } from '../services/checkout'
 import { getScheduleDates, getScheduleTimes } from '../utils/scheduling'
-import { getMenuStockOverrides, type PaymentMethod, type CustomerInfo } from '../services/orderStore'
+import { getMenuStockOverrides, soldOutOptions, type PaymentMethod, type CustomerInfo } from '../services/orderStore'
 import { gbp, cx } from '../utils/format'
 import { SITE } from '../data/site'
 import { validateDeliveryPostcode } from '../data/deliveryZones'
@@ -31,7 +31,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const navigate = useNavigate()
   const {
     lines, rawSubtotal, subtotal, discount, promoCode, fulfilment, deliveryFee,
-    deliveryAddress, setDeliveryAddress, kitchenNotes, clear, close: closeCart,
+    deliveryAddress, setDeliveryAddress, kitchenNotes, clear, reprice, close: closeCart,
     timingMode, setTimingMode, isScheduled, formattedScheduledTime, scheduleDate, setScheduleDate, scheduleTime, setScheduleTime,
     postcodeValidation, minOrderPence, isMinOrderMet, storeStatus, kitchenPause,
     isOnlineOrderingEnabled, orderingPausedMessage,
@@ -94,6 +94,24 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   const [livePostcode, setLivePostcode] = useState<LivePostcodeLookupResult | null>(null)
   const [checkingPostcode, setCheckingPostcode] = useState(false)
 
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!isOpen) return
+    setError(null)
+    const before = document.activeElement as HTMLElement | null
+    dialogRef.current?.focus({ preventScroll: true })
+    return () => before?.focus?.({ preventScroll: true })
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen || busy) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isOpen, busy, onClose])
+
   // Live validation results for real-time customer feedback
   const nameCheck = validateCustomerName(customer.name)
   const phoneCheck = validateUKPhone(customer.phone)
@@ -154,7 +172,9 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
     }))
   }
 
-  const activeTip = isCustomTip ? Math.round(parseFloat(customTipInput || '0') * 100) : selectedTip
+  // A tip picked for a delivery must not follow the customer to a pick-up order.
+  const customTip = Math.round((parseFloat(customTipInput) || 0) * 100)
+  const activeTip = fulfilment === 'delivery' ? Math.max(0, isCustomTip ? customTip : selectedTip) : 0
   const grandTotal = subtotal + (fulfilment === 'delivery' ? deliveryFee : 0) + SERVICE_FEE + activeTip
 
   // A second tap while the first is still checking the postcode / sending would
@@ -207,6 +227,12 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       return
     }
 
+    const goneOptions = soldOutOptions(lines, stock)
+    if (goneOptions.length > 0) {
+      setError(`Sorry, we have run out of ${goneOptions.join(', ')}. Please go back and add the item again without ${goneOptions.length > 1 ? 'them' : 'it'}.`)
+      return
+    }
+
     if (!nameCheck.valid) {
       setError(nameCheck.message)
       return
@@ -249,6 +275,15 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
         setError(`Minimum delivery order is £${(minOrderPence / 100).toFixed(2)}. Please add more items.`)
         return
       }
+    }
+
+    // Never send an order for a different amount than the button shows. The
+    // basket now holds the new prices, so a second tap goes through.
+    const priced = priceBasket({ lines, fulfilment, tip: activeTip, promoCode })
+    if (!priced.promoRejected && priced.total !== grandTotal) {
+      reprice()
+      setError(`Our prices have changed. Your new total is ${gbp(priced.total)}. Please check it and confirm again.`)
+      return
     }
 
     setBusy(true)
@@ -309,6 +344,10 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
       }
       
       // Spud Club points are recorded by checkout and added once the order is collected / delivered.
+      setSelectedTip(0)
+      setCustomTipInput('')
+      setIsCustomTip(false)
+      setPaymentPreference('device')
       clear()
       onClose()
       closeCart()
@@ -321,7 +360,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[200] flex items-center [align-items:safe_center] justify-center p-3 sm:p-5 overflow-y-auto" role="dialog" aria-modal="true">
+        <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[200] flex items-center [align-items:safe_center] justify-center p-3 sm:p-5 overflow-y-auto focus:outline-none" role="dialog" aria-modal="true" aria-label="Checkout">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -356,7 +395,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
               <button
                 type="button"
                 onClick={onClose}
-                className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-ink/5 hover:text-ink"
+                aria-label="Close checkout"
+                className="grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-ink/5 hover:text-ink"
               >
                 ✕
               </button>
@@ -436,7 +476,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block font-body text-[10px] font-bold uppercase text-slate-600">
+                      <label htmlFor="checkout-name" className="block font-body text-[10px] font-bold uppercase text-slate-600">
                         Full Name *
                       </label>
                       {customer.name.trim() && (
@@ -446,6 +486,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                       )}
                     </div>
                     <input
+                      id="checkout-name"
                       type="text"
                       value={customer.name}
                       onChange={(e) => {
@@ -470,7 +511,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block font-body text-[10px] font-bold uppercase text-slate-600">
+                      <label htmlFor="checkout-phone" className="block font-body text-[10px] font-bold uppercase text-slate-600">
                         UK Mobile / Phone *
                       </label>
                       {customer.phone.trim() && (
@@ -484,6 +525,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                       )}
                     </div>
                     <input
+                      id="checkout-phone"
                       type="tel"
                       inputMode="tel"
                       value={customer.phone}
@@ -521,8 +563,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
                   <div className="sm:col-span-2">
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block font-body text-[10px] font-bold uppercase text-slate-600">
-                        Email Address <span className="text-slate-400 font-normal">(Optional — for digital receipt)</span>
+                      <label htmlFor="checkout-email" className="block font-body text-[10px] font-bold uppercase text-slate-600">
+                        Email Address <span className="text-slate-400 font-normal">(Optional)</span>
                       </label>
                       {customer.email.trim() && (
                         <span className={cx('font-body text-[10px] font-bold', emailCheck.valid ? 'text-emerald-700' : 'text-red-600')}>
@@ -531,6 +573,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                       )}
                     </div>
                     <input
+                      id="checkout-email"
                       type="email"
                       value={customer.email}
                       onChange={(e) => {
@@ -559,7 +602,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div>
                         <div className="flex items-center justify-between mb-1">
-                          <label className="block font-body text-[10px] font-bold uppercase text-slate-600">
+                          <label htmlFor="checkout-postcode" className="block font-body text-[10px] font-bold uppercase text-slate-600">
                             Aylesbury Postcode *
                           </label>
                           {customer.postcode?.trim() && (
@@ -584,6 +627,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                           )}
                         </div>
                         <input
+                          id="checkout-postcode"
                           type="text"
                           value={customer.postcode || ''}
                           onChange={(e) => {
@@ -612,8 +656,8 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
                       <div className="sm:col-span-2">
                         <div className="flex items-center justify-between mb-1">
-                          <label className="block font-body text-[10px] font-bold uppercase text-slate-600">
-                            House / Flat No. &amp; Street Name *
+                          <label htmlFor="checkout-street" className="block font-body text-[10px] font-bold uppercase text-slate-600">
+                            House No. or Name &amp; Street *
                           </label>
                           {customer.streetAddress?.trim() && (
                             <span
@@ -622,11 +666,12 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                                 streetCheck.valid ? 'text-emerald-700' : 'text-[#1D5C3E]',
                               )}
                             >
-                              {streetCheck.valid ? '✓ Door number & street' : 'Add Door No. & Street'}
+                              {streetCheck.valid ? '✓ Looks good' : 'Add house & street'}
                             </span>
                           )}
                         </div>
                         <input
+                          id="checkout-street"
                           type="text"
                           value={customer.streetAddress || ''}
                           onChange={(e) => {
@@ -634,7 +679,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                             updateDeliveryField('streetAddress', e.target.value)
                           }}
                           autoComplete="street-address"
-                          placeholder="e.g. 14 Oxford Road, or Flat 2B, 8 High St"
+                          placeholder="e.g. 14 Oxford Road, or Rose Dene, Church Lane"
                           className={cx(
                             'w-full rounded-xl border bg-white px-3 py-2 font-body text-xs text-ink focus:outline-none',
                             customer.streetAddress?.trim()
@@ -703,6 +748,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         type="text"
                         value={customer.instructions || ''}
                         onChange={(e) => updateDeliveryField('instructions', e.target.value)}
+                        aria-label="Note for the driver"
                         placeholder="Driver note: e.g. Ring flat 2B buzzer, leave at front door"
                         className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs text-ink placeholder:text-slate-400 focus:border-[#D9A430] focus:outline-none"
                       />
@@ -728,11 +774,11 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                 )}
 
                 {/* Timing & Scheduled Order Section */}
-                <div className="pt-3 border-t border-ink/10 space-y-2.5">
+                <div className="pt-3 border-t border-ink/10 space-y-2.5" role="group" aria-labelledby="checkout-timing">
                   <div className="flex items-center justify-between">
-                    <label className="block font-body text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                    <span id="checkout-timing" className="block font-body text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       {fulfilment === 'delivery' ? '🛵 Delivery Time & Schedule' : '🛍️ Pick Up Time & Schedule'}
-                    </label>
+                    </span>
                     {isScheduled && (
                       <span className="rounded-full bg-[#F2EFE8] px-2 py-0.5 text-[10px] font-bold text-[#0E291E] border border-[#F7CC63]">
                         📅 {formattedScheduledTime}
@@ -806,10 +852,11 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                     <div className="rounded-xl border border-[#F7CC63] bg-[#FAF8F4]/70 p-3 space-y-2.5">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
-                          <label className="block font-body text-[10px] font-bold uppercase text-slate-600 mb-1">
+                          <label htmlFor="checkout-slot-day" className="block font-body text-[10px] font-bold uppercase text-slate-600 mb-1">
                             {fulfilment === 'delivery' ? 'Delivery day' : 'Pick-up day'}
                           </label>
                           <select
+                            id="checkout-slot-day"
                             value={scheduleDate}
                             onChange={(e) => setScheduleDate(e.target.value)}
                             className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs font-bold text-ink focus:border-[#D9A430] focus:outline-none shadow-xs"
@@ -823,10 +870,11 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         </div>
 
                         <div>
-                          <label className="block font-body text-[10px] font-bold uppercase text-slate-600 mb-1">
+                          <label htmlFor="checkout-slot-time" className="block font-body text-[10px] font-bold uppercase text-slate-600 mb-1">
                             Time slot
                           </label>
                           <select
+                            id="checkout-slot-time"
                             value={scheduleTime}
                             onChange={(e) => setScheduleTime(e.target.value)}
                             className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs font-bold text-ink focus:border-[#D9A430] focus:outline-none shadow-xs"
@@ -875,13 +923,14 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                   </div>
 
                   {/* Payment Preference Selector: Card Device vs Cash */}
-                  <div className="space-y-1.5 pt-1">
-                    <label className="block font-body text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="space-y-1.5 pt-1" role="group" aria-labelledby="checkout-payment">
+                    <span id="checkout-payment" className="block font-body text-[10px] font-bold uppercase tracking-wider text-slate-500">
                       Choose How You Will Pay {fulfilment === 'delivery' ? 'the Courier' : 'at the Till'}:
-                    </label>
+                    </span>
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
+                        aria-pressed={paymentPreference === 'device'}
                         onClick={() => setPaymentPreference('device')}
                         className={cx(
                           'flex items-center justify-center gap-2 rounded-xl p-3 border text-center transition-all',
@@ -901,6 +950,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
                       <button
                         type="button"
+                        aria-pressed={paymentPreference === 'cash'}
                         onClick={() => setPaymentPreference('cash')}
                         className={cx(
                           'flex items-center justify-center gap-2 rounded-xl p-3 border text-center transition-all',
@@ -988,6 +1038,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
                         min="0"
                         value={customTipInput}
                         onChange={(e) => setCustomTipInput(e.target.value)}
+                        aria-label="Custom driver tip in pounds"
                         placeholder="Enter tip (e.g. 2.50)"
                         className="flex-1 rounded-xl border border-ink/15 bg-white px-3 py-1.5 font-body text-xs text-ink focus:border-[#D9A430] focus:outline-none"
                       />
@@ -1005,7 +1056,7 @@ export default function CheckoutModal({ isOpen, onClose }: CheckoutModalProps) {
 
                 {discount > 0 && (
                   <div className="flex justify-between text-emerald-600 font-bold">
-                    <span>First Visit Promo</span>
+                    <span>Voucher{promoCode ? ` ${promoCode}` : ''}</span>
                     <span>-{gbp(discount)}</span>
                   </div>
                 )}

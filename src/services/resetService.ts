@@ -24,6 +24,8 @@ export interface ResetOptions {
 /** Device-local copies the epoch does not clear by itself. */
 const LOCAL_KEYS = [
   'just_spuds_orders_v1',
+  'just_spuds_order_base_v1',
+  'just_spuds_orders_trimmed_before_v1',
   'just_spuds_till_active_shift_v1',
   'just_spuds_till_past_shifts_v1',
   'just_spuds_till_active_ticket_v1',

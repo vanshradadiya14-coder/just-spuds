@@ -267,7 +267,10 @@ export function enrollAndClaimMasterTerminal(
           claimedBy: actor,
           enrollmentToken: token,
         }
-      : reg.masterTerminal
+      : // Re-paired as something else: this device is not the main till any more.
+        reg.masterTerminal?.id === id
+        ? null
+        : reg.masterTerminal
 
   writeRegistry({
     ...reg,
@@ -438,6 +441,10 @@ echo ===================================================
 echo     JUST SPUDS AYLESBURY - MASTER POS TILL
 echo ===================================================
 echo Starting the till...
+echo.
+echo Receipts only print without a print window if every Edge window was
+echo closed first. If one is open, close it and start this again.
+echo.
 
 rem Customer screen: use the second monitor as its own screen, not a copy of the till.
 DisplaySwitch.exe /extend
@@ -461,13 +468,17 @@ exit
     filename = 'Launch-Store-POS.command'
     content = `#!/bin/bash
 # Just Spuds macOS POS Launcher
-open -na "Google Chrome" --args --app="https://pos.justspuds.uk" 2>/dev/null || open -na "Brave Browser" --args --app="https://pos.justspuds.uk" 2>/dev/null || open "https://pos.justspuds.uk"
+# Receipts print straight away (no print window) only if the browser was fully closed first.
+FLAGS="--kiosk-printing --disable-popup-blocking"
+open -na "Google Chrome" --args $FLAGS --app="https://pos.justspuds.uk" 2>/dev/null || open -na "Brave Browser" --args $FLAGS --app="https://pos.justspuds.uk" 2>/dev/null || open "https://pos.justspuds.uk"
 `
   } else {
     filename = 'Launch-Store-POS.sh'
     content = `#!/usr/bin/env bash
 # Just Spuds Linux / Touchscreen Kiosk Launcher
-chromium --app="https://pos.justspuds.uk" --start-maximized 2>/dev/null || google-chrome --app="https://pos.justspuds.uk" --start-maximized 2>/dev/null || xdg-open "https://pos.justspuds.uk"
+# Receipts print straight away (no print window) only if the browser was fully closed first.
+FLAGS="--kiosk-printing --disable-popup-blocking --start-maximized"
+chromium $FLAGS --app="https://pos.justspuds.uk" 2>/dev/null || google-chrome $FLAGS --app="https://pos.justspuds.uk" 2>/dev/null || xdg-open "https://pos.justspuds.uk"
 `
   }
 

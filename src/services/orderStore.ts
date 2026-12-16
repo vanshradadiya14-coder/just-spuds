@@ -5,15 +5,31 @@
  * live status state transitions, cancellation with refund logic, and admin sound alerts.
  */
 import { lineUnitPrice, type CartLine } from '../hooks/useCart'
+import { optionLabel } from '../data/menu'
+import { stationForLine } from '../utils/lineText'
 import { recordDriverDeliveryCompletion } from './driverStore'
 import { sourceFromShortId } from './supabaseOrderSync'
-import { ordersVat, type VatBand } from './vat'
-import { isStaffDevice, markDocChanged, markOrdersChanged, registerDoc, registerOrders } from './cloudSync'
+import { isVatRegistered, ordersVat, type VatBand } from './vat'
+import {
+  isCloudSyncConfigured,
+  isStaffDevice,
+  markDocChanged,
+  markOrdersChanged,
+  pendingOrderIds,
+  registerDoc,
+  registerOrders,
+  registerUnpairedHandler,
+  syncNow,
+  withdrawUnsentOrder,
+} from './cloudSync'
+import { keepPaymentTaken } from './sync/mergeOrders'
+import { isoMs, stampAfter } from './sync/stamp'
+import { makeRoom, noteWrite, registerSpaceSaver, setItemMakingRoom } from './sync/storageSpace'
 import { logAuditEvent } from './auditStore'
 import { getSharedAudioContext } from './printerBridge'
-import { deductStockForOrderLines, getBusinessDetails, getProducts, restoreStockForOrderLines } from './menuStore'
-import { recordOnlineOrderInShift, recordTillRefund } from './tillStore'
-import { settleLoyaltyFromOrders } from './loyaltyStore'
+import { deductStockForOrderLines, getBusinessDetails, getProducts, isOutOfStock, restoreStockForOrderLines } from './menuStore'
+import { findTillSale, getCurrentShift, getRecordedRefunds, recordOnlineOrderInShift, recordTillRefund, wasTillOpenWithoutLog } from './tillStore'
+import { releaseLoyaltyOrder, settleLoyaltyFromOrders } from './loyaltyStore'
 import { deliveryCharges } from './deliverySettingsStore'
 import { SITE } from '../data/site'
 
@@ -69,6 +85,8 @@ export interface DeliveryDetails {
   failedReason?: string
   failedNote?: string
   rejectedDriverIds?: string[]
+  /** When staff promised the order would be ready (pickup) or at the door (delivery). Also used for pickups. */
+  promisedAt?: string
 }
 
 export interface CustomerInfo {
@@ -92,6 +110,19 @@ export interface SplitTenderPortion {
   paidAt?: string
 }
 
+/** One time money was given back on an order. */
+export interface OrderRefund {
+  at: string
+  amount: number
+  cash: number
+  card: number
+  reason: string
+  staff: string
+  /** The till shift it was recorded on. Missing = no till recorded it, so no drawer figure includes it. */
+  tillShiftId?: string
+  tillName?: string
+}
+
 export interface OrderPayment {
   method: PaymentMethod
   status: 'paid' | 'pending_delivery' | 'pending_store' | 'pending_cash' | 'refunded'
@@ -110,6 +141,12 @@ export interface OrderPayment {
   /** Staff member who took the payment on the till (sales-by-employee on the end-of-day report). */
   takenBy?: string
   splitDetails?: SplitTenderPortion[]
+  /** Given back so far, all refunds together (pence). Read it with refundedPence(order): older orders do not have it. */
+  refundedPence?: number
+  refunds?: OrderRefund[]
+  /** What completing the order changed to "paid", so undoing a mistaken "done" can put it back. */
+  statusBeforeCompletion?: OrderPayment['status']
+  methodBeforeCompletion?: PaymentMethod
   manualAdjustment?: {
     originalTotal: number
     adjustedTotal: number
@@ -124,6 +161,8 @@ export interface OrderCancellation {
   reason: string
   refundAmount: number
   refundStatus: 'processed' | 'not_applicable'
+  /** Whether cancelling put the items back into stock (false = the food was already made). */
+  stockRestored?: boolean
 }
 
 export interface OrderReview {
@@ -186,6 +225,8 @@ export interface Order {
   }[]
 }
 
+const FINAL_STATUSES: OrderStatus[] = ['delivered', 'collected', 'cancelled']
+
 const STORAGE_KEY = 'just_spuds_orders_v1'
 const ACTIVE_ORDER_ID_KEY = 'just_spuds_active_order_id'
 const STOCK_KEY = 'just_spuds_menu_stock_v1'
@@ -207,6 +248,18 @@ try {
 type OrderListener = (orders: Order[]) => void
 const listeners = new Set<OrderListener>()
 
+const NOT_SAVED_MESSAGE =
+  'Not saved: this device has run out of storage space. Try once more. If it happens again, use another till and tell the manager.'
+const NOT_SAVED = { ok: false, message: NOT_SAVED_MESSAGE }
+
+/** The order could not be stored on this device. Nothing was changed: no stock, no takings. */
+export class OrderNotSavedError extends Error {
+  constructor(message = NOT_SAVED_MESSAGE) {
+    super(message)
+    this.name = 'OrderNotSavedError'
+  }
+}
+
 export function getStoredOrders(): Order[] {
   if (typeof window === 'undefined') return INITIAL_ORDERS
   try {
@@ -221,7 +274,11 @@ export function getStoredOrders(): Order[] {
       (o) => !o.id.startsWith('ord-demo-') && o.customer?.email !== 'sarah.m@example.com'
     )
     if (cleaned.length !== parsed.length) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned))
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned))
+      } catch {
+        // Full: the orders must still be readable.
+      }
     }
     return cleaned.map((o) => (o.source ? o : { ...o, source: inferLegacySource(o) }))
   } catch {
@@ -241,42 +298,181 @@ function inferLegacySource(o: Order): OrderSource {
   return 'WEBSITE'
 }
 
-export function saveOrders(orders: Order[]): void {
-  if (typeof window === 'undefined') return
+// -------------------------------------------------------------
+// HOW MANY ORDERS A DEVICE KEEPS
+// -------------------------------------------------------------
+// The browser allows about 5 million characters for everything the till stores.
+// Old finished orders are on the server, so a staff device drops its oldest ones
+// before orders alone get near that; a full store would refuse the next sale.
+
+const ORDERS_MAX_CHARS = 3_000_000
+const ORDERS_TRIM_TO = 2_500_000
+/** When the browser says it is full: how far to cut on the second and third try. */
+const ORDERS_WHEN_FULL = [1_500_000, 500_000]
+/** Orders up to this time were dropped here: do not download them again. */
+const TRIMMED_BEFORE_KEY = 'just_spuds_orders_trimmed_before_v1'
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Orders being saved right now: not in the outbox yet, so nothing else protects them. */
+const saving = new Set<string>()
+
+/** Still somebody's job: food to make or hand over, or money to take. */
+function isUnfinished(o: Order): boolean {
+  if (FINAL_STATUSES.includes(o.status)) return false
+  if (o.payment?.status?.startsWith('pending')) return true
+  return Boolean(o.isScheduled) && Date.now() - isoMs(o.createdAt) < 10 * DAY_MS
+}
+
+/** Drops the oldest finished orders until the rest fit. Anything unsent, unfinished, recent or on the open shift stays. */
+function trimOrders(list: Order[], maxChars: number): Order[] {
+  const sizes = new Map(list.map((o) => [o.id, JSON.stringify(o).length + 1]))
+  let total = 0
+  sizes.forEach((n) => (total += n))
+  if (total <= maxChars) return list
+  const unsent = pendingOrderIds()
+  const shift = getCurrentShift()
+  const shiftStart = shift ? isoMs(shift.openedAt) : Infinity
+  const onShift = new Set([...(shift?.sales || []).map((x) => x.orderId), ...(shift?.onlineOrderIds || [])])
+  const recent = Date.now() - 2 * DAY_MS
+  const keep = (o: Order) =>
+    unsent.has(o.id) ||
+    saving.has(o.id) ||
+    isUnfinished(o) ||
+    onShift.has(o.id) ||
+    onShift.has(o.shortId) ||
+    Math.max(isoMs(o.createdAt), isoMs(o.payment?.paidAt)) >= Math.min(recent, shiftStart)
+  const dropped = new Set<string>()
+  for (const o of [...list].sort((a, b) => isoMs(a.createdAt) - isoMs(b.createdAt))) {
+    if (total <= maxChars) break
+    if (keep(o)) continue
+    dropped.add(o.id)
+    total -= sizes.get(o.id) || 0
+  }
+  return dropped.size ? list.filter((o) => !dropped.has(o.id)) : list
+}
+
+function rememberTrim(before: Order[], after: Order[]) {
+  if (after.length === before.length) return
+  const kept = new Set(after.map((o) => o.id))
+  const newest = Math.max(trimmedBefore(), ...before.filter((o) => !kept.has(o.id)).map((o) => isoMs(o.createdAt)))
   try {
-    const prev = new Map(getStoredOrders().map((o) => [o.id, o]))
-    const now = new Date().toISOString()
-    const changedIds: string[] = []
-    const stamped = orders.map((ord) => {
-      const old = prev.get(ord.id)
-      // Compare without the timestamp itself, so re-saving an unchanged order is a no-op.
-      if (old && JSON.stringify({ ...old, updatedAt: undefined }) === JSON.stringify({ ...ord, updatedAt: undefined })) return ord
-      changedIds.push(ord.id)
-      return { ...ord, updatedAt: now }
-    })
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stamped))
-    notifyListeners(stamped)
-    channel?.postMessage({ type: 'ORDERS_UPDATED', orders: stamped })
+    localStorage.setItem(TRIMMED_BEFORE_KEY, new Date(newest).toISOString())
+  } catch {
+    // Only means they may be downloaded and dropped again.
+  }
+}
+
+const trimmedBefore = () => isoMs(localStorage.getItem(TRIMMED_BEFORE_KEY))
+
+/** Writes the list, dropping old history if it does not fit. Returns what was stored, or null when nothing could be. */
+function storeOrders(list: Order[]): Order[] | null {
+  const staff = isStaffDevice()
+  let next = list
+  let json = JSON.stringify(next)
+  // Without cloud sync this is the only copy, so then only when the browser is really full.
+  if (json.length > ORDERS_MAX_CHARS && staff && isCloudSyncConfigured()) {
+    next = trimOrders(list, ORDERS_TRIM_TO)
+    json = JSON.stringify(next)
+  }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      localStorage.setItem(STORAGE_KEY, json)
+      noteWrite(STORAGE_KEY, true)
+      rememberTrim(list, next)
+      return next
+    } catch (err) {
+      if (attempt === ORDERS_WHEN_FULL.length) {
+        console.error('Failed to save orders to localStorage', err)
+        noteWrite(STORAGE_KEY, false)
+        return null
+      }
+      makeRoom(attempt)
+      if (staff) {
+        next = trimOrders(next, ORDERS_WHEN_FULL[attempt])
+        json = JSON.stringify(next)
+      }
+    }
+  }
+}
+
+/** An uploaded product photo is up to 120 KB; it stays in the menu and is not copied into every order. */
+const withoutPhotos = (o: Order): Order =>
+  o.lines.some((l) => l.image?.startsWith('data:')) ? { ...o, lines: o.lines.map((l) => (l.image?.startsWith('data:') ? { ...l, image: '' } : l)) } : o
+
+/**
+ * Stores the orders and queues the changed ones for upload. False = nothing was
+ * changed (this device is out of space): the caller must say so, and must not
+ * go on to take stock or money for it.
+ */
+export function saveOrders(orders: Order[]): boolean {
+  if (typeof window === 'undefined') return true
+  const before = getStoredOrders()
+  const prev = new Map(before.map((o) => [o.id, o]))
+  const changedIds: string[] = []
+  const stamped = orders.map((ord) => {
+    const old = prev.get(ord.id)
+    // Compare without the timestamp itself, so re-saving an unchanged order is a no-op.
+    if (old && JSON.stringify({ ...old, updatedAt: undefined }) === JSON.stringify({ ...ord, updatedAt: undefined })) return ord
+    changedIds.push(ord.id)
+    return { ...withoutPhotos(ord), updatedAt: stampAfter(old?.updatedAt, ord.updatedAt) }
+  })
+  changedIds.forEach((id) => saving.add(id))
+  try {
+    const stored = storeOrders(stamped)
+    if (!stored) return false
     // Queued in an outbox that survives reloads; uploaded now, or when the network returns.
-    markOrdersChanged(changedIds)
-  } catch (err) {
-    console.error('Failed to save orders to localStorage', err)
+    // An order that cannot be queued would never reach the kitchen, so it does not count as saved.
+    if (!markOrdersChanged(changedIds, prev)) {
+      storeOrders(before)
+      noteWrite(STORAGE_KEY, false)
+      return false
+    }
+    announceOrders(stored)
+    return true
+  } finally {
+    saving.clear()
   }
 }
 
 function notifyListeners(orders: Order[]): void {
-  listeners.forEach((fn) => fn(orders))
+  listeners.forEach((fn) => {
+    try {
+      fn(orders)
+    } catch (err) {
+      // One screen failing must not stop a sale half-way.
+      console.error('An order screen failed to update', err)
+    }
+  })
+}
+
+function announceOrders(orders: Order[]) {
+  notifyListeners(orders)
+  channel?.postMessage({ type: 'ORDERS_UPDATED', orders })
 }
 
 /** Writes orders that came from another device without queueing them for upload again. */
-function writeRemoteOrders(next: Order[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
-    notifyListeners(next)
-    channel?.postMessage({ type: 'ORDERS_UPDATED', orders: next })
-  } catch {
-    // ignore quota
-  }
+function writeRemoteOrders(next: Order[]): boolean {
+  const stored = storeOrders(next)
+  if (stored) announceOrders(stored)
+  return Boolean(stored)
+}
+
+const newestFirst = (list: Iterable<Order>) => [...list].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+
+const notePaidAndCancelled = (o: Order) =>
+  logAuditEvent(
+    'Till',
+    'order.paid_but_cancelled',
+    `#${o.shortId}`,
+    `£${(o.payment.total / 100).toFixed(2)} was taken on one device and the order cancelled on another. Check whether it needs refunding.`,
+  )
+
+const ASAP_WAIT_MS = 20 * 60 * 1000
+
+/** An order still waiting to be sent may yet be refused by the shop, so its points and vouchers wait too. */
+function settleLoyalty(orders: Order[]) {
+  const unsent = isCloudSyncConfigured() ? pendingOrderIds() : new Set<string>()
+  settleLoyaltyFromOrders(orders.filter((o) => !unsent.has(o.id)))
 }
 
 if (typeof window !== 'undefined') {
@@ -285,26 +481,44 @@ if (typeof window !== 'undefined') {
     apply: (incoming) => {
       const current = getStoredOrders()
       const byId = new Map(current.map((o) => [o.id, o]))
+      const staff = isStaffDevice()
+      const dropped = staff ? trimmedBefore() : 0
+      const paidHere = new Map<string, Order>()
       let changed = false
       incoming.forEach((remote) => {
         const local = byId.get(remote.id)
+        // Finished history this device dropped to save space: every full download brings it again.
+        if (!local && isoMs(remote.createdAt) <= dropped && !isUnfinished(remote)) return
         // Keep whichever copy was changed last.
-        if (!local || !local.updatedAt || !remote.updatedAt || remote.updatedAt >= local.updatedAt) {
+        if (!local || !local.updatedAt || !remote.updatedAt || isoMs(remote.updatedAt) >= isoMs(local.updatedAt)) {
           if (!local || JSON.stringify(local) !== JSON.stringify(remote)) {
             byId.set(remote.id, remote)
             changed = true
+            const paid = local && staff ? keepPaymentTaken(local, remote) : null
+            if (paid) paidHere.set(remote.id, paid)
           }
         }
         // A web order reaching the till while its shift is open is part of that shift.
         if (!local && remote.source === 'WEBSITE' && !remote.isTest && remote.status !== 'cancelled') {
-          recordOnlineOrderInShift(remote.id, remote.payment.total)
+          recordOnlineOrderInShift(remote.id, remote.payment.total, remote.createdAt)
         }
       })
-      if (!changed) return
-      const merged = [...byId.values()].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-      writeRemoteOrders(merged)
+      if (!changed) {
+        settleLoyalty(current)
+        return
+      }
+      const merged = newestFirst(byId.values())
+      if (paidHere.size > 0 && storeOrders(merged)) {
+        // Another device sent "unpaid" over a payment taken here: put the payment
+        // back on top of its copy, and send that on to everybody.
+        const withPayment = getStoredOrders().map((o) => paidHere.get(o.id) || o)
+        if (!saveOrders(withPayment)) writeRemoteOrders(withPayment)
+        paidHere.forEach((o) => o.status === 'cancelled' && notePaidAndCancelled(o))
+      } else {
+        writeRemoteOrders(merged)
+      }
       // Spud Club: this customer's order was collected / delivered (earns) or cancelled (doesn't).
-      settleLoyaltyFromOrders(merged)
+      settleLoyalty(merged)
     },
     // The server refused an edit this browser made (e.g. cancelling after the
     // kitchen started): its copy replaces ours whatever the timestamps say.
@@ -312,9 +526,9 @@ if (typeof window !== 'undefined') {
       if (incoming.length === 0) return
       const byId = new Map(getStoredOrders().map((o) => [o.id, o]))
       incoming.forEach((remote) => byId.set(remote.id, remote))
-      const merged = [...byId.values()].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      const merged = newestFirst(byId.values())
       writeRemoteOrders(merged)
-      settleLoyaltyFromOrders(merged)
+      settleLoyalty(merged)
     },
     // The server would not create this order (sold out, prices changed, shop
     // closed) after it had been queued offline: show it as not accepted, with why.
@@ -330,7 +544,7 @@ if (typeof window !== 'undefined') {
                 ...o,
                 status: 'cancelled' as const,
                 etaMinutes: 0,
-                updatedAt: nowIso,
+                updatedAt: stampAfter(o.updatedAt),
                 cancellation: { cancelledAt: nowIso, reason: `Not accepted: ${message}`, refundAmount: 0, refundStatus: 'not_applicable' as const },
                 timeline: [
                   ...o.timeline,
@@ -339,7 +553,17 @@ if (typeof window !== 'undefined') {
               },
         ),
       )
+      releaseLoyaltyOrder(id)
     },
+    expired: (o) => {
+      const now = new Date()
+      const age = now.getTime() - isoMs(o.createdAt)
+      if (!o.isScheduled) return age > ASAP_WAIT_MS
+      // The day is stored without a year, so it is only found from a date near it.
+      const slot = parseScheduledTargetDate(o, now) || parseScheduledTargetDate(o, new Date(o.createdAt))
+      return slot ? slot.targetDate.getTime() < now.getTime() : age > 8 * DAY_MS
+    },
+    paidButCancelled: notePaidAndCancelled,
     customerIds: () => {
       const active = getActiveCustomerOrderId()
       return Array.from(new Set([...(active ? [active] : []), ...getCustomerPlacedOrderIds()]))
@@ -359,8 +583,23 @@ if (typeof window !== 'undefined') {
     },
   })
 
+  registerSpaceSaver((level) => {
+    if (!isStaffDevice()) return
+    const stored = getStoredOrders()
+    const kept = trimOrders(stored, ORDERS_WHEN_FULL[level])
+    if (kept.length === stored.length) return
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(kept))
+    rememberTrim(stored, kept)
+  })
+
+  // Not a staff device any more: customers' names and addresses do not stay on it.
+  registerUnpairedHandler(() => {
+    writeRemoteOrders([])
+    localStorage.removeItem(TRIMMED_BEFORE_KEY)
+  })
+
   // Orders that completed while this browser was closed still earn their points.
-  settleLoyaltyFromOrders(getStoredOrders())
+  settleLoyalty(getStoredOrders())
 
   registerDoc({
     name: 'kitchen.pause',
@@ -438,7 +677,7 @@ export function getAllActiveCustomerOrders(): Order[] {
 export function setActiveCustomerOrderId(id: string | null): void {
   if (typeof window === 'undefined') return
   if (id) {
-    localStorage.setItem(ACTIVE_ORDER_ID_KEY, id)
+    setItemMakingRoom(ACTIVE_ORDER_ID_KEY, id)
     addCustomerPlacedOrderId(id)
   } else {
     localStorage.removeItem(ACTIVE_ORDER_ID_KEY)
@@ -557,6 +796,21 @@ export function isOrderAllowedDuringPause(params: {
   return { allowed: true }
 }
 
+/**
+ * Five digits that no order of the last few days uses, whatever its prefix: staff
+ * and customers call out only the digits.
+ */
+function nextShortNum(orders: Order[]): number {
+  const since = Date.now() - 3 * DAY_MS
+  const used = new Set(orders.filter((o) => isoMs(o.createdAt) >= since).map((o) => o.shortId.replace(/\D/g, '')))
+  let num = 0
+  for (let i = 0; i < 100; i++) {
+    num = Math.floor(10000 + Math.random() * 90000)
+    if (!used.has(String(num))) break
+  }
+  return num
+}
+
 export function createNewOrder(params: {
   lines: CartLine[]
   fulfilment: 'delivery' | 'pickup'
@@ -588,7 +842,7 @@ export function createNewOrder(params: {
     throw new Error(pauseCheck.reason || 'Kitchen orders are temporarily paused by staff.')
   }
 
-  const shortNum = Math.floor(10000 + Math.random() * 90000)
+  const shortNum = nextShortNum(getStoredOrders())
   const shortId = `JS-W-${shortNum}`
   const id = `ord-${Date.now()}-${shortNum}`
   const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -649,14 +903,19 @@ export function createNewOrder(params: {
   }
 
   if (params.isTest) {
-    saveOrders([newOrder, ...getStoredOrders()])
+    if (!saveOrders([newOrder, ...getStoredOrders()])) throw new OrderNotSavedError()
     return newOrder
   }
 
   // Remember it as this customer's order before it is queued for upload, so the
   // live-update subscription for this browser includes it from the start.
+  const previousActive = getActiveCustomerOrderId()
   setActiveCustomerOrderId(newOrder.id)
-  saveOrders([newOrder, ...getStoredOrders()])
+  if (!saveOrders([newOrder, ...getStoredOrders()])) {
+    forgetCustomerOrderIds([newOrder.id])
+    if (previousActive) setActiveCustomerOrderId(previousActive)
+    throw new OrderNotSavedError(`Your order was not sent: this browser has no storage space left. Please call us on ${getBusinessDetails().phone} to order.`)
+  }
 
   // Deduct inventory atomically across all retail channels
   deductStockForOrderLines(params.lines, shortId, 'Online Web Customer')
@@ -670,8 +929,6 @@ export function createNewOrder(params: {
   // — the customer's browser must not play the kitchen alarm.
   return newOrder
 }
-
-const FINAL_STATUSES: OrderStatus[] = ['delivered', 'collected', 'cancelled']
 
 /**
  * Why a status change is not allowed, or null when it is. Shared by the store
@@ -695,7 +952,45 @@ export function getStatusChangeBlocker(order: Order, nextStatus: OrderStatus): s
   return null
 }
 
-export function updateOrderStatus(orderId: string, nextStatus: OrderStatus): Order | undefined {
+/** The payment once the order is handed over. Only money still owed becomes "paid": a refunded order stays refunded. */
+function paymentOnCompletion(payment: OrderPayment, paidBy?: 'cash' | 'driver_device', note?: string): OrderPayment {
+  if (!payment.status.startsWith('pending')) return payment
+  return {
+    ...payment,
+    status: 'paid',
+    // When the money changed hands (driver at the door): the till's end-of-day
+    // report finds the shift's delivery takings by this.
+    paidAt: new Date().toISOString(),
+    method: paidBy && payment.method !== 'complimentary' ? paidBy : payment.method,
+    statusBeforeCompletion: payment.status,
+    methodBeforeCompletion: payment.method,
+    ...(note ? { paidNote: note } : {}),
+  }
+}
+
+/** Choices for "ready in" when accepting an order, in minutes. */
+export const READY_IN_OPTIONS = [15, 20, 30, 45]
+
+const clockTime = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+
+/** The time staff promised when accepting, or null when none was given or the order is finished. */
+export function promisedTime(order: Pick<Order, 'status' | 'deliveryDetails'>, now: Date = new Date()): { at: Date; clock: string; minsLeft: number } | null {
+  const ms = isoMs(order.deliveryDetails?.promisedAt)
+  if (!ms || FINAL_STATUSES.includes(order.status)) return null
+  const at = new Date(ms)
+  return { at, clock: clockTime(at), minsLeft: Math.max(0, Math.ceil((ms - now.getTime()) / 60000)) }
+}
+
+export interface StatusChangeOptions {
+  /** With 'accepted': minutes until it is ready (pickup) or at the door (delivery). Ignored for pre-orders, whose slot is already promised. */
+  readyInMins?: number
+  /** With 'delivered' / 'collected': how the customer paid the driver. */
+  paidBy?: 'cash' | 'driver_device'
+  /** Who did it (used when the new status is 'cancelled'). */
+  actor?: string
+}
+
+export function updateOrderStatus(orderId: string, nextStatus: OrderStatus, options: StatusChangeOptions = {}): Order | undefined {
   const current = getStoredOrders()
   const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
@@ -707,6 +1002,7 @@ export function updateOrderStatus(orderId: string, nextStatus: OrderStatus): Ord
     return undefined
   }
   if (target.status === nextStatus) return target
+  if (nextStatus === 'cancelled') return cancelOrder(target.id, 'Cancelled by the shop', { actor: options.actor }).order
 
   let updatedOrder: Order | undefined
 
@@ -745,10 +1041,6 @@ export function updateOrderStatus(orderId: string, nextStatus: OrderStatus): Ord
         title = 'Collected at Market Square 🎉'
         description = `Handed to ${ord.customer.name}. Enjoy your meal!`
         break
-      case 'cancelled':
-        title = 'Order Cancelled'
-        description = 'Order was cancelled and refund processed.'
-        break
       default:
         title = 'Status Updated'
         description = `Order transitioned to ${nextStatus}.`
@@ -764,34 +1056,30 @@ export function updateOrderStatus(orderId: string, nextStatus: OrderStatus): Ord
         ? 0
         : nextStatus === 'out_for_delivery'
         ? 8
-        : nextStatus === 'baking'
+        : nextStatus === 'baking' && !ord.deliveryDetails?.promisedAt
         ? 18
         : ord.etaMinutes
 
     const isCompleted = nextStatus === 'delivered' || nextStatus === 'collected'
+    const readyIn = nextStatus === 'accepted' && !ord.isScheduled ? Math.round(options.readyInMins || 0) : 0
+    const promised = readyIn > 0 ? new Date(Date.now() + readyIn * 60_000) : null
     updatedOrder = {
       ...ord,
       status: nextStatus,
       etaMinutes: nextEta,
       timeline: nextTimeline,
-      ...(isCompleted && {
-        payment: {
-          ...ord.payment,
-          status: 'paid' as const,
-          // When the money changed hands (driver at the door) — the till's
-          // end-of-day report finds the shift's delivery takings by this.
-          paidAt: ord.payment.status === 'paid' ? ord.payment.paidAt : ord.payment.paidAt || new Date().toISOString(),
-        },
+      ...(promised && {
+        etaMinutes: readyIn,
+        estimatedDeliveryTime: `${ord.fulfilment === 'delivery' ? 'With you' : 'Ready'} about ${clockTime(promised)}`,
+        deliveryDetails: { ...ord.deliveryDetails, promisedAt: promised.toISOString() },
       }),
+      ...(isCompleted && { payment: paymentOnCompletion(ord.payment, options.paidBy) }),
     }
     return updatedOrder
   })
 
-  if (updatedOrder) {
-    saveOrders(updated)
-    playKitchenChime()
-  }
-
+  if (!saveOrders(updated)) return undefined
+  playKitchenChime()
   return updatedOrder
 }
 
@@ -871,40 +1159,166 @@ export function toggleOrderLineChecked(orderId: string, lineId: string): Order |
     ...target,
     checkedLineIds: [...existing],
   }
-  saveOrders(current.map((o) => (o.id === target.id ? updatedOrder : o)))
+  if (!saveOrders(current.map((o) => (o.id === target.id ? updatedOrder : o)))) return undefined
   return updatedOrder
 }
 
-/**
- * Recalls a recently bumped/completed order back to the active Ready/Dispatch
- * column if a cook or cashier bumped it by mistake.
- */
-export function recallCompletedOrder(orderId: string, actor = 'Kitchen Staff'): Order | undefined {
+/** Puts a completed order back to `status`, and takes back a payment that only completing it had marked as paid. */
+function reopenCompleted(orderId: string, actor: string, title: string, statusFor: (o: Order) => OrderStatus): Order | undefined {
   const current = getStoredOrders()
   const target = current.find((o) => o.id === orderId || o.shortId === orderId)
   if (!target) return undefined
   if (target.status !== 'collected' && target.status !== 'delivered') return undefined
 
-  const recalledStatus: OrderStatus = target.fulfilment === 'delivery' ? 'ready_for_delivery' : 'ready_for_pickup'
-  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const status = statusFor(target)
+  const now = new Date()
+  const { statusBeforeCompletion, methodBeforeCompletion, ...payment } = target.payment
+  const unpay = payment.status === 'paid' && statusBeforeCompletion?.startsWith('pending') && refundedPence(target) === 0
   const updatedOrder: Order = {
     ...target,
-    status: recalledStatus,
+    status,
     etaMinutes: 5,
+    payment: unpay ? { ...payment, status: statusBeforeCompletion!, method: methodBeforeCompletion || payment.method, paidAt: undefined, paidNote: undefined } : payment,
     timeline: [
       ...target.timeline,
       {
-        status: recalledStatus,
-        timestamp: nowStr,
-        title: 'Recalled to Pass ↩️',
-        description: `Order recalled from completed to ${recalledStatus.replace(/_/g, ' ')} by ${actor}.`,
+        status,
+        timestamp: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        title,
+        description: `Put back from completed to ${status.replace(/_/g, ' ')} by ${actor}.`,
       },
     ],
+    // Marks it as deliberate, so other devices do not put "complete" or "paid" back.
+    manualOverrides: [
+      {
+        id: `ovr-recall-${now.getTime()}`,
+        overriddenAt: now.toISOString(),
+        overriddenBy: actor,
+        reason: 'Marked complete by mistake',
+        changesSummary: `Status: ${target.status} ➔ ${status}${unpay ? '; payment back to unpaid' : ''}`,
+        previousStatus: target.status,
+      },
+      ...(target.manualOverrides || []),
+    ],
   }
-  saveOrders(current.map((o) => (o.id === target.id ? updatedOrder : o)))
+  if (!saveOrders(current.map((o) => (o.id === target.id ? updatedOrder : o)))) return undefined
   playKitchenChime()
-  logAuditEvent(actor, 'order.recalled', `#${target.shortId}`, `Recalled from ${target.status} to ${recalledStatus}`)
+  logAuditEvent(actor, 'order.recalled', `#${target.shortId}`, `Recalled from ${target.status} to ${status}`)
   return updatedOrder
+}
+
+/**
+ * Recalls a recently bumped/completed order back to the active Ready/Dispatch
+ * column if a cook or cashier bumped it by mistake. A delivery goes back to "out
+ * for delivery": "ready for delivery" would offer it to the drivers as a new job.
+ */
+export function recallCompletedOrder(orderId: string, actor = 'Kitchen Staff'): Order | undefined {
+  return reopenCompleted(orderId, actor, 'Recalled to Pass ↩️', (o) => (o.fulfilment === 'delivery' ? 'out_for_delivery' : 'ready_for_pickup'))
+}
+
+/** For an Undo button right after "done": puts the order back to the step it was at. */
+export function undoCompletedOrder(orderId: string, actor = 'Kitchen Staff'): Order | undefined {
+  return reopenCompleted(orderId, actor, 'Put back ↩️', (o) => [...o.timeline].reverse().find((t) => !FINAL_STATUSES.includes(t.status))?.status || 'accepted')
+}
+
+// -------------------------------------------------------------
+// WHAT BELONGS ON THE KITCHEN SCREEN TODAY
+// -------------------------------------------------------------
+
+const EXTRA_ITEMS_TITLE = 'Extra items added'
+/** Orders placed shortly before midnight stay on the board after it. */
+const BOARD_CARRY_MS = 6 * 60 * 60 * 1000
+
+const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+
+/** The slot of a pre-order. Its day is stored without a year, so it is only found from a date near it. */
+const slotOf = (order: Order, now: Date) => parseScheduledTargetDate(order, now) || parseScheduledTargetDate(order, new Date(order.createdAt))
+
+function belongsToToday(order: Order, now: Date): boolean {
+  const today = startOfDay(now)
+  const created = isoMs(order.createdAt)
+  if (created >= today || now.getTime() - created < BOARD_CARRY_MS) return true
+  if (order.isScheduled) {
+    const slot = slotOf(order, now)
+    if (slot ? slot.targetDate.getTime() >= today : now.getTime() - created < 8 * DAY_MS) return true
+  }
+  if (order.manualOverrides?.some((m) => isoMs(m.overriddenAt) >= today)) return true
+  return isoMs(order.updatedAt) >= today && order.timeline.some((t) => t.title === EXTRA_ITEMS_TITLE)
+}
+
+/** Should an unfinished order be on the kitchen board, or under "Earlier orders"? Finished orders: false. */
+export function isOnKitchenBoard(order: Order, now: Date = new Date()): boolean {
+  return !FINAL_STATUSES.includes(order.status) && belongsToToday(order, now)
+}
+
+/** Unfinished orders from earlier days, newest first. Never hide them silently: some may be unaccepted or unpaid. */
+export function getEarlierKitchenOrders(orders: Order[], now: Date = new Date()): Order[] {
+  return newestFirst(orders.filter((o) => !FINAL_STATUSES.includes(o.status) && !belongsToToday(o, now)))
+}
+
+/** Orders completed today, the last one completed first. Old orders that were only cleared off the board are left out. */
+export function getCompletedToday(orders: Order[], now: Date = new Date()): Order[] {
+  const today = startOfDay(now)
+  const doneAt = (o: Order) => isoMs(o.updatedAt || o.createdAt)
+  return orders
+    .filter((o) => (o.status === 'delivered' || o.status === 'collected') && doneAt(o) >= today && belongsToToday(o, now))
+    .sort((a, b) => doneAt(b) - doneAt(a))
+}
+
+/**
+ * "Clear" for orders that are settled but were never marked done. One save and
+ * no sound. Orders nobody accepted or paid for are not touched and come back in
+ * `left`: each needs a decision (take payment, or cancel).
+ */
+export function clearEarlierOrders(orderIds: string[], actor = 'Kitchen Staff'): { ok: boolean; cleared: number; left: Order[]; message: string } {
+  const wanted = new Set(orderIds)
+  const current = getStoredOrders()
+  const open = current.filter((o) => wanted.has(o.id) && !FINAL_STATUSES.includes(o.status))
+  const clearable = new Set(open.filter((o) => o.status !== 'placed' && (o.payment.status === 'paid' || o.payment.status === 'refunded')).map((o) => o.id))
+  const left = open.filter((o) => !clearable.has(o.id))
+  const leftText = left.length ? ` ${left.length} not paid or not accepted: take payment or cancel ${left.length === 1 ? 'it' : 'them'}.` : ''
+  if (clearable.size === 0) return { ok: left.length === 0, cleared: 0, left, message: `Nothing was cleared.${leftText}` }
+  const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const updated = current.map((o) => {
+    if (!clearable.has(o.id)) return o
+    const status: OrderStatus = o.fulfilment === 'delivery' ? 'delivered' : 'collected'
+    return { ...o, status, etaMinutes: 0, timeline: [...o.timeline, { status, timestamp, title: 'Cleared from the kitchen screen', description: `Marked as done by ${actor}.` }] }
+  })
+  if (!saveOrders(updated)) return { ok: false, cleared: 0, left: open, message: NOT_SAVED_MESSAGE }
+  logAuditEvent(actor, 'order.cleared', `${clearable.size} orders`, open.filter((o) => clearable.has(o.id)).map((o) => `#${o.shortId}`).join(', '))
+  return { ok: true, cleared: clearable.size, left, message: `${clearable.size} order${clearable.size === 1 ? '' : 's'} cleared.${leftText}` }
+}
+
+/** An accepted pre-order that is not due to be started yet. Unaccepted ones are not held: they stay under New. */
+export function isHeldPreorder(order: Order, now: Date = new Date()): boolean {
+  return order.status === 'accepted' && getOrderPrepTiming(order, now).isScheduledHold
+}
+
+/** Splits a list into what is live now and the pre-orders for later, earliest slot first. */
+export function splitHeldPreorders(orders: Order[], now: Date = new Date()): { live: Order[]; later: Order[] } {
+  const later = orders.filter((o) => isHeldPreorder(o, now))
+  const held = new Set(later.map((o) => o.id))
+  const due = (o: Order) => slotOf(o, now)?.targetDate.getTime() ?? 0
+  return { live: orders.filter((o) => !held.has(o.id)), later: later.sort((a, b) => due(a) - due(b)) }
+}
+
+/** "18:00" for today, "Wed 16 Dec, 18:00" for another day. Empty when it is not a pre-order. */
+export function preorderSlotLabel(order: Order, now: Date = new Date()): string {
+  if (!order.isScheduled) return ''
+  const slot = slotOf(order, now)
+  if (!slot) return order.scheduledFor || ''
+  const clock = clockTime(slot.targetDate)
+  return startOfDay(slot.targetDate) === startOfDay(now) ? clock : `${dayLabel(slot.targetDate)}, ${clock}`
+}
+
+/**
+ * For the "start this pre-order" chime. Keep `held` in a ref and pass it back in
+ * next time; `start` lists pre-orders whose hold has just ended and nobody has
+ * started. Pass null the first time, so loading the screen does not ring.
+ */
+export function preordersToStart(wasHeld: ReadonlySet<string> | null, orders: Order[], now: Date = new Date()): { held: Set<string>; start: Order[] } {
+  const held = new Set(orders.filter((o) => isHeldPreorder(o, now)).map((o) => o.id))
+  return { held, start: wasHeld ? orders.filter((o) => wasHeld.has(o.id) && !held.has(o.id) && o.status === 'accepted') : [] }
 }
 
 export interface OrderPrepTiming {
@@ -972,12 +1386,18 @@ function parseScheduledTargetDate(
   return { targetDate, slotTimeLabel: rawTime }
 }
 
+/** 45 → "45m", 95 → "1h 35m". */
+const minsText = (n: number) => (n < 60 ? `${n}m` : `${Math.floor(n / 60)}h${n % 60 ? ` ${n % 60}m` : ''}`)
+
+/** The kitchen's part is done: the food is on the counter or with the driver. */
+const FOOD_READY: OrderStatus[] = ['ready_for_pickup', 'ready_for_delivery', 'driver_assigned', 'driver_arrived_at_store', 'order_collected', 'out_for_delivery']
+
 /**
  * Computes industrial KDS SLA timing, distinguishing scheduled pre-orders
  * (which hold until their kitchen fire window) from immediate ASAP orders.
  */
 export function getOrderPrepTiming(
-  order: Pick<Order, 'createdAt' | 'status' | 'fulfilment' | 'isScheduled' | 'scheduleDate' | 'scheduleTime' | 'scheduledFor'>,
+  order: Pick<Order, 'createdAt' | 'status' | 'fulfilment' | 'isScheduled' | 'scheduleDate' | 'scheduleTime' | 'scheduledFor' | 'deliveryDetails'>,
   nowInput: Date | number = new Date(),
 ): OrderPrepTiming {
   const now = typeof nowInput === 'number' ? new Date(nowInput) : nowInput
@@ -990,12 +1410,26 @@ export function getOrderPrepTiming(
       isScheduledHold: false,
       isOverdue: false,
       isWarn: false,
-      timerLabel: `${elapsedMins}m`,
+      timerLabel: minsText(elapsedMins),
       badgeLabel: '',
     }
   }
 
   const parsedSched = parseScheduledTargetDate(order, now)
+  if (FOOD_READY.includes(order.status)) {
+    return {
+      elapsedMins,
+      isCompleted: false,
+      isScheduledHold: false,
+      isOverdue: false,
+      isWarn: false,
+      timerLabel: minsText(elapsedMins),
+      badgeLabel: '',
+      ...(parsedSched
+        ? { targetSlotLabel: parsedSched.slotTimeLabel, minsUntilDue: Math.round((parsedSched.targetDate.getTime() - now.getTime()) / 60000) }
+        : {}),
+    }
+  }
   if (parsedSched) {
     const { targetDate, slotTimeLabel } = parsedSched
     const prepLeadMins = order.fulfilment === 'delivery' ? 35 : 20
@@ -1025,7 +1459,7 @@ export function getOrderPrepTiming(
         isScheduledHold: false,
         isOverdue: true,
         isWarn: false,
-        timerLabel: `+${Math.abs(minsUntilDue)}m`,
+        timerLabel: `+${minsText(Math.abs(minsUntilDue))}`,
         badgeLabel: 'LATE',
         targetSlotLabel: slotTimeLabel,
         minsUntilFire,
@@ -1039,7 +1473,7 @@ export function getOrderPrepTiming(
         isScheduledHold: false,
         isOverdue: false,
         isWarn: true,
-        timerLabel: `Due ${minsUntilDue}m`,
+        timerLabel: `Due ${minsText(minsUntilDue)}`,
         badgeLabel: 'DUE SOON',
         targetSlotLabel: slotTimeLabel,
         minsUntilFire,
@@ -1052,7 +1486,7 @@ export function getOrderPrepTiming(
       isScheduledHold: false,
       isOverdue: false,
       isWarn: true,
-      timerLabel: `Due ${minsUntilDue}m`,
+      timerLabel: `Due ${minsText(minsUntilDue)}`,
       badgeLabel: 'PREP NOW',
       targetSlotLabel: slotTimeLabel,
       minsUntilFire,
@@ -1060,20 +1494,114 @@ export function getOrderPrepTiming(
     }
   }
 
-  const isOverdue = elapsedMins >= 15
-  const isWarn = elapsedMins >= 10 && elapsedMins < 15
+  // Deliveries are quoted 25-35 minutes, pickups about 15. A time promised when
+  // the order was accepted replaces both.
+  const isDelivery = order.fulfilment === 'delivery'
+  const promisedMs = isoMs(order.deliveryDetails?.promisedAt)
+  const minsLeft = promisedMs ? Math.ceil((promisedMs - now.getTime()) / 60000) : (isDelivery ? 35 : 15) - elapsedMins
+  const isOverdue = minsLeft <= 0
+  const isWarn = !isOverdue && minsLeft <= (isDelivery ? 10 : 5)
   return {
     elapsedMins,
     isCompleted: false,
     isScheduledHold: false,
     isOverdue,
     isWarn,
-    timerLabel: `${elapsedMins}m`,
+    timerLabel: minsText(elapsedMins),
     badgeLabel: isOverdue ? 'LATE' : isWarn ? 'DUE SOON' : '',
   }
 }
 
-export function cancelOrder(orderId: string, reason: string): { ok: boolean; order?: Order; message: string } {
+const gbp = (pence: number) => `£${(pence / 100).toFixed(2)}`
+
+/** Given back so far on an order (pence), never more than its total. */
+export function refundedPence(order: Pick<Order, 'payment'>): number {
+  const p = order.payment
+  const capped = (n: number) => Math.min(p.total, Math.max(0, n))
+  if (p.status === 'refunded') return p.total
+  if (typeof p.refundedPence === 'number') return capped(p.refundedPence)
+  // Older orders: a refund and a manager's price change were both written here,
+  // but only a price change also changed the total.
+  const old = p.manualAdjustment
+  return old && old.originalTotal === p.total ? capped(old.originalTotal - old.adjustedTotal) : 0
+}
+
+/** What the shop kept of an order's total (pence). */
+export const netPaid = (order: Pick<Order, 'payment'>): number => order.payment.total - refundedPence(order)
+
+/** Back into stock only while the food was not made yet. */
+const notCookedYet = (status: OrderStatus) => status === 'placed' || status === 'accepted'
+
+/** Puts cancelled items back into stock, or notes them as waste when they were already made. */
+function returnStockOrWaste(order: Order, lines: CartLine[], restock: boolean, actor: string, reason: string) {
+  if (order.isTest) return
+  if (restock) restoreStockForOrderLines(lines, order.shortId, actor, reason)
+  else logAuditEvent(actor, 'stock.waste', `#${order.shortId}`, `${lines.map((l) => `${l.qty}x ${l.name}`).join(', ')} | ${reason}`)
+}
+
+export interface CancelRefund {
+  /** To give back (pence): what was paid, less anything refunded before. */
+  amount: number
+  cash: number
+  card: number
+  /** The money was taken on a till, so the refund has to be recorded on one. */
+  onTill: boolean
+  /** A till is open on this device. */
+  tillOpenHere: boolean
+}
+
+/** What cancelling this order would give back, for the confirm screen. */
+export function getCancelRefund(order: Order): CancelRefund {
+  const p = order.payment
+  const tillOpenHere = getCurrentShift()?.status === 'open'
+  const amount = p.status === 'paid' && p.method !== 'complimentary' ? netPaid(order) : 0
+  if (amount === 0) return { amount: 0, cash: 0, card: 0, onTill: false, tillOpenHere }
+  const sale = findTillSale(order)
+  const cashPaid = sale
+    ? sale.cash
+    : p.method === 'split'
+    ? (p.splitDetails || []).filter((s) => s.method === 'cash').reduce((n, s) => n + s.amount, 0)
+    : p.method === 'cash'
+    ? p.total
+    : 0
+  const notedCash = (p.refunds || []).reduce((n, r) => n + r.cash, 0)
+  const cash = Math.min(amount, Math.max(0, cashPaid - Math.max(notedCash, getRecordedRefunds(order.shortId).cash)))
+  return {
+    amount,
+    cash,
+    card: amount - cash,
+    onTill: Boolean(sale) || Boolean(p.takenBy && wasTillOpenWithoutLog(p.paidAt)),
+    tillOpenHere,
+  }
+}
+
+export interface CancelOptions {
+  /** Who cancels, for the audit log and the drawer record. */
+  actor?: string
+  /** True = the food was already made, so it does not go back into stock. Default: decided from the order's status. */
+  foodMade?: boolean
+  /** Manager's Manual Fix: also cancels orders that are out for delivery or complete. */
+  force?: boolean
+  /** Cancel a till-paid order although no till is open on this device. The refund is then noted as not on any till. */
+  allowWithoutTill?: boolean
+}
+
+export interface CancelResult {
+  ok: boolean
+  order?: Order
+  message: string
+  /** 'needs_till': paid on a till, and no till is open on this device. */
+  code?: 'needs_till'
+  /** What was given back. `till` is where it was recorded, null = on no till. */
+  refund?: { amount: number; cash: number; card: number; till: string | null }
+}
+
+export function cancelOrder(orderId: string, reason: string, options: CancelOptions = {}): CancelResult {
+  return cancelWith(orderId, reason, options)
+}
+
+/** `finish` adds a manager's notes to the cancelled order, so there is only one save. */
+function cancelWith(orderId: string, reason: string, options: CancelOptions, finish: (o: Order) => Order = (o) => o): CancelResult {
   const current = getStoredOrders()
   const order = current.find((o) => o.id === orderId || o.shortId === orderId)
 
@@ -1081,74 +1609,119 @@ export function cancelOrder(orderId: string, reason: string): { ok: boolean; ord
     return { ok: false, message: 'Order not found.' }
   }
 
-  if (order.status === 'delivered' || order.status === 'collected') {
-    return { ok: false, message: 'Completed orders cannot be cancelled.' }
-  }
-
   // Cancelling twice would put the stock back twice and log a second refund.
   if (order.status === 'cancelled') {
     return { ok: false, message: 'This order is already cancelled.' }
   }
 
-  if (order.status === 'out_for_delivery') {
-    return { ok: false, message: 'Driver is already on the road. Please call the store directly on ' + getBusinessDetails().phone }
+  if (!options.force) {
+    if (order.status === 'delivered' || order.status === 'collected') {
+      return { ok: false, message: 'Completed orders cannot be cancelled.' }
+    }
+    if (order.status === 'out_for_delivery') {
+      return { ok: false, message: 'Driver is already on the road. Please call the store directly on ' + getBusinessDetails().phone }
+    }
   }
 
-  // When staff/admin cancels an order, money is automatically 100% refunded to customer's payment method
-  const refundAmount = order.payment.total
-
-  const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-
-  let updatedOrder: Order | undefined
-
-  const updated = current.map((ord) => {
-    if (ord.id !== order.id) return ord
-
-    const wasPaid = ord.payment.status === 'paid'
-    updatedOrder = {
-      ...ord,
-      status: 'cancelled',
-      etaMinutes: 0,
-      payment: {
-        ...ord.payment,
-        status: wasPaid ? 'refunded' : ord.payment.status,
-      },
-      cancellation: {
-        cancelledAt: new Date().toISOString(),
-        reason,
-        refundAmount: wasPaid ? refundAmount : 0,
-        refundStatus: wasPaid ? 'processed' : 'not_applicable',
-      },
-      timeline: [
-        ...ord.timeline,
-        {
-          status: 'cancelled',
-          timestamp: nowStr,
-          title: wasPaid ? 'Order Cancelled & Refunded' : 'Order Cancelled',
-          description: `Reason: ${reason}. ${wasPaid ? `Automatic refund of £${(refundAmount / 100).toFixed(2)} processed.` : 'Order cancelled (no payment was collected).'}`
-        },
-      ],
+  const actor = options.actor || 'Staff/Manager'
+  const back = getCancelRefund(order)
+  const toTill = back.onTill && back.tillOpenHere
+  if (back.amount > 0 && back.onTill && !back.tillOpenHere && !options.allowWithoutTill) {
+    return {
+      ok: false,
+      code: 'needs_till',
+      message: `${gbp(back.amount)} was paid for this order on a till and no till is open on this device. Refund it on the till first (Orders > Complete > Refund), then cancel here.`,
     }
-    return updatedOrder
+  }
+
+  const now = new Date()
+  const wasPaid = order.payment.status === 'paid'
+  const alreadyRefunded = order.payment.status === 'refunded'
+  const restock = options.foodMade === undefined ? notCookedYet(order.status) : !options.foodMade
+  const shift = toTill ? getCurrentShift() : null
+  // Customers read this on their tracking page.
+  const moneyText = back.amount > 0 ? `${gbp(back.amount)} was refunded.` : alreadyRefunded ? 'The payment was already refunded.' : 'Nothing was charged.'
+  const updatedOrder = finish({
+    ...order,
+    status: 'cancelled',
+    etaMinutes: 0,
+    payment: {
+      ...order.payment,
+      status: wasPaid ? 'refunded' : order.payment.status,
+      ...(back.amount > 0
+        ? {
+            refundedPence: order.payment.total,
+            refunds: [
+              ...(order.payment.refunds || []),
+              { at: now.toISOString(), amount: back.amount, cash: back.cash, card: back.card, reason, staff: actor, ...(shift ? { tillShiftId: shift.id, tillName: shift.tillName } : {}) },
+            ],
+          }
+        : {}),
+    },
+    cancellation: {
+      cancelledAt: now.toISOString(),
+      reason,
+      refundAmount: back.amount,
+      refundStatus: wasPaid || alreadyRefunded ? 'processed' : 'not_applicable',
+      stockRestored: restock && !order.isTest,
+    },
+    timeline: [
+      ...order.timeline,
+      {
+        status: 'cancelled',
+        timestamp: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        title: back.amount > 0 ? 'Order Cancelled & Refunded' : 'Order Cancelled',
+        description: `Reason: ${reason}. ${moneyText}`,
+      },
+    ],
   })
 
-  saveOrders(updated)
+  if (!saveOrders(current.map((o) => (o.id === order.id ? updatedOrder : o)))) return NOT_SAVED
   playKitchenChime(true)
 
-  // A paid counter sale that is cancelled hands money back over the till, so the
-  // shift must show it (web card payments are refunded by the gateway instead).
-  if (order.payment.status === 'paid' && order.source !== 'WEBSITE') {
-    recordTillRefund({ orderId: order.shortId, amountPence: refundAmount, method: order.payment.method, staffName: 'Staff/Manager', reason })
+  // Money taken on a till goes back over the till, so its shift must show it.
+  if (toTill) {
+    if (back.cash > 0) recordTillRefund({ orderId: order.shortId, amountPence: back.cash, method: 'cash', staffName: actor, reason })
+    if (back.card > 0) recordTillRefund({ orderId: order.shortId, amountPence: back.card, method: 'card', staffName: actor, reason })
   }
+  returnStockOrWaste(order, order.lines, restock, actor, reason)
+  logAuditEvent(actor, 'order.cancelled', `#${order.shortId}`, `${reason} | ${moneyText}${back.amount > 0 && !toTill ? ' Not recorded on a till.' : ''}`)
 
-  // Restore inventory if food was not prepared
-  restoreStockForOrderLines(order.lines, order.shortId, 'Staff/Manager', reason)
-
+  const till = toTill ? shift?.tillName || 'this till' : null
+  const how = [back.cash > 0 && `${gbp(back.cash)} cash`, back.card > 0 && `${gbp(back.card)} card`].filter(Boolean).join(' + ')
   return {
     ok: true,
     order: updatedOrder,
-    message: `Order #${order.shortId} cancelled successfully.`,
+    message:
+      back.amount === 0
+        ? `Order #${order.shortId} cancelled successfully.`
+        : toTill
+        ? `Order #${order.shortId} cancelled. Give back ${how}.`
+        : `Order #${order.shortId} cancelled. Give back ${how}. No till recorded this refund, so the drawer figure does not include it.`,
+    ...(back.amount > 0 ? { refund: { amount: back.amount, cash: back.cash, card: back.card, till } } : {}),
   }
+}
+
+/**
+ * The customer cancels an order that may never have reached the shop (see
+ * isOrderUploadPending). Finds out first, so "cancelled" is only said when it is
+ * true: the shop may have received the order although this phone got no answer.
+ */
+export async function cancelUnsentOrder(orderId: string, reason: string): Promise<{ ok: boolean; order?: Order; message: string }> {
+  const state = await withdrawUnsentOrder(orderId)
+  const res = cancelOrder(orderId, reason, { actor: 'Customer' })
+  if (!res.ok) return res
+  if (state === 'withdrawn') {
+    releaseLoyaltyOrder(orderId)
+    return { ...res, message: 'Cancelled. The shop never received this order.' }
+  }
+  const synced = state === 'sent' && (await syncNow())
+  const order = getOrderById(orderId)
+  if (order && order.status !== 'cancelled') {
+    return { ok: false, order, message: `The kitchen has already started this order. Please call us on ${getBusinessDetails().phone}.` }
+  }
+  if (synced) return { ...res, order }
+  return { ...res, order, message: `Cancelled on this device. We could not reach the shop, so please call ${getBusinessDetails().phone} to make sure.` }
 }
 
 export type TimeRange = 'today' | 'yesterday' | '7days' | '30days' | 'all'
@@ -1221,6 +1794,16 @@ export interface ZReportData {
   byChannel: { key: OrderSource; label: string; orders: number; total: number }[]
   /** Placed today, food out, but still to be paid for (e.g. a website pick-up settled on the till). */
   awaitingPayment: { orders: number; total: number }
+  // Optional: reports made before these were added do not have them.
+  /** Paid, but neither cash, card nor digital (complimentary, or the way it was paid is unknown). */
+  otherTotal?: number
+  /** Takings before part refunds: salesBeforeRefunds - partRefundsTotal = grandTotal. */
+  salesBeforeRefunds?: number
+  partRefundsTotal?: number
+  /** Every refund behind refundedTotal. */
+  refundedOrders?: { orderId: string; shortId: string; amount: number; total: number }[]
+  /** False = no VAT number is set, so the VAT figures are zero. */
+  vatRegistered?: boolean
 }
 
 export interface BusinessAnalytics {
@@ -1311,29 +1894,93 @@ export const realOrders = (orders: Order[]) => orders.filter((o) => !o.isTest)
  */
 export const isPaidSale = (o: Pick<Order, 'status' | 'payment'>): boolean => o.status !== 'cancelled' && o.payment?.status === 'paid'
 
+/** The day an order's money belongs to: when it was paid, not when it was placed (a pre-order is paid days later). */
+export function takingsDate(o: Order): Date {
+  const taken = o.payment.status === 'paid' || o.payment.status === 'refunded'
+  return new Date((taken ? o.payment.paidAt : o.status === 'cancelled' ? o.cancellation?.cancelledAt : undefined) || o.createdAt)
+}
+
+/** First and last (exclusive) moment of a report period. Counted in calendar days, so a clock change does not shift it. */
+export function timeframeBounds(timeframe: TimeRange, now: Date = new Date()): { from: number; to: number } {
+  const day = (offset: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset).getTime()
+  if (timeframe === 'today') return { from: day(0), to: Infinity }
+  if (timeframe === 'yesterday') return { from: day(-1), to: day(0) }
+  if (timeframe === '7days') return { from: day(-7), to: Infinity }
+  if (timeframe === '30days') return { from: day(-30), to: Infinity }
+  return { from: -Infinity, to: Infinity }
+}
+
+/** Does this order's money belong to the period? */
+export function isInTimeframe(o: Order, timeframe: TimeRange, now: Date = new Date()): boolean {
+  const { from, to } = timeframeBounds(timeframe, now)
+  const at = takingsDate(o).getTime()
+  return at >= from && at < to
+}
+
+export type Tender = 'cash' | 'card' | 'digital' | 'other'
+const TENDERS: Tender[] = ['cash', 'card', 'digital', 'other']
+
+function tenderOf(method: PaymentMethod | 'online'): Tender {
+  if (method === 'cash') return 'cash'
+  if (method === 'card' || method === 'driver_device') return 'card'
+  if (method === 'apple_pay' || method === 'google_pay' || method === 'online') return 'digital'
+  return 'other'
+}
+
+/** How one order was paid, after refunds. The parts always add up to netPaid(order). */
+function orderTenders(o: Order): Record<Tender, number> {
+  const p = o.payment
+  const out: Record<Tender, number> = { cash: 0, card: 0, digital: 0, other: 0 }
+  let rest = p.total
+  if (p.method === 'split') {
+    for (const s of p.splitDetails || []) {
+      const part = Math.min(rest, Math.max(0, s.amount))
+      out[tenderOf(s.method)] += part
+      rest -= part
+    }
+  }
+  out[p.method === 'split' ? 'other' : tenderOf(p.method)] += rest
+
+  let back = refundedPence(o)
+  const take = (tender: Tender, pence: number) => {
+    const part = Math.min(back, out[tender], Math.max(0, pence))
+    out[tender] -= part
+    back -= part
+  }
+  p.refunds?.forEach((r) => {
+    take('cash', r.cash)
+    take('card', r.card)
+  })
+  TENDERS.forEach((t) => take(t, back))
+  return out
+}
+
+/** Paid orders split by how they were paid, after refunds. The four amounts add up to the takings. */
+export function tenderTotals(orders: Order[]): Record<Tender, { amount: number; count: number }> {
+  const out = Object.fromEntries(TENDERS.map((t) => [t, { amount: 0, count: 0 }])) as Record<Tender, { amount: number; count: number }>
+  orders.filter(isPaidSale).forEach((o) => {
+    const parts = orderTenders(o)
+    TENDERS.forEach((t) => {
+      if (parts[t] <= 0) return
+      out[t].amount += parts[t]
+      out[t].count += 1
+    })
+  })
+  return out
+}
+
 export function getDetailedBusinessAnalytics(allOrders: Order[], timeframe: TimeRange = 'today'): BusinessAnalytics {
   const orders = realOrders(allOrders)
   const now = new Date()
-  const nowDayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  const yesterdayStart = nowDayStart - 24 * 60 * 60 * 1000
-  const sevenDaysAgo = nowDayStart - 7 * 24 * 60 * 60 * 1000
-  const thirtyDaysAgo = nowDayStart - 30 * 24 * 60 * 60 * 1000
 
   // Filter orders by chosen timeframe
-  const filteredOrders = orders.filter((o) => {
-    const t = new Date(o.createdAt).getTime()
-    if (timeframe === 'today') return t >= nowDayStart
-    if (timeframe === 'yesterday') return t >= yesterdayStart && t < nowDayStart
-    if (timeframe === '7days') return t >= sevenDaysAgo
-    if (timeframe === '30days') return t >= thirtyDaysAgo
-    return true // 'all'
-  })
+  const filteredOrders = orders.filter((o) => isInTimeframe(o, timeframe, now))
 
   const completedOrders = filteredOrders.filter(isPaidSale)
   const activeOrders = filteredOrders.filter((o) => !['delivered', 'collected', 'cancelled'].includes(o.status))
   const cancelledOrders = filteredOrders.filter((o) => o.status === 'cancelled')
 
-  const grossRevenue = completedOrders.reduce((sum, o) => sum + o.payment.total, 0)
+  const grossRevenue = completedOrders.reduce((sum, o) => sum + netPaid(o), 0)
   const deliveryOrders = completedOrders.filter((o) => o.fulfilment === 'delivery')
   const pickupOrders = completedOrders.filter((o) => o.fulfilment === 'pickup')
 
@@ -1369,7 +2016,7 @@ export function getDetailedBusinessAnalytics(allOrders: Order[], timeframe: Time
     const h = d.getHours()
     if (hoursMap[h]) {
       hoursMap[h].count += 1
-      hoursMap[h].revenue += ord.payment.total
+      if (isPaidSale(ord)) hoursMap[h].revenue += netPaid(ord)
     }
   })
 
@@ -1391,17 +2038,17 @@ export function getDetailedBusinessAnalytics(allOrders: Order[], timeframe: Time
   // Keyed by *local* calendar day so a late-evening order lands on the right bar.
   const localDayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   for (let i = 6; i >= 0; i--) {
-    const dateObj = new Date(nowDayStart - i * 24 * 60 * 60 * 1000)
+    const dateObj = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)
     const label = `${dayNames[dateObj.getDay()]} ${dateObj.getDate()}`
     daysMap[localDayKey(dateObj)] = { label, revenue: 0, count: 0 }
   }
 
   orders.forEach((o) => {
     if (!isPaidSale(o)) return
-    const dateKey = localDayKey(new Date(o.createdAt))
+    const dateKey = localDayKey(takingsDate(o))
     if (daysMap[dateKey]) {
       daysMap[dateKey].count += 1
-      daysMap[dateKey].revenue += o.payment.total
+      daysMap[dateKey].revenue += netPaid(o)
     }
   })
 
@@ -1458,7 +2105,8 @@ export function getDetailedBusinessAnalytics(allOrders: Order[], timeframe: Time
     if (o.status === 'cancelled') return
     // Walk-in till sales carry a placeholder identity — they are not a customer record.
     if (o.customer.email?.endsWith('@justspuds.uk') || o.customer.phone === '01296 423456') return
-    const key = o.customer.email.toLowerCase().trim() || o.customer.phone.trim()
+    const key = o.customer.email?.toLowerCase().trim() || o.customer.phone?.trim()
+    if (!key) return
     if (!customerMap[key]) {
       customerMap[key] = {
         id: `crm-${key.replace(/[^a-z0-9]/gi, '')}`,
@@ -1474,7 +2122,7 @@ export function getDetailedBusinessAnalytics(allOrders: Order[], timeframe: Time
       }
     }
     customerMap[key].orderCount += 1
-    customerMap[key].totalSpend += o.payment.total
+    if (isPaidSale(o)) customerMap[key].totalSpend += netPaid(o)
     if (new Date(o.createdAt).getTime() > new Date(customerMap[key].lastOrderDate).getTime()) {
       customerMap[key].lastOrderDate = o.createdAt
       customerMap[key].favoriteItem = o.lines[0]?.name || customerMap[key].favoriteItem
@@ -1512,16 +2160,17 @@ export function getDetailedBusinessAnalytics(allOrders: Order[], timeframe: Time
 
 /**
  * The day's takings across every channel (website, phone, till), for the owner's
- * daily report. `day` picks the trading day — only orders placed on it count,
- * so the figure is the day's, never a running total since launch.
+ * daily report. `day` picks the trading day — only orders paid on it count, so
+ * the figure is the day's, never a running total since launch. Refunds are taken
+ * off the day the order was paid.
  */
 export function generateZReport(allOrders: Order[], day: Date = new Date()): ZReportData {
   const now = new Date()
-  const sameDay = (iso: string) => {
-    const d = new Date(iso)
+  const sameDay = (d: Date) => {
     return d.getFullYear() === day.getFullYear() && d.getMonth() === day.getMonth() && d.getDate() === day.getDate()
   }
-  const orders = realOrders(allOrders).filter((o) => sameDay(o.createdAt))
+  const real = realOrders(allOrders)
+  const orders = real.filter((o) => sameDay(takingsDate(o)))
   const targetDateStr = day.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
   const reportNumber = `${day.getFullYear()}${(day.getMonth() + 1).toString().padStart(2, '0')}${day.getDate().toString().padStart(2, '0')}-01`
 
@@ -1531,7 +2180,7 @@ export function generateZReport(allOrders: Order[], day: Date = new Date()): ZRe
   const completed = orders.filter(isPaidSale)
   const cancelled = orders.filter((o) => o.status === 'cancelled')
   /** Placed today but not paid yet — a website pick-up that is settled on the till. */
-  const awaitingPayment = orders.filter((o) => o.status !== 'cancelled' && o.payment.status !== 'paid' && o.payment.status !== 'refunded')
+  const awaitingPayment = real.filter((o) => sameDay(new Date(o.createdAt)) && o.status !== 'cancelled' && o.payment.status !== 'paid' && o.payment.status !== 'refunded')
 
   const deliveryOrders = completed.filter((o) => o.fulfilment === 'delivery')
   const pickupOrders = completed.filter((o) => o.fulfilment === 'pickup')
@@ -1541,19 +2190,24 @@ export function generateZReport(allOrders: Order[], day: Date = new Date()): ZRe
   const serviceFeesTotal = completed.reduce((sum, o) => sum + o.payment.serviceFee, 0)
   const discountsTotal = completed.reduce((sum, o) => sum + o.payment.discount, 0)
   const tipsTotal = completed.reduce((sum, o) => sum + o.payment.tip, 0)
-  const grandTotal = completed.reduce((sum, o) => sum + o.payment.total, 0)
-  const refundedTotal = cancelled.reduce((sum, o) => sum + (o.cancellation?.refundAmount || o.payment.total), 0)
+  const salesBeforeRefunds = completed.reduce((sum, o) => sum + o.payment.total, 0)
+  const partRefundsTotal = completed.reduce((sum, o) => sum + refundedPence(o), 0)
+  const grandTotal = salesBeforeRefunds - partRefundsTotal
+  // Nothing was paid for a complimentary order, so cancelling one is not a refund.
+  const refundedOrders = orders
+    .filter((o) => (o.payment.status === 'paid' || o.payment.status === 'refunded') && o.payment.method !== 'complimentary' && refundedPence(o) > 0)
+    .map((o) => ({ orderId: o.id, shortId: o.shortId, amount: refundedPence(o), total: o.payment.total }))
+  const refundedTotal = refundedOrders.reduce((sum, r) => sum + r.amount, 0)
 
-  const cardTotal = completed.filter((o) => ['card', 'driver_device', 'in_store'].includes(o.payment.method)).reduce((sum, o) => sum + o.payment.total, 0)
-  const digitalPayTotal = completed.filter((o) => ['apple_pay', 'google_pay'].includes(o.payment.method)).reduce((sum, o) => sum + o.payment.total, 0)
-  const cashTotal = completed.filter((o) => o.payment.method === 'cash').reduce((sum, o) => sum + o.payment.total, 0)
+  const tenders = tenderTotals(completed)
 
-  const deliveryRevenue = deliveryOrders.reduce((sum, o) => sum + o.payment.total, 0)
-  const pickupRevenue = pickupOrders.reduce((sum, o) => sum + o.payment.total, 0)
+  const deliveryRevenue = deliveryOrders.reduce((sum, o) => sum + netPaid(o), 0)
+  const pickupRevenue = pickupOrders.reduce((sum, o) => sum + netPaid(o), 0)
 
   // VAT from each product's own rate (tips excluded) — see services/vat.ts.
-  const vat = ordersVat(completed)
-  const vatStandardAmount = vat.vat
+  const vatRegistered = isVatRegistered()
+  const vat = vatRegistered ? ordersVat(completed, refundedPence) : null
+  const vatStandardAmount = vat?.vat ?? 0
   const netSalesExVat = grandTotal - vatStandardAmount
 
   return {
@@ -1570,18 +2224,23 @@ export function generateZReport(allOrders: Order[], day: Date = new Date()): ZRe
     discountsTotal,
     refundedTotal,
     grandTotal,
-    cardTotal,
-    digitalPayTotal,
-    cashTotal,
+    cardTotal: tenders.card.amount,
+    digitalPayTotal: tenders.digital.amount,
+    cashTotal: tenders.cash.amount,
+    otherTotal: tenders.other.amount,
+    salesBeforeRefunds,
+    partRefundsTotal,
+    refundedOrders,
     tipsTotal,
     vatStandardAmount,
     netSalesExVat,
-    vatBands: vat.bands,
+    vatBands: vat?.bands,
+    vatRegistered,
     deliveryRevenue,
     pickupRevenue,
     byChannel: CHANNEL_LABELS.map(({ key, label }) => {
       const taken = completed.filter((o) => (o.source || 'WEBSITE') === key)
-      return { key, label, orders: taken.length, total: taken.reduce((sum, o) => sum + o.payment.total, 0) }
+      return { key, label, orders: taken.length, total: taken.reduce((sum, o) => sum + netPaid(o), 0) }
     }).filter((c) => c.orders > 0),
     awaitingPayment: { orders: awaitingPayment.length, total: awaitingPayment.reduce((sum, o) => sum + o.payment.total, 0) },
   }
@@ -1624,6 +2283,7 @@ export function exportOrdersCSV(orders: Order[]): void {
     'Total Paid (£)',
     'Payment Method',
     'Status',
+    'Refunded (£)',
   ]
 
   const rows = orders.map((o) => {
@@ -1645,6 +2305,7 @@ export function exportOrdersCSV(orders: Order[]): void {
       (o.payment.total / 100).toFixed(2),
       `"${o.payment.method}"`,
       `"${o.status}"`,
+      (refundedPence(o) / 100).toFixed(2),
     ].join(',')
   })
 
@@ -1910,18 +2571,71 @@ export function subscribeStock(fn: StockListener): () => void {
   }
 }
 
-export function toggleItemStock(productId: string, inStock: boolean): void {
+function saveStockOverrides(next: Record<string, boolean>): void {
+  localStorage.setItem(STOCK_KEY, JSON.stringify(next))
+  markDocChanged('menu.stockOverrides')
+  channel?.postMessage({ type: 'STOCK_UPDATED', stock: next })
+  stockListeners.forEach((fn) => fn(next))
+}
+
+/**
+ * Marks an item sold out, or puts it back on sale. `id` is a product id, or an
+ * optionStockKey() for a topping, sauce or salad.
+ */
+export function toggleItemStock(id: string, inStock: boolean): void {
   if (typeof window === 'undefined') return
   try {
     const current = getMenuStockOverrides()
-    current[productId] = inStock
-    localStorage.setItem(STOCK_KEY, JSON.stringify(current))
-    markDocChanged('menu.stockOverrides')
-    channel?.postMessage({ type: 'STOCK_UPDATED', stock: current })
-    stockListeners.forEach((fn) => fn(current))
+    const product = inStock ? getProducts().find((p) => p.id === id) : undefined
+    // "On sale" is the normal state, so nothing is stored for it: a stored "yes"
+    // would keep selling the item after its count reaches 0. It is only stored
+    // when staff sell something the count or the product editor says is off.
+    if (!inStock) current[id] = false
+    else if (product && (product.available === false || isOutOfStock(product))) current[id] = true
+    else delete current[id]
+    saveStockOverrides(current)
   } catch {
     // Ignore
   }
+}
+
+/**
+ * Call after staff save a new stock count. The count decides again, so a "sell
+ * it anyway" is removed. A "sold out" set by hand stays: 'still_off' means ask
+ * whether to put it back on sale (then toggleItemStock(id, true)).
+ */
+export function syncStockOverrideAfterCount(productId: string, newCount: number): 'ok' | 'still_off' {
+  const current = getMenuStockOverrides()
+  if (current[productId] === true) {
+    delete current[productId]
+    try {
+      saveStockOverrides(current)
+    } catch {
+      // Ignore
+    }
+  }
+  return current[productId] === false && newCount > 0 ? 'still_off' : 'ok'
+}
+
+export type StockOptionKind = 'extra' | 'sauce' | 'salad'
+
+/** Toppings, sauces and salads share the sold-out list with products, under these keys. */
+export const optionStockKey = (kind: StockOptionKind, id: string) => `${kind}:${id}`
+
+export function isOptionSoldOut(kind: StockOptionKind, id: string, overrides: Record<string, boolean> = getMenuStockOverrides()): boolean {
+  return overrides[optionStockKey(kind, id)] === false
+}
+
+/** Names of the sold-out toppings, sauces and salads chosen on these lines (empty = all fine). */
+export function soldOutOptions(lines: Pick<CartLine, 'extras' | 'sauces' | 'salads'>[], overrides: Record<string, boolean> = getMenuStockOverrides()): string[] {
+  const names = new Set<string>()
+  lines.forEach((l) => {
+    const check = (kind: StockOptionKind, ids: string[] | undefined) => ids?.forEach((id) => isOptionSoldOut(kind, id, overrides) && names.add(optionLabel(id)))
+    check('extra', l.extras)
+    check('sauce', l.sauces)
+    check('salad', l.salads)
+  })
+  return [...names]
 }
 
 /**
@@ -2032,13 +2746,33 @@ export function submitOrderReview(
   }
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return null
   return updated
 }
 
 // -------------------------------------------------------------
 // DRIVER DISPATCH & ATOMIC FIRST-CLAIM ENGINE
 // -------------------------------------------------------------
+
+/** A cancelled or finished order is nobody's delivery any more. Returns why, or null when it can go ahead. */
+function closedForDrivers(order: Order): string | null {
+  if (order.status === 'cancelled') return `Order #${order.shortId} was cancelled. Do not deliver it.`
+  if (order.status === 'delivered' || order.status === 'collected') return `Order #${order.shortId} is already complete.`
+  return null
+}
+
+/** What the driver earns for this delivery (pence): the delivery charge the customer paid. */
+export const driverPayFor = (order: Pick<Order, 'payment'>): number => order.payment.deliveryFee || 0
+
+const NO_DRIVER = {
+  assignedDriverId: undefined,
+  assignedDriverName: undefined,
+  assignedDriverPhone: undefined,
+  assignedDriverVehicle: undefined,
+  assignedDriverReg: undefined,
+  assignedDriverAvatar: undefined,
+  assignedAt: undefined,
+}
 
 /**
  * Staff requests driver dispatch when order is ready or in oven.
@@ -2053,13 +2787,26 @@ export function sendOrderToDrivers(orderId: string): { ok: boolean; order?: Orde
     return { ok: false, message: 'Only delivery orders can be dispatched to drivers.' }
   }
 
+  const closed = closedForDrivers(order)
+  if (closed) return { ok: false, message: closed }
+  if (order.status === 'out_for_delivery' || order.status === 'order_collected') {
+    return { ok: false, message: 'A driver is already on the way with this order.' }
+  }
+  // After a failed attempt it can go out again, with any driver.
+  const retry = order.status === 'failed_delivery'
+  if (order.deliveryDetails?.assignedDriverId && !retry) {
+    return { ok: false, message: `${order.deliveryDetails.assignedDriverName || 'A driver'} already has this delivery.` }
+  }
+
   const deliveryPin = order.deliveryDetails?.deliveryPin || Math.floor(1000 + Math.random() * 9000).toString()
 
   const updated: Order = {
     ...order,
     status: 'ready_for_delivery',
+    ...(retry ? { driver: undefined } : {}),
     deliveryDetails: {
       ...order.deliveryDetails,
+      ...(retry ? NO_DRIVER : {}),
       deliveryPin,
       dispatchRequestedAt: new Date().toISOString(),
       rejectedDriverIds: order.deliveryDetails?.rejectedDriverIds || [],
@@ -2076,7 +2823,7 @@ export function sendOrderToDrivers(orderId: string): { ok: boolean; order?: Orde
   }
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return NOT_SAVED
   playKitchenChime()
   return { ok: true, order: updated, message: 'Order dispatched to online drivers!' }
 }
@@ -2162,7 +2909,7 @@ export function claimDeliveryOrder(
   }
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return NOT_SAVED
   playKitchenChime()
   return { ok: true, order: updated, message: `Successfully claimed Order #${order.shortId}!` }
 }
@@ -2176,6 +2923,8 @@ export function driverArrivedAtStore(orderId: string, driverId: string): { ok: b
   if (idx === -1) return { ok: false, message: 'Order not found.' }
 
   const order = orders[idx]
+  const closed = closedForDrivers(order)
+  if (closed) return { ok: false, message: closed }
   if (order.deliveryDetails?.assignedDriverId !== driverId) {
     return { ok: false, message: 'You are not the assigned driver for this order.' }
   }
@@ -2200,7 +2949,7 @@ export function driverArrivedAtStore(orderId: string, driverId: string): { ok: b
   }
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return NOT_SAVED
   return { ok: true, order: updated, message: 'Marked arrived at store.' }
 }
 
@@ -2213,6 +2962,8 @@ export function driverCollectedOrder(orderId: string, driverId: string): { ok: b
   if (idx === -1) return { ok: false, message: 'Order not found.' }
 
   const order = orders[idx]
+  const closed = closedForDrivers(order)
+  if (closed) return { ok: false, message: closed }
   if (order.deliveryDetails?.assignedDriverId !== driverId) {
     return { ok: false, message: 'You are not the assigned driver for this order.' }
   }
@@ -2238,8 +2989,19 @@ export function driverCollectedOrder(orderId: string, driverId: string): { ok: b
   }
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return NOT_SAVED
   return { ok: true, order: updated, message: 'Order collected! Navigating to customer.' }
+}
+
+function paidToDriverNote(order: Order, paidBy?: 'cash' | 'driver_device'): string {
+  const how = paidBy === 'cash' ? ' (cash)' : paidBy === 'driver_device' ? ' (card)' : ''
+  return `Paid to ${order.deliveryDetails?.assignedDriverName || order.driver?.name || 'the driver'} on delivery${how}`
+}
+
+/** `before` = the order as it was before it was completed: one put back and completed again is not credited twice. */
+function creditDriver(before: Order) {
+  const driverId = before.deliveryDetails?.assignedDriverId
+  if (driverId && !before.deliveryDetails?.deliveredAt) recordDriverDeliveryCompletion(driverId, driverPayFor(before))
 }
 
 /**
@@ -2249,13 +3011,17 @@ export function completeDriverDeliveryWithPin(
   orderId: string,
   driverId: string,
   enteredPin: string,
-  bypassPin = false
+  bypassPin = false,
+  /** How the customer paid at the door. */
+  paidBy?: 'cash' | 'driver_device'
 ): { ok: boolean; order?: Order; message: string } {
   const orders = getStoredOrders()
   const idx = orders.findIndex((o) => o.id === orderId || o.shortId === orderId)
   if (idx === -1) return { ok: false, message: 'Order not found.' }
 
   const order = orders[idx]
+  const closed = closedForDrivers(order)
+  if (closed) return { ok: false, message: closed }
   if (order.deliveryDetails?.assignedDriverId !== driverId && !bypassPin) {
     return { ok: false, message: 'You are not the assigned driver for this order.' }
   }
@@ -2282,12 +3048,7 @@ export function completeDriverDeliveryWithPin(
     ...order,
     status: 'delivered',
     etaMinutes: 0,
-    payment: {
-      ...order.payment,
-      status: 'paid',
-      paidAt: order.payment.status === 'paid' ? order.payment.paidAt : new Date().toISOString(),
-      paidNote: order.payment.status === 'paid' ? order.payment.paidNote : `Paid to ${order.deliveryDetails?.assignedDriverName || order.driver?.name || 'the driver'} on delivery`,
-    },
+    payment: paymentOnCompletion(order.payment, paidBy, paidToDriverNote(order, paidBy)),
     deliveryDetails: {
       ...order.deliveryDetails,
       deliveredAt: new Date().toISOString(),
@@ -2304,17 +3065,14 @@ export function completeDriverDeliveryWithPin(
   }
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return NOT_SAVED
 
   // Credit the courier's real profile. recordDriverDeliveryCompletion existed but
   // was never called, so deliveriesCompletedCount and todayEarningsPence never
   // moved — the driver dashboard faked a total from completedDeliveries.length and
   // the admin fleet view disagreed with it. Done here in the store so it is
   // recorded however the delivery was completed.
-  const completingDriverId = updated.deliveryDetails?.assignedDriverId
-  if (completingDriverId) {
-    recordDriverDeliveryCompletion(completingDriverId, updated.payment.deliveryFee || 0)
-  }
+  creditDriver(order)
 
   playKitchenChime()
   return { ok: true, order: updated, message: 'Delivery completed successfully!' }
@@ -2335,6 +3093,11 @@ export function cancelDriverDelivery(
   if (idx === -1) return { ok: false, message: 'Order not found.' }
 
   const order = orders[idx]
+  const closed = closedForDrivers(order)
+  if (closed) return { ok: false, message: closed }
+  if (order.deliveryDetails?.assignedDriverId !== driverId) {
+    return { ok: false, message: 'You are not the assigned driver for this order.' }
+  }
   const rejected = new Set(order.deliveryDetails?.rejectedDriverIds || [])
   rejected.add(driverId)
 
@@ -2346,8 +3109,7 @@ export function cancelDriverDelivery(
     driver: undefined,
     deliveryDetails: {
       ...order.deliveryDetails,
-      assignedDriverId: undefined,
-      assignedDriverName: undefined,
+      ...NO_DRIVER,
       driverCancelReason: reason,
       driverCancelNote: note,
       rejectedDriverIds: Array.from(rejected),
@@ -2364,7 +3126,7 @@ export function cancelDriverDelivery(
   }
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return NOT_SAVED
   playKitchenChime()
   return { ok: true, order: updated, message: 'Delivery cancelled and re-queued for other drivers.' }
 }
@@ -2374,7 +3136,7 @@ export function cancelDriverDelivery(
  */
 export function failDriverDelivery(
   orderId: string,
-  _driverId: string,
+  driverId: string,
   reason: string,
   note?: string
 ): { ok: boolean; order?: Order; message: string } {
@@ -2383,6 +3145,11 @@ export function failDriverDelivery(
   if (idx === -1) return { ok: false, message: 'Order not found.' }
 
   const order = orders[idx]
+  const closed = closedForDrivers(order)
+  if (closed) return { ok: false, message: closed }
+  if (order.deliveryDetails?.assignedDriverId !== driverId) {
+    return { ok: false, message: 'You are not the assigned driver for this order.' }
+  }
   const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
   const updated: Order = {
@@ -2405,7 +3172,7 @@ export function failDriverDelivery(
   }
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return NOT_SAVED
   playKitchenChime(true)
   return { ok: true, order: updated, message: 'Failed delivery reported to staff & admin.' }
 }
@@ -2421,25 +3188,93 @@ export interface ManualOrderUpdates {
 }
 
 /**
- * Super Admin & Store Manager manual order problem resolution.
- * Allows fixing ANY status, payment, driver deadlock, or price error.
+ * A pickup is paid on the till. Marking one paid by hand skips the drawer, so
+ * the screen should warn first. Null = nothing to warn about.
  */
-export function manualOverrideOrder(
-  orderId: string,
-  updates: ManualOrderUpdates,
-  reason: string,
-  actor: string
-): Order | undefined {
+export function getMarkPaidWarning(order: Pick<Order, 'payment'>): string | null {
+  return order.payment.status === 'pending_store'
+    ? 'This will not be counted on any till. If the customer is paying now, take the payment on the till (Orders > Open) instead.'
+    : null
+}
+
+/** Lowers what an unpaid order costs: first as a discount on the food (the till keeps that), then off the charges. */
+function lowerPrice(payment: OrderPayment, newTotal: number): OrderPayment {
+  let off = payment.total - newTotal
+  const take = (max: number) => {
+    const n = Math.min(off, Math.max(0, max))
+    off -= n
+    return n
+  }
+  return {
+    ...payment,
+    total: newTotal,
+    discount: payment.discount + take(payment.subtotal - payment.discount),
+    serviceFee: payment.serviceFee - take(payment.serviceFee),
+    deliveryFee: payment.deliveryFee - take(payment.deliveryFee),
+    tip: payment.tip - take(payment.tip),
+  }
+}
+
+/** Which items are short when a cancelled order is made after all, or ''. */
+function stockShortText(lines: CartLine[]): string {
+  const products = new Map(getProducts().map((p) => [p.id, p]))
+  const short = lines.filter((l) => {
+    const left = products.get(l.productId)?.stockQuantity
+    return typeof left === 'number' && left < l.qty
+  })
+  return short.length ? ` Check the stock of: ${short.map((l) => l.name).join(', ')}.` : ''
+}
+
+export interface ManualFixResult {
+  ok: boolean
+  order?: Order
+  message: string
+}
+
+/**
+ * Super Admin & Store Manager manual order problem resolution: status, payment,
+ * driver deadlock or price. Refuses, with the reason in `message`, what would
+ * leave the money wrong.
+ */
+export function applyManualFix(orderId: string, updates: ManualOrderUpdates, reason: string, actor: string): ManualFixResult {
   const orders = getStoredOrders()
   const idx = orders.findIndex((o) => o.id === orderId || o.shortId === orderId)
-  if (idx === -1) return undefined
+  if (idx === -1) return { ok: false, message: 'Order not found.' }
 
   const order = orders[idx]
   const now = new Date()
   const nowStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const previousStatus = order.status
-
+  const why = reason.trim() || 'Manual problem resolution'
   const changesList: string[] = []
+
+  const withNotes = (o: Order): Order => ({
+    ...o,
+    manualOverrides: [
+      {
+        id: `ovr-${now.getTime()}`,
+        overriddenAt: now.toISOString(),
+        overriddenBy: actor,
+        reason: why,
+        changesSummary: changesList.join('; ') || 'Administrative review',
+        previousStatus,
+      },
+      ...(order.manualOverrides || []),
+    ],
+    adminNotes: updates.adminNote?.trim()
+      ? [...(order.adminNotes || []), { id: `note-${now.getTime()}`, timestamp: now.toISOString(), author: actor, note: updates.adminNote.trim() }]
+      : order.adminNotes,
+  })
+  const audit = () => logAuditEvent(actor, 'order.manual_override', `#${order.shortId}`, `${changesList.join('; ')} | Reason: ${reason}`)
+
+  // Cancelling gives money and stock back, so it is a real cancel. A payment status
+  // or price sent in the same save is ignored: it would undo the refund.
+  if (updates.status === 'cancelled' && previousStatus !== 'cancelled') {
+    changesList.push(`Status: ${previousStatus} ➔ cancelled`)
+    const res = cancelWith(order.id, why, { actor, force: true }, withNotes)
+    if (res.ok) audit()
+    return { ok: res.ok, order: res.order, message: res.message }
+  }
 
   let nextStatus = order.status
   if (updates.status && updates.status !== order.status) {
@@ -2447,11 +3282,31 @@ export function manualOverrideOrder(
     changesList.push(`Status: ${previousStatus} ➔ ${nextStatus}`)
   }
 
-  const nextPayment = { ...order.payment }
+  let nextPayment = { ...order.payment }
+  const takenBack = { refundedPence: undefined, refunds: undefined, takenBy: undefined, paidAt: undefined, splitDetails: undefined, cardLast4: undefined }
+
+  const reviving = previousStatus === 'cancelled' && nextStatus !== 'cancelled'
+  if (reviving && order.payment.status === 'refunded') {
+    // The money went back when it was cancelled, so it has to be paid again.
+    const delivery = order.fulfilment === 'delivery'
+    nextPayment = { ...nextPayment, ...takenBack, status: delivery ? 'pending_delivery' : 'pending_store' }
+    if (nextPayment.method === 'split') nextPayment.method = delivery ? 'driver_device' : 'in_store'
+    changesList.push('Payment: to be paid again')
+  }
+
   if (updates.paymentStatus && updates.paymentStatus !== order.payment.status) {
-    nextPayment.status = updates.paymentStatus
-    if (updates.paymentStatus === 'paid') {
-      nextPayment.paidAt = now.toISOString()
+    if (updates.paymentStatus === 'refunded') {
+      if (order.payment.status !== 'paid') return { ok: false, message: 'Nothing was paid on this order, so there is nothing to refund.' }
+      // Only the label is changed here: no till records it, and the report says so.
+      const back = getCancelRefund(order)
+      nextPayment = { ...nextPayment, status: 'refunded', refundedPence: order.payment.total }
+      if (back.amount > 0) {
+        nextPayment.refunds = [...(order.payment.refunds || []), { at: now.toISOString(), amount: back.amount, cash: back.cash, card: back.card, reason: why, staff: actor }]
+      }
+    } else {
+      if (order.payment.status === 'refunded') nextPayment = { ...nextPayment, ...takenBack }
+      nextPayment.status = updates.paymentStatus
+      nextPayment.paidAt = updates.paymentStatus === 'paid' ? now.toISOString() : undefined
     }
     changesList.push(`Payment Status: ${order.payment.status} ➔ ${updates.paymentStatus}`)
   }
@@ -2463,18 +3318,35 @@ export function manualOverrideOrder(
 
   if (typeof updates.adjustedTotal === 'number' && updates.adjustedTotal !== order.payment.total) {
     const originalTotal = order.payment.total
-    nextPayment.total = updates.adjustedTotal
+    const adjustedTotal = Math.round(updates.adjustedTotal)
+    if (!Number.isFinite(adjustedTotal) || adjustedTotal < 0) return { ok: false, message: 'Enter a valid total.' }
+    if (!order.payment.status.startsWith('pending')) {
+      return {
+        ok: false,
+        message: 'This order is already paid, so changing the total would not move any money. To give money back, use Refund on the till (Orders > Complete). To charge more, ring up the extra as a new sale.',
+      }
+    }
+    if (adjustedTotal < originalTotal) {
+      nextPayment = lowerPrice(nextPayment, adjustedTotal)
+    } else if (order.payment.status === 'pending_store') {
+      // The till works the total out from the items again, so a higher one would be lost there.
+      return { ok: false, message: 'To charge more, open this order on the till (Orders > Open) and add an item.' }
+    } else {
+      nextPayment = { ...nextPayment, total: adjustedTotal, serviceFee: nextPayment.serviceFee + adjustedTotal - originalTotal }
+    }
+    // Not a refund: without this it could be read as one (see refundedPence).
+    nextPayment.refundedPence = 0
     nextPayment.manualAdjustment = {
       originalTotal,
-      adjustedTotal: updates.adjustedTotal,
+      adjustedTotal,
       reason: reason || 'Manual price adjustment',
       adjustedBy: actor,
       adjustedAt: now.toISOString(),
     }
-    changesList.push(`Total: £${(originalTotal / 100).toFixed(2)} ➔ £${(updates.adjustedTotal / 100).toFixed(2)}`)
+    changesList.push(`Total: ${gbp(originalTotal)} ➔ ${gbp(adjustedTotal)}`)
   }
 
-  const nextDeliveryDetails = { ...order.deliveryDetails }
+  let nextDeliveryDetails = { ...order.deliveryDetails }
   let nextDriver = order.driver
 
   if (updates.deliveryPin && updates.deliveryPin !== order.deliveryDetails?.deliveryPin) {
@@ -2483,14 +3355,9 @@ export function manualOverrideOrder(
   }
 
   if (updates.unassignDriver) {
-    nextDeliveryDetails.assignedDriverId = undefined
-    nextDeliveryDetails.assignedDriverName = undefined
-    nextDeliveryDetails.assignedDriverPhone = undefined
-    nextDeliveryDetails.assignedDriverVehicle = undefined
-    nextDeliveryDetails.assignedDriverReg = undefined
-    nextDeliveryDetails.assignedDriverAvatar = undefined
+    nextDeliveryDetails = { ...nextDeliveryDetails, ...NO_DRIVER }
     nextDriver = undefined
-    if (nextStatus === 'driver_assigned' || nextStatus === 'driver_arrived_at_store' || nextStatus === 'out_for_delivery') {
+    if (['driver_assigned', 'driver_arrived_at_store', 'order_collected', 'out_for_delivery'].includes(nextStatus)) {
       nextStatus = 'ready_for_delivery'
     }
     changesList.push('Driver unassigned & return to dispatch queue')
@@ -2510,48 +3377,37 @@ export function manualOverrideOrder(
     ]
   }
 
-  const overrideEntry: OrderManualOverride = {
-    id: `ovr-${Date.now()}`,
-    overriddenAt: now.toISOString(),
-    overriddenBy: actor,
-    reason: reason.trim() || 'Manual problem resolution',
-    changesSummary: changesList.join('; ') || 'Administrative review',
-    previousStatus,
-  }
-
-  const nextAdminNotes = [...(order.adminNotes || [])]
-  if (updates.adminNote?.trim()) {
-    nextAdminNotes.push({
-      id: `note-${Date.now()}`,
-      timestamp: now.toISOString(),
-      author: actor,
-      note: updates.adminNote.trim(),
-    })
-  }
-
-  const updated: Order = {
+  const updated = withNotes({
     ...order,
     status: nextStatus,
     payment: nextPayment,
     deliveryDetails: nextDeliveryDetails,
     driver: nextDriver,
     timeline: nextTimeline,
-    manualOverrides: [overrideEntry, ...(order.manualOverrides || [])],
-    adminNotes: nextAdminNotes,
-  }
+    ...(reviving ? { cancellation: undefined } : {}),
+  })
+
+  // Cancelling always put the items back before `stockRestored` was recorded.
+  const retakeStock = reviving && !order.isTest && Boolean(order.cancellation) && order.cancellation?.stockRestored !== false
+  const stockNote = retakeStock ? stockShortText(order.lines) : ''
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return NOT_SAVED
+  if (retakeStock) deductStockForOrderLines(order.lines, order.shortId, actor)
   playKitchenChime()
+  audit()
+  return { ok: true, order: updated, message: `Order #${order.shortId} updated.${stockNote}` }
+}
 
-  logAuditEvent(
-    actor,
-    'order.manual_override',
-    `#${order.shortId}`,
-    `${changesList.join('; ')} | Reason: ${reason}`
-  )
-
-  return updated
+/**
+ * applyManualFix for callers that expect the order back: throws with the reason
+ * when the change is refused, undefined when the order is missing or could not
+ * be saved.
+ */
+export function manualOverrideOrder(orderId: string, updates: ManualOrderUpdates, reason: string, actor: string): Order | undefined {
+  const res = applyManualFix(orderId, updates, reason, actor)
+  if (!res.ok && res.message !== NOT_SAVED_MESSAGE && getOrderById(orderId)) throw new Error(res.message)
+  return res.ok ? res.order : undefined
 }
 
 /**
@@ -2561,13 +3417,17 @@ export function manualOverrideOrder(
 export function bypassDeliveryPin(
   orderId: string,
   reason: string,
-  actor: string
+  actor: string,
+  /** How the customer paid at the door. */
+  paidBy?: 'cash' | 'driver_device'
 ): { ok: boolean; order?: Order; message: string } {
   const orders = getStoredOrders()
   const idx = orders.findIndex((o) => o.id === orderId || o.shortId === orderId)
   if (idx === -1) return { ok: false, message: 'Order not found.' }
 
   const order = orders[idx]
+  const closed = closedForDrivers(order)
+  if (closed) return { ok: false, message: closed }
   const now = new Date()
   const nowStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
@@ -2575,12 +3435,7 @@ export function bypassDeliveryPin(
     ...order,
     status: 'delivered',
     etaMinutes: 0,
-    payment: {
-      ...order.payment,
-      status: 'paid',
-      paidAt: now.toISOString(),
-      paidNote: `PIN Bypassed by ${actor}: ${reason || 'Customer verified in person'}`,
-    },
+    payment: paymentOnCompletion(order.payment, paidBy, `${paidToDriverNote(order, paidBy)}. PIN bypassed by ${actor}: ${reason || 'Customer verified in person'}`),
     deliveryDetails: {
       ...order.deliveryDetails,
       deliveredAt: now.toISOString(),
@@ -2608,12 +3463,10 @@ export function bypassDeliveryPin(
   }
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return NOT_SAVED
   playKitchenChime()
 
-  if (order.deliveryDetails?.assignedDriverId) {
-    recordDriverDeliveryCompletion(order.deliveryDetails.assignedDriverId, order.payment.deliveryFee || 400)
-  }
+  creditDriver(order)
 
   logAuditEvent(actor, 'order.pin_bypass', `#${order.shortId}`, reason || 'Verified delivery without PIN')
 
@@ -2634,6 +3487,8 @@ export function unassignDriverFromOrder(
   if (idx === -1) return { ok: false, message: 'Order not found.' }
 
   const order = orders[idx]
+  const closed = closedForDrivers(order)
+  if (closed) return { ok: false, message: closed }
   const prevDriver = order.deliveryDetails?.assignedDriverName || order.driver?.name || 'Driver'
 
   const updated: Order = {
@@ -2642,12 +3497,7 @@ export function unassignDriverFromOrder(
     driver: undefined,
     deliveryDetails: {
       ...order.deliveryDetails,
-      assignedDriverId: undefined,
-      assignedDriverName: undefined,
-      assignedDriverPhone: undefined,
-      assignedDriverVehicle: undefined,
-      assignedDriverReg: undefined,
-      assignedDriverAvatar: undefined,
+      ...NO_DRIVER,
     },
     timeline: [
       ...order.timeline,
@@ -2661,7 +3511,7 @@ export function unassignDriverFromOrder(
   }
 
   orders[idx] = updated
-  saveOrders(orders)
+  if (!saveOrders(orders)) return NOT_SAVED
   playKitchenChime()
 
   logAuditEvent(actor, 'order.driver_unassigned', `#${order.shortId}`, `Unassigned ${prevDriver}. Reason: ${reason}`)
@@ -2687,10 +3537,25 @@ export interface ManualCounterOrderParams {
   source?: OrderSource
   /** Gratuity added at the card terminal, in pence. */
   tip?: number
+  // A phone order for later: spread collectionSlot(date) in here.
+  isScheduled?: boolean
+  scheduleDate?: string
+  scheduleTime?: string
+  scheduledFor?: string
+}
+
+/** The fields that make a phone order a pre-order for `at`, in the same form as the website's slots. */
+export function collectionSlot(at: Date, now: Date = new Date()): { isScheduled: true; scheduleDate: string; scheduleTime: string; scheduledFor: string } {
+  const scheduleDate = startOfDay(at) === startOfDay(now) ? 'Today' : dayLabel(at)
+  const h = at.getHours()
+  const scheduleTime = `${h % 12 || 12}:${String(at.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+  return { isScheduled: true, scheduleDate, scheduleTime, scheduledFor: `${scheduleDate} @ ${scheduleTime}` }
 }
 
 /**
  * Creates a phone-in or counter walk-in order directly inside Admin / KDS / POS Till.
+ * Throws OrderNotSavedError when this device cannot store it: keep the ticket on
+ * screen and record no takings.
  */
 export function createManualCounterOrder(
   params: ManualCounterOrderParams,
@@ -2698,7 +3563,7 @@ export function createManualCounterOrder(
 ): Order {
   const source: OrderSource = params.source || 'TILL'
   const prefix = source === 'PHONE' ? 'JS-P' : source === 'STAFF' ? 'JS-S' : 'JS-T'
-  const shortNum = Math.floor(10000 + Math.random() * 90000)
+  const shortNum = nextShortNum(getStoredOrders())
   const shortId = `${prefix}-${shortNum}`
   const id = `ord-${Date.now()}-${shortNum}`
   const now = new Date()
@@ -2728,7 +3593,7 @@ export function createManualCounterOrder(
     fulfilment: params.fulfilment,
     customer: {
       name: params.customerName || 'Counter Customer',
-      phone: params.customerPhone || '01296 423456',
+      phone: params.customerPhone?.trim() || '',
       email: params.customerEmail || 'counter@justspuds.uk',
       streetAddress: params.streetAddress,
       postcode: params.postcode,
@@ -2751,8 +3616,11 @@ export function createManualCounterOrder(
       ...(params.paymentStatus === 'paid' ? { takenBy: actor } : {}),
       splitDetails: params.splitDetails,
     },
-    estimatedDeliveryTime: params.fulfilment === 'delivery' ? '~25-35 mins' : '~10-15 mins',
-    etaMinutes: params.fulfilment === 'delivery' ? 25 : 12,
+    estimatedDeliveryTime: params.isScheduled ? params.scheduledFor || 'Scheduled for Later' : params.fulfilment === 'delivery' ? '~25-35 mins' : '~10-15 mins',
+    etaMinutes: params.isScheduled ? 60 : params.fulfilment === 'delivery' ? 25 : 12,
+    ...(params.isScheduled
+      ? { isScheduled: true, scheduledFor: params.scheduledFor, scheduleDate: params.scheduleDate, scheduleTime: params.scheduleTime }
+      : {}),
     kitchenNotes: specialTags ? `[${source}] ${specialTags}` : `[${source} ORDER]`,
     deliveryDetails: deliveryPin ? { deliveryPin } : undefined,
     timeline: [
@@ -2784,7 +3652,7 @@ export function createManualCounterOrder(
 
   const current = getStoredOrders()
   const updated = [newOrder, ...current]
-  saveOrders(updated)
+  if (!saveOrders(updated)) throw new OrderNotSavedError()
 
   // Deduct inventory atomically across all retail channels
   deductStockForOrderLines(params.lines, shortId, actor || 'Staff Cashier')
@@ -2837,6 +3705,62 @@ export function getOpenChecksDueToday(now: Date = new Date()): Order[] {
   return getOpenTillChecks().filter((o) => !isForLaterDay(o, now))
 }
 
+/** Does somebody have to make this item? A can of drink or a bag of crisps is handed over at the counter. */
+export const needsKitchen = (line: Pick<CartLine, 'category' | 'station'>): boolean => stationForLine(line) !== 'drinks' && line.category !== 'CRISPS_SNACKS'
+
+/** An order already on the counter goes back to the kitchen when something to make is added to it. */
+function reopenForExtras(order: Order, added: CartLine[], actor: string, now: Date): { status: OrderStatus; entry: Order['timeline']; toKitchen: boolean } {
+  const toKitchen = added.some(needsKitchen)
+  const status: OrderStatus = toKitchen && order.status === 'ready_for_pickup' ? 'accepted' : order.status
+  const entry = added.length
+    ? [
+        {
+          status,
+          timestamp: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          title: EXTRA_ITEMS_TITLE,
+          description: `${added.map((l) => `${l.qty}x ${l.name}`).join(', ')} added by ${actor}.`,
+        },
+      ]
+    : []
+  return { status, entry, toKitchen }
+}
+
+/**
+ * Sends extra items on an order that is already in the kitchen and not paid yet.
+ * Items it already has (same lineId) are ignored, so a second tap is harmless.
+ * `added` are the new ones, for an "extra items" kitchen ticket. Keep the
+ * returned order as the one being settled, so the items are not added twice.
+ */
+export function addLinesToOpenOrder(
+  orderId: string,
+  lines: CartLine[],
+  actor: string,
+): { ok: boolean; order?: Order; message: string; added: CartLine[]; toKitchen: boolean } {
+  const current = getStoredOrders()
+  const order = current.find((o) => o.id === orderId || o.shortId === orderId)
+  const refuse = (message: string) => ({ ok: false, message, added: [], toKitchen: false })
+  if (!order) return refuse('Order not found.')
+  if (order.status === 'cancelled') return refuse('This order was cancelled. Ring the items up as a new sale.')
+  if (!order.payment.status.startsWith('pending') || FINAL_STATUSES.includes(order.status)) {
+    return refuse('This order is already paid or finished. Ring the items up as a new sale.')
+  }
+  if (order.status === 'out_for_delivery' || order.status === 'order_collected') return refuse('This order is already with the driver. Ring the items up as a new sale.')
+  const added = lines.filter((l) => !order.lines.some((existing) => existing.lineId === l.lineId))
+  if (added.length === 0) return refuse('There is nothing new to send.')
+
+  const p = order.payment
+  const all = [...order.lines, ...added]
+  const subtotal = all.reduce((acc, l) => acc + lineUnitPrice(l) * l.qty, 0)
+  const total = Math.max(0, subtotal + p.deliveryFee + p.serviceFee - p.discount) + (p.tip || 0)
+  const { status, entry, toKitchen } = reopenForExtras(order, added, actor, new Date())
+  const updated: Order = { ...order, status, lines: all, payment: { ...p, subtotal, total }, timeline: [...order.timeline, ...entry] }
+  if (!saveOrders(current.map((o) => (o.id === order.id ? updated : o)))) return refuse(NOT_SAVED_MESSAGE)
+  deductStockForOrderLines(added, order.shortId, actor)
+  if (toKitchen) playKitchenChime()
+  logAuditEvent(actor, 'order.items_added', `#${order.shortId}`, added.map((l) => `${l.qty}x ${l.name}`).join(', '))
+  return { ok: true, order: updated, message: `${toKitchen ? 'Extra items sent to the kitchen' : 'Extra items added'} for #${order.shortId}.`, added, toKitchen }
+}
+
 export interface SettleOpenOrderParams {
   /** Final lines — may include items added while settling; removed lines must go through voidOpenOrderLine. */
   lines: CartLine[]
@@ -2851,11 +3775,13 @@ export interface SettleOpenOrderParams {
 /**
  * Takes payment for an open check. Lines added since the check was sent are
  * deducted from stock here; the original lines were deducted when it was fired.
+ * Returns undefined when it is already paid or finished; throws OrderNotSavedError
+ * when the payment could not be stored (take it again, nothing was recorded).
  */
 export function settleOpenOrder(orderId: string, params: SettleOpenOrderParams): Order | undefined {
   const current = getStoredOrders()
   const order = current.find((o) => o.id === orderId || o.shortId === orderId)
-  if (!order || order.payment.status === 'paid' || FINAL_STATUSES.includes(order.status)) return undefined
+  if (!order || !order.payment.status.startsWith('pending') || FINAL_STATUSES.includes(order.status)) return undefined
 
   const now = new Date()
   const nowStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -2864,9 +3790,11 @@ export function settleOpenOrder(orderId: string, params: SettleOpenOrderParams):
   const total = Math.max(0, subtotal + order.payment.deliveryFee + order.payment.serviceFee - params.discount) + tip
 
   const addedLines = params.lines.filter((l) => !order.lines.some((existing) => existing.lineId === l.lineId))
+  const extras = reopenForExtras(order, addedLines, params.actor, now)
 
   const settled: Order = {
     ...order,
+    status: extras.status,
     lines: params.lines,
     payment: {
       ...order.payment,
@@ -2881,6 +3809,9 @@ export function settleOpenOrder(orderId: string, params: SettleOpenOrderParams):
       takenBy: params.actor,
       splitDetails: params.splitDetails,
       cardLast4: params.cardLast4,
+      // Only where an earlier price change could be read as a refund: a till still on the
+      // old version records refunds in manualAdjustment, and a 0 here would hide them.
+      ...(order.payment.manualAdjustment ? { refundedPence: 0 } : {}),
     },
     timeline: [
       ...order.timeline,
@@ -2890,18 +3821,21 @@ export function settleOpenOrder(orderId: string, params: SettleOpenOrderParams):
         title: 'Paid at Counter 💷',
         description: `${params.paymentMethod.toUpperCase()} • £${(total / 100).toFixed(2)} taken by ${params.actor}${addedLines.length ? ` • ${addedLines.length} item(s) added at settle` : ''}`,
       },
+      ...extras.entry,
     ],
   }
 
-  saveOrders(current.map((o) => (o.id === order.id ? settled : o)))
+  if (!saveOrders(current.map((o) => (o.id === order.id ? settled : o)))) throw new OrderNotSavedError()
   if (addedLines.length > 0) deductStockForOrderLines(addedLines, order.shortId, params.actor)
+  if (extras.toKitchen) playKitchenChime()
   logAuditEvent(params.actor, 'order.open_check_settled', `#${order.shortId}`, `${params.paymentMethod} | £${(total / 100).toFixed(2)}`)
   return settled
 }
 
 /**
  * Voids one line on an open check (item already fired to the kitchen).
- * Needs a reason and a manager, like Toast's sent-item void. Restores stock.
+ * Needs a reason and a manager, like Toast's sent-item void. Restores stock
+ * unless the item was already made.
  *
  * `pendingLines` are items the cashier has rung onto the check at the till but
  * not yet committed (they are normally written at settle). If the void would
@@ -2914,11 +3848,14 @@ export function voidOpenOrderLine(
   reason: string,
   managerName: string,
   pendingLines: CartLine[] = [],
+  /** True = the food was already made, so it does not go back into stock. Default: decided from the order. */
+  foodMade?: boolean,
 ): { ok: boolean; order?: Order; message: string } {
   const current = getStoredOrders()
   const order = current.find((o) => o.id === orderId || o.shortId === orderId)
   if (!order) return { ok: false, message: 'Order not found.' }
   if (order.payment.status === 'paid') return { ok: false, message: 'Check is already paid - use a refund instead.' }
+  if (order.payment.status === 'refunded') return { ok: false, message: 'This order was refunded.' }
   const line = order.lines.find((l) => l.lineId === lineId)
   if (!line) return { ok: false, message: 'Line not found on this check.' }
 
@@ -2933,7 +3870,7 @@ export function voidOpenOrderLine(
 
   const now = new Date()
   const subtotal = remaining.reduce((acc, l) => acc + lineUnitPrice(l) * l.qty, 0)
-  const total = Math.max(0, subtotal + order.payment.deliveryFee + order.payment.serviceFee - order.payment.discount)
+  const total = Math.max(0, subtotal + order.payment.deliveryFee + order.payment.serviceFee - order.payment.discount) + (order.payment.tip || 0)
   const replacedWith = committed.map((l) => `${l.qty}x ${l.name}`).join(', ')
   const updated: Order = {
     ...order,
@@ -2953,8 +3890,9 @@ export function voidOpenOrderLine(
       { id: `note-${Date.now()}`, timestamp: now.toISOString(), author: managerName, note: `Voided ${line.qty}x ${line.name} - ${reason}` },
     ],
   }
-  saveOrders(current.map((o) => (o.id === order.id ? updated : o)))
-  restoreStockForOrderLines([line], order.shortId, managerName, `Line void: ${reason}`)
+  if (!saveOrders(current.map((o) => (o.id === order.id ? updated : o)))) return NOT_SAVED
+  const made = foodMade ?? (!notCookedYet(order.status) || Boolean(order.checkedLineIds?.includes(lineId)))
+  returnStockOrWaste(order, [line], !made, managerName, `Line void: ${reason}`)
   if (committed.length > 0) deductStockForOrderLines(committed, order.shortId, managerName)
   logAuditEvent(managerName, 'order.line_voided', `#${order.shortId}`, `${line.qty}x ${line.name} | ${reason}`)
   return { ok: true, order: updated, message: `${line.name} voided.` }
@@ -2988,7 +3926,8 @@ export function recordReceiptDelivery(orderId: string, channel: ReceiptChannel, 
 }
 
 /**
- * Formal manager-authorized refund for completed or open orders.
+ * Formal manager-authorized refund for completed or open orders. Also for an
+ * order that was paid on one device and cancelled on another.
  */
 export function refundOrder(
   orderId: string,
@@ -2997,80 +3936,107 @@ export function refundOrder(
   managerName: string,
   /** How the money goes back. Defaults to how it was paid (a split payment is asked for at the till). */
   refundMethod?: 'cash' | 'card',
-): { ok: boolean; order?: Order; message: string } {
+  /** `cancelOrder`: with a full refund of an unfinished order, also take it off the kitchen screen. */
+  options: { cancelOrder?: boolean; foodMade?: boolean } = {},
+): { ok: boolean; order?: Order; message: string; recordedOnTill?: boolean } {
   const current = getStoredOrders()
   const order = current.find((o) => o.id === orderId || o.shortId === orderId)
   if (!order) return { ok: false, message: 'Order not found.' }
-  if (order.payment.status === 'refunded' || order.status === 'cancelled') {
+  if (order.payment.status === 'refunded') {
     return { ok: false, message: 'This order has already been refunded.' }
   }
   if (order.payment.status !== 'paid') {
     return { ok: false, message: 'Nothing was paid on this order, so there is nothing to refund.' }
   }
   // A partial refund earlier lowers what is left to give back; never more than that.
-  const alreadyRefunded = order.payment.manualAdjustment ? order.payment.manualAdjustment.originalTotal - order.payment.manualAdjustment.adjustedTotal : 0
-  const refundable = Math.max(0, order.payment.total - alreadyRefunded)
-  refundAmountPence = Math.round(refundAmountPence)
-  if (!Number.isFinite(refundAmountPence) || refundAmountPence <= 0) return { ok: false, message: 'Enter a refund amount above £0.' }
-  if (refundAmountPence > refundable) return { ok: false, message: `Only £${(refundable / 100).toFixed(2)} is left to refund on this order.` }
+  const alreadyRefunded = refundedPence(order)
+  const refundable = order.payment.total - alreadyRefunded
+  const amount = Math.round(refundAmountPence)
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, message: 'Enter a refund amount above £0.' }
+  if (amount > refundable) return { ok: false, message: `Only ${gbp(refundable)} is left to refund on this order.` }
 
   const now = new Date()
-  const nowStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  let updatedOrder: Order | undefined
+  const isFullRefund = amount >= refundable
+  const cash = refundMethod ? (refundMethod === 'cash' ? amount : 0) : Math.min(amount, getCancelRefund(order).cash)
+  const card = amount - cash
+  const shift = getCurrentShift()
+  const onTill = shift?.status === 'open'
+  const cancelling = Boolean(options.cancelOrder) && isFullRefund && !FINAL_STATUSES.includes(order.status)
+  const restock = options.foodMade === undefined ? notCookedYet(order.status) : !options.foodMade
+  const timestamp = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-  const updated = current.map((ord) => {
-    if (ord.id !== order.id) return ord
-
-    const isFullRefund = refundAmountPence >= refundable
-    updatedOrder = {
-      ...ord,
-      payment: {
-        ...ord.payment,
-        status: isFullRefund ? 'refunded' : ord.payment.status,
-        manualAdjustment: {
-          originalTotal: ord.payment.total,
-          adjustedTotal: Math.max(0, ord.payment.total - alreadyRefunded - refundAmountPence),
-          reason,
-          adjustedBy: managerName,
-          adjustedAt: now.toISOString(),
-        },
+  const updatedOrder: Order = {
+    ...order,
+    payment: {
+      ...order.payment,
+      status: isFullRefund ? 'refunded' : order.payment.status,
+      refundedPence: alreadyRefunded + amount,
+      refunds: [
+        ...(order.payment.refunds || []),
+        { at: now.toISOString(), amount, cash, card, reason, staff: managerName, ...(onTill && shift ? { tillShiftId: shift.id, tillName: shift.tillName } : {}) },
+      ],
+      // Still written for screens and devices that only know this field.
+      manualAdjustment: {
+        originalTotal: order.payment.total,
+        adjustedTotal: refundable - amount,
+        reason,
+        adjustedBy: managerName,
+        adjustedAt: now.toISOString(),
       },
-      timeline: [
-        ...ord.timeline,
-        {
-          status: ord.status,
-          timestamp: nowStr,
-          title: `Refund Processed (£${(refundAmountPence / 100).toFixed(2)}) 💸`,
-          description: `Authorized by Manager ${managerName}. Reason: ${reason}`,
-        },
-      ],
-      adminNotes: [
-        ...(ord.adminNotes || []),
-        {
-          id: `note-${Date.now()}`,
-          timestamp: now.toISOString(),
-          author: managerName,
-          note: `Manager Refund of £${(refundAmountPence / 100).toFixed(2)}. Reason: ${reason}`,
-        },
-      ],
-    }
-    return updatedOrder
-  })
+    },
+    timeline: [
+      ...order.timeline,
+      {
+        status: order.status,
+        timestamp,
+        title: `Refund Processed (${gbp(amount)}) 💸`,
+        description: `Authorized by Manager ${managerName}. Reason: ${reason}`,
+      },
+      ...(cancelling ? [{ status: 'cancelled' as const, timestamp, title: 'Order Cancelled & Refunded', description: `Reason: ${reason}. ${gbp(amount)} was refunded.` }] : []),
+    ],
+    adminNotes: [
+      ...(order.adminNotes || []),
+      {
+        id: `note-${Date.now()}`,
+        timestamp: now.toISOString(),
+        author: managerName,
+        note: `Manager Refund of ${gbp(amount)}. Reason: ${reason}`,
+      },
+    ],
+    ...(cancelling
+      ? {
+          status: 'cancelled' as const,
+          etaMinutes: 0,
+          cancellation: { cancelledAt: now.toISOString(), reason, refundAmount: amount, refundStatus: 'processed' as const, stockRestored: restock && !order.isTest },
+        }
+      : order.cancellation
+      ? { cancellation: { ...order.cancellation, refundAmount: (order.cancellation.refundAmount || 0) + amount, refundStatus: 'processed' as const } }
+      : {}),
+  }
 
-  saveOrders(updated)
+  if (!saveOrders(current.map((o) => (o.id === order.id ? updatedOrder : o)))) return NOT_SAVED
   // Cash refunds come out of the drawer — the shift's expected cash must follow.
-  recordTillRefund({ orderId: order.shortId, amountPence: refundAmountPence, method: refundMethod || order.payment.method, staffName: managerName, reason })
+  if (cash > 0) recordTillRefund({ orderId: order.shortId, amountPence: cash, method: 'cash', staffName: managerName, reason })
+  if (card > 0) recordTillRefund({ orderId: order.shortId, amountPence: card, method: 'card', staffName: managerName, reason })
+  if (cancelling) {
+    returnStockOrWaste(order, order.lines, restock, managerName, reason)
+    playKitchenChime(true)
+    logAuditEvent(managerName, 'order.cancelled', `#${order.shortId}`, `${reason} | ${gbp(amount)} was refunded.`)
+  }
   logAuditEvent(
     managerName,
     'order.refund_processed',
     `#${order.shortId}`,
-    `Refund: £${(refundAmountPence / 100).toFixed(2)} | Reason: ${reason}`
+    `Refund: ${gbp(amount)} | Reason: ${reason}${onTill ? '' : ' | Not recorded on a till'}`
   )
 
-  return { ok: true, order: updatedOrder, message: `Refund of £${(refundAmountPence / 100).toFixed(2)} recorded.` }
+  return {
+    ok: true,
+    order: updatedOrder,
+    recordedOnTill: onTill,
+    message: `Refund of ${gbp(amount)} recorded.${onTill ? '' : ' No till is open on this device, so the drawer figure does not include it.'}`,
+  }
 }
-
-
 
 export interface PriceCheck {
   ok: boolean
@@ -3129,12 +4095,13 @@ export function hasPlacedOrderBefore(): boolean {
  * phone number has ordered before. Staff devices hold every order, so this sees
  * repeat use that a customer's own browser cannot.
  */
-export function getFirstOrderOfferCheck(order: Pick<Order, 'id' | 'createdAt' | 'customer' | 'payment'>, all: Order[] = getStoredOrders()): { ok: true } | { ok: false; message: string } {
+export function getFirstOrderOfferCheck(order: Pick<Order, 'id' | 'createdAt' | 'customer' | 'payment'>, all?: Order[]): { ok: true } | { ok: false; message: string } {
   if (!order.payment.promoCode || order.payment.promoCode !== FIRST_ORDER_CODE) return { ok: true }
   const key = phoneKey(order.customer.phone)
   if (!key) return { ok: true }
   const placed = new Date(order.createdAt).getTime()
-  const earlier = all.filter(
+  // Read only now: most orders have no such code, and this runs for every kitchen ticket.
+  const earlier = (all || getStoredOrders()).filter(
     (o) => o.id !== order.id && !o.isTest && o.status !== 'cancelled' && phoneKey(o.customer.phone) === key && new Date(o.createdAt).getTime() < placed,
   )
   if (!earlier.length) return { ok: true }

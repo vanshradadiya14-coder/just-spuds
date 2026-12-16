@@ -579,6 +579,14 @@ export function dismissOrderAlert(orderId: string) {
   }
 }
 
+/**
+ * Takes an alert off this screen without marking it as dealt with: nobody
+ * accepted or silenced the order, it has only been waiting too long to ring.
+ */
+export function dropOrderAlert(orderId: string) {
+  removeAlert(orderId)
+}
+
 export function dismissAllOrderAlerts() {
   activeAlerts.map((a) => a.orderId).forEach(dismissOrderAlert)
 }

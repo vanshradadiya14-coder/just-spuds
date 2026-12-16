@@ -1,23 +1,33 @@
 import { useEffect, useState } from 'react'
-import { getPastZReports, subscribeShift, type TillShift } from '../services/tillStore'
+import { getAllShifts, getPastZReports, subscribeShift, type TillShift } from '../services/tillStore'
 import { getStoredOrders } from '../services/orderStore'
 import { getCategories, getProducts } from '../services/menuStore'
 import { isVatRegistered } from '../services/vat'
 import { buildEndOfDayReport, type EndOfDayReport } from '../services/endOfDayReport'
+import { withDriverCash } from '../services/driverCash'
 import { gbp } from '../utils/format'
 import EndOfDayReportModal from './EndOfDayReportSlip'
 
-/** The frozen report from the close, or — for shifts closed before reports were kept — one rebuilt from the orders. */
+/**
+ * The frozen report from the close, else one built from the orders: the X read
+ * of an open till, or a shift closed before reports were kept.
+ */
 export function reportForShift(shift: TillShift): EndOfDayReport {
   if (shift.report) return shift.report
-  return buildEndOfDayReport({
+  const open = shift.status !== 'closed'
+  return withDriverCash(
+    buildEndOfDayReport({
+      shift,
+      orders: getStoredOrders(),
+      products: getProducts(),
+      categories: getCategories(),
+      vatRegistered: isVatRegistered(),
+      kind: open ? 'X' : 'Z',
+      // Only for an open till: an old closed one keeps to its own hours.
+      otherShifts: open ? getAllShifts() : undefined,
+    }),
     shift,
-    orders: getStoredOrders(),
-    products: getProducts(),
-    categories: getCategories(),
-    vatRegistered: isVatRegistered(),
-    kind: shift.status === 'closed' ? 'Z' : 'X',
-  })
+  )
 }
 
 /** Every closed till day, newest first, each one reprintable. */
@@ -53,7 +63,9 @@ export default function EndOfDayHistoryModal({ onClose }: { onClose: () => void 
             <ul className="space-y-2">
               {shifts.map((s) => {
                 const taken = s.cashSalesTotal + s.cardSalesTotal + (s.otherTenderTotal || 0) - (s.refundsTotal || 0)
-                const variance = s.discrepancy ?? 0
+                const variance = s.discrepancy
+                const varianceStyle =
+                  typeof variance !== 'number' ? 'text-white/45' : Math.abs(variance) < 100 ? 'text-emerald-300' : variance < 0 ? 'text-rose-300' : 'text-[#F7CC63]'
                 return (
                   <li key={s.id}>
                     <button
@@ -74,8 +86,8 @@ export default function EndOfDayHistoryModal({ onClose }: { onClose: () => void 
                       <span className="flex items-center gap-3 text-right">
                         <span>
                           <span className="block font-mono text-sm font-black">{gbp(taken)}</span>
-                          <span className={`block font-mono text-[11px] ${Math.abs(variance) < 100 ? 'text-emerald-300' : variance < 0 ? 'text-rose-300' : 'text-[#F7CC63]'}`}>
-                            {Math.abs(variance) < 1 ? 'balanced' : `${variance > 0 ? '+' : ''}${gbp(variance)}`}
+                          <span className={`block font-mono text-[11px] ${varianceStyle}`}>
+                            {typeof variance !== 'number' ? 'not counted' : Math.abs(variance) < 1 ? 'balanced' : `${variance > 0 ? '+' : ''}${gbp(variance)}`}
                           </span>
                         </span>
                         <span className="text-white/40">›</span>

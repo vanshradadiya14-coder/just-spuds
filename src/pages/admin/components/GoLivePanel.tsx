@@ -310,7 +310,7 @@ export default function GoLivePanel({ user, onGoTo, onSimulateRush }: GoLivePane
         <ul className="divide-y divide-white/10">
           <Item
             level={delivery.isOnlineOrderingEnabled ? 'done' : 'info'}
-            title={delivery.isOnlineOrderingEnabled ? 'Online ordering is ON' : 'Online ordering is OFF (website shows “launching soon”)'}
+            title={delivery.isOnlineOrderingEnabled ? 'Online ordering is ON' : 'Online ordering is OFF (customers see the “ordering is off” message)'}
             action={
               <button type="button" className={delivery.isOnlineOrderingEnabled ? btn : btnPrimary} onClick={toggleOnline}>
                 {delivery.isOnlineOrderingEnabled ? 'Switch off' : 'Switch on'}

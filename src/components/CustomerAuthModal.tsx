@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { getCurrentUser, loginWithGoogle, logout, subscribeAuth, type AuthUser } from '../services/authStore'
 import { getCustomerPlacedOrderIds, getActiveCustomerOrderId } from '../services/orderStore'
 import { getLoyaltyState, subscribeLoyalty, type LoyaltyState } from '../services/loyaltyStore'
+import { useCart } from '../hooks/useCart'
+import { useUnusedVouchers } from '../hooks/useUnusedVouchers'
 import LoyaltyModal from './LoyaltyModal'
 
 interface CustomerAuthModalProps {
@@ -17,6 +19,7 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
   const [message, setMessage] = useState<string | null>(null)
   const [loyalty, setLoyalty] = useState<LoyaltyState>(() => getLoyaltyState())
   const [isLoyaltyOpen, setIsLoyaltyOpen] = useState(false)
+  const voucherCount = useUnusedVouchers().length
 
   useEffect(() => {
     setUser(getCurrentUser())
@@ -27,6 +30,12 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
       unsubLoyalty()
     }
   }, [])
+
+  // Using a voucher opens the bag, which sits underneath this window.
+  const { isOpen: isBagOpen } = useCart()
+  useEffect(() => {
+    if (isBagOpen && isOpen) onClose()
+  }, [isBagOpen])
 
   if (!isOpen) return null
 
@@ -63,7 +72,7 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
   const orderCount = getCustomerPlacedOrderIds().length
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-ink/80 backdrop-blur-md animate-fade-in" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[110] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-ink/80 backdrop-blur-md animate-fade-in" role="dialog" aria-modal="true" aria-label={user ? 'My account' : 'Sign in'}>
       <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white text-ink shadow-2xl border border-ink/10 my-auto">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-ink/10 bg-[#FAF8F4]/60 px-6 py-4">
@@ -83,7 +92,8 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
           <button
             type="button"
             onClick={onClose}
-            className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-ink/5 hover:text-ink transition"
+            aria-label="Close account"
+            className="grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-ink/5 hover:text-ink transition"
           >
             ✕
           </button>
@@ -141,7 +151,7 @@ export default function CustomerAuthModal({ isOpen, onClose }: CustomerAuthModal
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#F5C044] py-2.5 px-4 font-body text-xs font-black uppercase tracking-wider text-ink shadow-sm hover:bg-[#F7CC63] transition active:scale-95"
                 >
                   <span>🥔</span>
-                  <span>View Stamp Card &amp; Claim Rewards</span>
+                  <span>{voucherCount > 0 ? `${voucherCount} ${voucherCount === 1 ? 'voucher' : 'vouchers'} to use` : 'View Stamp Card & Claim Rewards'}</span>
                 </button>
               </div>
 

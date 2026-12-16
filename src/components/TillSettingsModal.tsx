@@ -11,7 +11,6 @@ import {
   disconnectDirectPrinter,
   getPrinterPrefs,
   getPrinterStatus,
-  kickCashDrawer,
   receiptMarginMm,
   receiptWidthMm,
   setPrinterPrefs,
@@ -19,7 +18,7 @@ import {
   type PrinterDeviceStatus,
   type PrinterPrefs,
 } from '../services/printerBridge'
-import { printBlocks } from '../services/receiptPrinter'
+import { printBlocks, printDrawerSlip } from '../services/receiptPrinter'
 import { isCustomerDisplayAuto, openCustomerDisplay, screenPermission, setCustomerDisplayAuto } from '../services/customerDisplay'
 import type { ReceiptBlock } from '../services/receiptDoc'
 import AlertSoundSettingsModal from './staff/AlertSoundSettingsModal'
@@ -122,12 +121,12 @@ function PrinterSetup({
   printer,
   busy,
   setBusy,
-  onTestDrawer,
+  actor,
 }: {
   printer: PrinterDeviceStatus
   busy: Busy
   setBusy: (b: Busy) => void
-  onTestDrawer: () => void
+  actor: string
 }) {
   const [prefs, setPrefs] = useState<PrinterPrefs>(() => getPrinterPrefs())
   const [message, setMessage] = useState<string | null>(null)
@@ -269,7 +268,7 @@ function PrinterSetup({
         </button>
         <button
           type="button"
-          onClick={onTestDrawer}
+          onClick={() => void run('drawer', () => printDrawerSlip('Drawer test', actor))}
           disabled={busy !== null}
           className="flex-1 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-[11px] font-bold text-white hover:bg-white/20 transition disabled:opacity-50"
         >
@@ -329,10 +328,10 @@ type ToggleKey = Exclude<keyof TillSettings, 'defaultFloatPence' | 'autoLockMinu
 const TOGGLES: { key: ToggleKey; label: string; hint: string }[] = [
   { key: 'autoPrintTillReceipt', label: 'Print receipt after every sale', hint: 'Prints as soon as the sale is paid — no preview. "Order" prints the kitchen ticket.' },
   { key: 'autoPrintOnline', label: 'Print ticket when an online order arrives', hint: 'Prints the kitchen ticket for each new web order.' },
-  { key: 'kickDrawerOnCash', label: 'Open drawer on cash sales', hint: 'USB / serial printers: opens the drawer on cash. Windows printer: set "open drawer" in its printing preferences.' },
+  { key: 'kickDrawerOnCash', label: 'Open drawer for cash', hint: 'Cash sales and refunds, No sale, float and petty cash. Windows printer: a slip prints to open it, so also turn on "open drawer" in its printing preferences.' },
   { key: 'soundAlerts', label: 'Online order siren', hint: 'Repeating chime until a new web order is accepted or muted.' },
   { key: 'touchSounds', label: 'Button tap sounds', hint: 'Short click on every till button.' },
-  { key: 'blindShiftClose', label: 'Blind cash count at close', hint: 'Hides the expected cash figure until the drawer has been counted.' },
+  { key: 'blindShiftClose', label: 'Blind cash count at close', hint: 'Hides the expected figures on the close screen until the drawer has been counted.' },
   { key: 'tipPrompt', label: 'Ask for a tip on card payments', hint: 'Shows None / 50p / £1 / £2 before the card reader is armed.' },
   { key: 'lockAfterSale', label: 'Lock after every sale', hint: 'Each cashier enters their PIN for their own sale — clean per-person takings.' },
 ]
@@ -369,15 +368,6 @@ export default function TillSettingsModal({ onClose, actor }: TillSettingsModalP
     const clean = tillNameInput.replace(/\s+/g, ' ').trim().slice(0, 24) || 'Till 1'
     setTillNameInput(clean)
     if (clean !== settings.tillName) updateTillSettings({ tillName: clean }, actor)
-  }
-
-  const handleTestDrawer = async () => {
-    setBusy('drawer')
-    try {
-      await kickCashDrawer()
-    } finally {
-      setBusy(null)
-    }
   }
 
   return (
@@ -486,7 +476,7 @@ export default function TillSettingsModal({ onClose, actor }: TillSettingsModalP
           </span>
         </label>
 
-        <PrinterSetup printer={printer} busy={busy} setBusy={setBusy} onTestDrawer={handleTestDrawer} />
+        <PrinterSetup printer={printer} busy={busy} setBusy={setBusy} actor={actor} />
 
         <CustomerDisplaySetup />
 

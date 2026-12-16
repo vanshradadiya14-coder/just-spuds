@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react'
 import Reveal from './Reveal'
 import SmartImage from './SmartImage'
+import { webpCopy } from '../data/webpImages'
 
 export interface PageHeaderShowcase {
   main: {
@@ -69,7 +70,7 @@ export default function PageHeader({
         {/* Atmospheric Photography Backdrop blended softly into the 3D Velvet Forest shade */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <img
-            src={bgPhoto}
+            src={webpCopy(bgPhoto) || bgPhoto}
             alt=""
             className="h-full w-full object-cover opacity-20 scale-105 blur-[2px]"
           />
@@ -99,8 +100,8 @@ export default function PageHeader({
         <div
           className={
             isCompact
-              ? 'relative z-10 mx-auto max-w-[1400px] px-5 pt-24 pb-6 sm:px-8 sm:pt-28 sm:pb-8 lg:px-10'
-              : 'relative z-10 mx-auto max-w-[1400px] px-5 pt-24 pb-8 sm:px-8 sm:pt-32 sm:pb-12 lg:px-10'
+              ? 'relative z-10 mx-auto max-w-[1400px] px-5 pt-[max(6rem,calc(var(--header-h)+1rem))] pb-6 sm:px-8 sm:pt-28 sm:pb-8 lg:px-10'
+              : 'relative z-10 mx-auto max-w-[1400px] px-5 pt-[max(6rem,calc(var(--header-h)+1rem))] pb-8 sm:px-8 sm:pt-32 sm:pb-12 lg:px-10'
           }
         >
           <div className="grid items-center gap-8 lg:grid-cols-[1.12fr_0.88fr] lg:gap-10">

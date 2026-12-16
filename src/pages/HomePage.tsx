@@ -9,7 +9,7 @@ import ReorderWidget from '../components/ReorderWidget'
 import { SITE, MAPS_SEARCH_URL } from '../data/site'
 import { extrasFor, optionPrice, type CategoryId, type Product } from '../data/menu'
 import { getOnlineProductById, getOnlineProducts, isProductSoldOut, subscribeMenu } from '../services/menuStore'
-import { getMenuStockOverrides, subscribeStock } from '../services/orderStore'
+import { getMenuStockOverrides, isOptionSoldOut, subscribeStock } from '../services/orderStore'
 import { useCart } from '../hooks/useCart'
 import { useOpeningHours } from '../hooks/useOpeningHours'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
@@ -73,10 +73,10 @@ export default function HomePage() {
   const getCartQty = (productId: string) =>
     lines.filter((l) => l.productId === productId).reduce((sum, l) => sum + l.qty, 0)
 
-  // Keep only extras that actually exist on baseSpud
+  // Keep only extras that actually exist on baseSpud and are not sold out
   const validPickedExtras = useMemo(
-    () => pickedExtras.filter((id) => studioExtras.some((e) => e.id === id)),
-    [pickedExtras, studioExtras],
+    () => pickedExtras.filter((id) => studioExtras.some((e) => e.id === id) && !isOptionSoldOut('extra', id, stockMap)),
+    [pickedExtras, studioExtras, stockMap],
   )
 
   const studioTotal = useMemo(() => {
@@ -306,13 +306,15 @@ export default function HomePage() {
                 <div className="mt-7 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   {studioExtras.map((opt) => {
                     const active = validPickedExtras.includes(opt.id)
+                    const soldOut = isOptionSoldOut('extra', opt.id, stockMap)
                     return (
                       <button
                         key={opt.id}
                         type="button"
+                        disabled={soldOut}
                         onClick={() => toggleExtra(opt.id)}
                         className={cx(
-                          'flex flex-col items-start justify-between rounded-2xl border p-3.5 text-left transition-all active:scale-[0.98]',
+                          'flex flex-col items-start justify-between rounded-2xl border p-3.5 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40',
                           active
                             ? 'border-[#F5C044] bg-[#F5C044] text-[#0E291E]'
                             : 'border-white/15 bg-white/5 text-white hover:border-white/35 hover:bg-white/10',
@@ -322,7 +324,7 @@ export default function HomePage() {
                           {active ? '✓ ' : '+ '}{opt.label}
                         </span>
                         <span className={cx('mt-1 font-editorial text-[11px] font-semibold tabular-nums', active ? 'text-[#0E291E]/75' : 'text-[#F5C044]')}>
-                          +{gbp(opt.price)}
+                          {soldOut ? 'Sold out' : `+${gbp(opt.price)}`}
                         </span>
                       </button>
                     )

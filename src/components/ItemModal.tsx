@@ -1,13 +1,15 @@
 import { useState, useEffect, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import SmartImage from './SmartImage'
+import AllergenLine from './AllergenLine'
 import {
   type Product, MEAL_DEAL, extrasFor, optionPrice, NUTRITION_MAP, FRESH_SALAD_OPTIONS,
 } from '../data/menu'
 import { getSauces, isProductSoldOut, subscribeMenu } from '../services/menuStore'
 import { useCart } from '../hooks/useCart'
-import { subscribeStock } from '../services/orderStore'
+import { isOptionSoldOut, subscribeStock, type StockOptionKind } from '../services/orderStore'
 import { cx, gbp } from '../utils/format'
+import { isGlutenFreeChoice } from '../utils/allergens'
 
 interface ItemModalProps {
   product: Product | null
@@ -19,9 +21,9 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
   const { add, open, fulfilment, setFulfilment, storeStatus, kitchenPause, isScheduled } = useCart()
 
   const [availableSauces, setAvailableSauces] = useState(() => getSauces())
-  const [extras, setExtras] = useState<string[]>([])
-  const [salads, setSalads] = useState<string[]>([])
-  const [sauces, setSauces] = useState<string[]>([])
+  const [pickedExtras, setExtras] = useState<string[]>([])
+  const [pickedSalads, setSalads] = useState<string[]>([])
+  const [pickedSauces, setSauces] = useState<string[]>([])
   const [meal, setMeal] = useState(false)
   const [qty, setQty] = useState(1)
   const [notes, setNotes] = useState('')
@@ -32,6 +34,12 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
 
   const [stockMap, setStockMap] = useState<Record<string, boolean>>({})
   useEffect(() => subscribeStock(setStockMap), [])
+
+  // A topping that sells out while this is open drops off the order.
+  const isSoldOut = (kind: StockOptionKind, id: string) => isOptionSoldOut(kind, id, stockMap)
+  const extras = pickedExtras.filter((id) => !isSoldOut('extra', id))
+  const salads = pickedSalads.filter((id) => !isSoldOut('salad', id))
+  const sauces = pickedSauces.filter((id) => !isSoldOut('sauce', id))
 
   const [mealDrink, setMealDrink] = useState<string>(MEAL_DEAL.drinkOptions[0].id)
   const [mealSnack, setMealSnack] = useState<string>(MEAL_DEAL.snackOptions[0].id)
@@ -90,6 +98,11 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
     (meal ? MEAL_DEAL.price : 0)
 
   const totalPrice = unitPrice * qty
+  const chosen = [
+    ...availableExtras.filter((o) => extras.includes(o.id)),
+    ...FRESH_SALAD_OPTIONS.filter((o) => salads.includes(o.id)),
+    ...availableSauces.filter((o) => sauces.includes(o.id)),
+  ]
 
   const toggleExtra = (id: string) =>
     setExtras((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
@@ -170,7 +183,7 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                           Vegetarian
                         </span>
                       )}
-                      {product.glutenFree && (
+                      {isGlutenFreeChoice(product, chosen) && (
                         <span className="rounded-full bg-[#F5C044] px-2.5 py-0.5 font-editorial text-[10px] font-bold text-[#0E291E]">
                           Gluten-Free
                         </span>
@@ -195,12 +208,7 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                   {product.description}
                 </p>
 
-                {product.allergens && product.allergens.length > 0 && (
-                  <div className="rounded-2xl border border-[#1D5C3E]/15 bg-[#EAF3EE] px-4 py-3 flex items-center justify-between gap-3 text-xs font-editorial">
-                    <span className="font-bold uppercase tracking-[0.12em] text-[10px] text-[#1D5C3E]">Contains</span>
-                    <span className="font-semibold text-[#0E291E]">{product.allergens.join(', ')}</span>
-                  </div>
-                )}
+                <AllergenLine product={product} chosen={chosen} />
 
                 {/* Extras Selection */}
                 {availableExtras.length > 0 && (
@@ -211,26 +219,27 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                     <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
                       {availableExtras.map((t) => {
                         const already = product.baseToppings.includes(t.id)
+                        const soldOut = isSoldOut('extra', t.id)
                         const isSelected = extras.includes(t.id)
                         return (
                           <button
                             key={t.id}
                             type="button"
-                            disabled={already}
+                            disabled={already || soldOut}
                             onClick={() => toggleExtra(t.id)}
                             className={cx(
                               'flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-all',
                               isSelected
                                 ? 'border-[#0E291E] bg-[#0E291E] text-white'
                                 : 'border-[#0E291E]/10 bg-[#FAF8F4] text-[#0E291E] hover:border-[#0E291E]/35',
-                              already && 'opacity-40 cursor-not-allowed',
+                              (already || soldOut) && 'opacity-40 cursor-not-allowed',
                             )}
                           >
                             <span className="font-editorial text-[12px] font-semibold">
                               {isSelected ? '✓ ' : '+ '}{t.label}
                             </span>
                             <span className={cx('font-editorial text-[11px] tabular-nums font-bold', isSelected ? 'text-[#F5C044]' : 'text-[#1D5C3E]')}>
-                              {already ? 'Included' : `+${gbp(t.price)}`}
+                              {already ? 'Included' : soldOut ? 'Sold out' : `+${gbp(t.price)}`}
                             </span>
                           </button>
                         )
@@ -249,7 +258,7 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setSalads(FRESH_SALAD_OPTIONS.map((s) => s.id))}
+                          onClick={() => setSalads(FRESH_SALAD_OPTIONS.filter((s) => !isSoldOut('salad', s.id)).map((s) => s.id))}
                           className="rounded-full bg-[#1D5C3E] px-3 py-1 font-editorial text-[10px] font-bold text-white hover:bg-[#0E291E] transition"
                         >
                           All Salad
@@ -266,19 +275,21 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                     <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
                       {FRESH_SALAD_OPTIONS.map((s) => {
                         const isSelected = salads.includes(s.id)
+                        const soldOut = isSoldOut('salad', s.id)
                         return (
                           <button
                             key={s.id}
                             type="button"
+                            disabled={soldOut}
                             onClick={() => toggleSalad(s.id)}
                             className={cx(
-                              'rounded-xl border px-2.5 py-2 text-left font-editorial text-[11px] font-semibold transition-all truncate',
+                              'rounded-xl border px-2.5 py-2 text-left font-editorial text-[11px] font-semibold transition-all truncate disabled:cursor-not-allowed disabled:opacity-40',
                               isSelected
                                 ? 'border-[#1D5C3E] bg-[#1D5C3E] text-white'
                                 : 'border-[#0E291E]/10 bg-[#FAF8F4] text-[#0E291E] hover:border-[#0E291E]/30',
                             )}
                           >
-                            {isSelected ? '✓ ' : '+ '}{s.label}
+                            {soldOut ? 'Sold out: ' : isSelected ? '✓ ' : '+ '}{s.label}
                           </button>
                         )
                       })}
@@ -295,19 +306,21 @@ export default function ItemModal({ product, isOpen, onClose }: ItemModalProps) 
                     <div className="mt-2.5 flex flex-wrap gap-2">
                       {availableSauces.map((s) => {
                         const isSelected = sauces.includes(s.id)
+                        const soldOut = isSoldOut('sauce', s.id)
                         return (
                           <button
                             key={s.id}
                             type="button"
+                            disabled={soldOut}
                             onClick={() => toggleSauce(s.id)}
                             className={cx(
-                              'rounded-full border px-3.5 py-1.5 font-editorial text-[11px] font-bold transition-all',
+                              'rounded-full border px-3.5 py-1.5 font-editorial text-[11px] font-bold transition-all disabled:cursor-not-allowed disabled:opacity-40',
                               isSelected
                                 ? 'border-[#0E291E] bg-[#0E291E] text-[#F5C044]'
                                 : 'border-[#0E291E]/15 bg-[#FAF8F4] text-[#0E291E] hover:border-[#0E291E]/35',
                             )}
                           >
-                            {isSelected ? `✓ ${s.label}` : s.label}
+                            {soldOut ? `Sold out: ${s.label}` : isSelected ? `✓ ${s.label}` : s.label}
                           </button>
                         )
                       })}

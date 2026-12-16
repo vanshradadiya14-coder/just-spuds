@@ -5,6 +5,7 @@ import { openCustomerDisplay } from '../../services/customerDisplay'
 import type { TillShift } from '../../services/tillStore'
 import { playPOSTouchTone } from '../../services/printerBridge'
 import { gbp } from '../../utils/format'
+import { LOGO_SMALL } from '../../data/webpImages'
 import FixedAmbientBackdrop from '../FixedAmbientBackdrop'
 import FullscreenButton from '../FullscreenButton'
 import RefreshButton from '../RefreshButton'
@@ -87,7 +88,7 @@ export default function PosOperatorStandby({
 
       <header className="relative z-10 flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
-          <img src="/assets/brand/logo.png" alt="" className="h-11 w-11 rounded-full" />
+          <img src={LOGO_SMALL} alt="" className="h-11 w-11 rounded-full" />
           <div>
             <p className="text-base font-black text-white">Just Spuds &bull; {tillName}</p>
             <p className={`text-xs font-bold ${isShiftOpen ? 'text-emerald-300' : 'text-[#F7CC63]'}`}>{isShiftOpen ? 'Till open' : 'Till closed'}</p>

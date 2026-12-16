@@ -1,33 +1,21 @@
 import { useState, useEffect, type ChangeEvent } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { type Product, type CategoryId, SPUD_EXTRAS } from '../data/menu'
-import { getCategories, getStoreSettings, saveStoreSettings } from '../services/menuStore'
+import { type Product, type CategoryId } from '../data/menu'
+import { getCategories, getExtras, getProductById, getProducts, getStoreSettings, saveStoreSettings } from '../services/menuStore'
+import AllergenPicker from '../pages/admin/components/AllergenPicker'
+import { idFromName, parsePounds, toAllergenChoices } from '../pages/admin/components/adminForms'
+import { IMAGE_PRESETS, isUploadedPhoto, shrinkPhoto } from '../pages/admin/components/photoUpload'
+import { listsGluten } from '../utils/allergens'
 import { gbp } from '../utils/format'
 import SmartImage from './SmartImage'
 
 interface AdminProductModalProps {
   isOpen: boolean
   onClose: () => void
-  onSave: (product: Product) => void
+  /** False when the item could not be stored; the form then stays open and says so. */
+  onSave: (product: Product) => boolean
   initialProduct?: Product | null
 }
-
-
-
-const IMAGE_PRESETS = [
-  { label: 'Classic Cheddar & Beans Spud', url: '/assets/food/spuds/great-british-classic.jpg' },
-  { label: 'Peri-Peri Chicken Tikka Wrap', url: '/assets/food/wraps/peri-peri-wrap.jpg' },
-  { label: 'Lamb Steak Tikka Rice Box', url: '/assets/food/rice_boxes/lamb-steak-box.jpg' },
-  { label: 'Steak & Onion Panini Melt', url: '/assets/food/paninis/steak-onion-panini.jpg' },
-  { label: 'Chilli Con Carne Spud', url: '/assets/food/spuds/chilli-con-carne.png' },
-  { label: 'Tuna Mayo & Sweetcorn Spud', url: '/assets/food/spuds/tuna-mayo-sweetcorn.png' },
-  { label: 'Cheesy Broccoli & Bacon Spud', url: '/assets/food/spuds/cheesy-broccoli.png' },
-  { label: 'Crisp Chicken Baguette', url: '/assets/food/baguette/plain-chicken.png' },
-  { label: 'Greek Feta Salad', url: '/assets/food/salad/just-salad.png' },
-  { label: 'Coke Zero Can', url: '/assets/food/drinks/coke-zero.png' },
-]
-
-const ALLERGEN_OPTIONS = ['Gluten', 'Milk', 'Mustard', 'Eggs', 'Fish', 'Celery', 'Soya', 'Nuts', 'Sesame']
 
 export default function AdminProductModal({
   isOpen,
@@ -36,7 +24,8 @@ export default function AdminProductModal({
   initialProduct,
 }: AdminProductModalProps) {
   const activeCategories = getCategories()
-  
+  const toppings = getExtras()
+
   const [name, setName] = useState('')
   const [category, setCategory] = useState<CategoryId>('SPUDS')
   const [isAddingCategory, setIsAddingCategory] = useState(false)
@@ -52,21 +41,27 @@ export default function AdminProductModal({
   const [selectedExtras, setSelectedExtras] = useState<string[]>([])
   const [vegetarian, setVegetarian] = useState(false)
   const [glutenFree, setGlutenFree] = useState(false)
-  const [halalFriendly, setHalalFriendly] = useState(true)
+  const [halalFriendly, setHalalFriendly] = useState(false)
   const [mealEligible, setMealEligible] = useState(true)
-  const [calories, setCalories] = useState<number>(480)
-  const [protein, setProtein] = useState('20g')
-  const [carbs, setCarbs] = useState('60g')
-  const [fat, setFat] = useState('14g')
+  const [calories, setCalories] = useState<number | ''>('')
+  const [protein, setProtein] = useState('')
+  const [carbs, setCarbs] = useState('')
+  const [fat, setFat] = useState('')
   const [allergens, setAllergens] = useState<string[]>([])
   const [barcode, setBarcode] = useState('')
-  const [costPriceGbp, setCostPriceGbp] = useState('2.00')
+  const [costPriceGbp, setCostPriceGbp] = useState('')
   const [vatRate, setVatRate] = useState<number>(20)
   const [stockQuantity, setStockQuantity] = useState<number>(45)
+  const [stockTouched, setStockTouched] = useState(false)
   const [lowStockThreshold, setLowStockThreshold] = useState<number>(5)
   const [channelVisibility, setChannelVisibility] = useState<'all' | 'in_store_only' | 'online_only'>('all')
+  const [error, setError] = useState('')
+  const [photoNote, setPhotoNote] = useState<{ bad: boolean; text: string } | null>(null)
 
   useEffect(() => {
+    setStockTouched(false)
+    setError('')
+    setPhotoNote(null)
     if (initialProduct) {
       setName(initialProduct.name)
       setCategory(initialProduct.category)
@@ -77,18 +72,18 @@ export default function AdminProductModal({
       setBaseFillingsInput(initialProduct.baseToppings ? initialProduct.baseToppings.join(', ') : '')
       setImage(initialProduct.image)
       setCustomImage(initialProduct.image.startsWith('data:') || initialProduct.image.startsWith('http') ? initialProduct.image : '')
-      setSelectedExtras(initialProduct.extras || SPUD_EXTRAS.map((e) => e.id))
+      setSelectedExtras(initialProduct.extras || getExtras().map((e) => e.id))
       setVegetarian(initialProduct.vegetarian)
       setGlutenFree(initialProduct.glutenFree ?? false)
-      setHalalFriendly(initialProduct.halalFriendly ?? true)
+      setHalalFriendly(initialProduct.halalFriendly ?? false)
       setMealEligible(initialProduct.mealEligible)
-      setCalories(initialProduct.calories ?? 480)
-      setProtein(initialProduct.protein ?? '20g')
-      setCarbs(initialProduct.carbs ?? '60g')
-      setFat(initialProduct.fat ?? '14g')
-      setAllergens(initialProduct.allergens ?? [])
+      setCalories(initialProduct.calories ?? '')
+      setProtein(initialProduct.protein ?? '')
+      setCarbs(initialProduct.carbs ?? '')
+      setFat(initialProduct.fat ?? '')
+      setAllergens(toAllergenChoices(initialProduct.allergens))
       setBarcode(initialProduct.barcode || '')
-      setCostPriceGbp(initialProduct.costPrice ? (initialProduct.costPrice / 100).toFixed(2) : ((initialProduct.price * 0.32) / 100).toFixed(2))
+      setCostPriceGbp(typeof initialProduct.costPrice === 'number' ? (initialProduct.costPrice / 100).toFixed(2) : '')
       setVatRate(initialProduct.vatRate ?? 20)
       setStockQuantity(initialProduct.stockQuantity ?? 45)
       setLowStockThreshold(initialProduct.lowStockThreshold ?? 5)
@@ -101,21 +96,21 @@ export default function AdminProductModal({
       setStorePriceGbp('')
       setSize('Regular')
       setDescription('')
-      setBaseFillingsInput('Mature British Cheddar, Heinz Baked Beanz, Farmhouse Butter')
+      setBaseFillingsInput('')
       setImage('/assets/food/spuds/great-british-classic.png')
       setCustomImage('')
-      setSelectedExtras(SPUD_EXTRAS.map((e) => e.id))
+      setSelectedExtras(getExtras().map((e) => e.id))
       setVegetarian(false)
       setGlutenFree(false)
-      setHalalFriendly(true)
+      setHalalFriendly(false)
       setMealEligible(true)
-      setCalories(480)
-      setProtein('20g')
-      setCarbs('60g')
-      setFat('14g')
-      setAllergens(['Milk'])
+      setCalories('')
+      setProtein('')
+      setCarbs('')
+      setFat('')
+      setAllergens([])
       setBarcode('')
-      setCostPriceGbp('2.00')
+      setCostPriceGbp('')
       setVatRate(20)
       setStockQuantity(45)
       setLowStockThreshold(5)
@@ -125,24 +120,22 @@ export default function AdminProductModal({
 
   if (!isOpen) return null
 
-  // Handle local photo file upload & conversion to Base64 Data URL
-  const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
+    // So picking the same file again after a failure still does something.
+    e.target.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      if (event.target?.result) {
-        const dataUrl = event.target.result as string
-        setCustomImage(dataUrl)
-        setImage(dataUrl)
-      }
-    }
-    reader.readAsDataURL(file)
-  }
-
-  const handleAllergenToggle = (allg: string) => {
-    setAllergens((prev) =>
-      prev.includes(allg) ? prev.filter((a) => a !== allg) : [...prev, allg]
+    setPhotoNote({ bad: false, text: 'Making the photo smaller...' })
+    const res = await shrinkPhoto(file)
+    if (!res.ok) return setPhotoNote({ bad: true, text: res.message })
+    setCustomImage(res.dataUrl)
+    setImage(res.dataUrl)
+    // Every uploaded photo is downloaded with the menu by every customer.
+    const others = getProducts().filter((p) => p.id !== initialProduct?.id && isUploadedPhoto(p.image)).length
+    setPhotoNote(
+      others >= 3
+        ? { bad: true, text: `Photo added. ${others} other items already use uploaded photos. More than a few make the website and tills slower, so use a ready-made photo where you can.` }
+        : { bad: false, text: 'Photo added. Save the item to use it.' },
     )
   }
 
@@ -174,62 +167,74 @@ export default function AdminProductModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) return
+    setError('')
+    if (!name.trim()) return setError('Give the item a name.')
 
-    const pricePence = Math.round(parseFloat(priceGbp || '0') * 100)
+    const pricePence = parsePounds(priceGbp)
+    if (pricePence === null) return setError('Website price: type an amount such as 6.45.')
     // Blank, or the same as the website, means one price everywhere.
-    const storePenceRaw = storePriceGbp.trim() === '' ? undefined : Math.round(parseFloat(storePriceGbp || '0') * 100)
-    const storePricePence = typeof storePenceRaw === 'number' && storePenceRaw >= 0 && storePenceRaw !== pricePence ? storePenceRaw : undefined
-    const finalImage = customImage.trim() || image
+    const storePenceRaw = storePriceGbp.trim() === '' ? undefined : parsePounds(storePriceGbp)
+    if (storePenceRaw === null) return setError('Till price: type an amount such as 5.95, or tap "Same".')
+    const storePricePence = storePenceRaw !== pricePence ? storePenceRaw : undefined
+    const costPricePence = costPriceGbp.trim() === '' ? undefined : parsePounds(costPriceGbp)
+    if (costPricePence === null) return setError('Cost price: type an amount such as 1.80, or leave it blank.')
 
-    const generatedId =
-      initialProduct?.id ||
-      name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '') ||
-      `prod-${Date.now()}`
+    // Other tills and the website may have changed this item while the form was open:
+    // everything the form does not edit comes from the item as it is now.
+    const base = initialProduct ? getProductById(initialProduct.id) ?? initialProduct : undefined
+    const id = base?.id ?? (idFromName(name) || `prod-${Date.now()}`)
+    if (!base && getProductById(id)) return setError(`"${getProductById(id)!.name}" is already on the menu. Use a different name, or edit that item.`)
 
-    const parsedFillings = baseFillingsInput
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
+    if (allergens.length === 0) {
+      if (!base) return setError('Tick the allergens in this item, or "None of the 14".')
+      if (!window.confirm(`No allergens are set for ${base.name}. Customers will be told to ask staff.\n\nSave it anyway?`)) return
+    }
 
-    const costPricePence = Math.round(parseFloat(costPriceGbp || '0') * 100)
+    const code = barcode.trim()
+    const sameBarcode = code ? getProducts().find((p) => p.id !== id && p.barcode === code) : undefined
+    if (sameBarcode && !window.confirm(`Barcode ${code} is already on ${sameBarcode.name}, so a scan may add the wrong item.\n\nSave it anyway?`)) return
 
     const productToSave: Product = {
-      id: generatedId,
+      ...(base ?? { model: null, video: null, sauces: true, available: true }),
+      id,
       name: name.trim(),
       category,
       price: pricePence,
       storePrice: storePricePence,
       size,
       description: description.trim(),
-      image: finalImage,
-      model: null,
-      video: null,
+      image: customImage.trim() || image,
       extras: selectedExtras,
-      sauces: initialProduct?.sauces ?? true,
       vegetarian,
-      glutenFree,
+      glutenFree: glutenFree && !listsGluten(allergens),
       halalFriendly,
       mealEligible,
-      baseToppings: parsedFillings,
-      available: initialProduct?.available ?? true,
-      calories,
-      protein,
-      carbs,
-      fat,
+      baseToppings: baseFillingsInput
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      ...(base?.tags ? { tags: base.tags.filter((t) => (vegetarian || !/vegetarian/i.test(t)) && (halalFriendly || !/halal/i.test(t))) } : {}),
+      calories: calories === '' ? undefined : calories,
+      protein: protein.trim() || undefined,
+      carbs: carbs.trim() || undefined,
+      fat: fat.trim() || undefined,
       allergens,
-      barcode: barcode.trim() || undefined,
+      barcode: code || undefined,
       costPrice: costPricePence,
       vatRate,
-      stockQuantity: Number(stockQuantity) || 0,
+      // An untouched count stays as it is now: sales keep changing it while the form is open.
+      stockQuantity: base && !stockTouched ? base.stockQuantity : stockQuantity,
       lowStockThreshold: Number(lowStockThreshold) || 5,
       channelVisibility,
     }
 
-    onSave(productToSave)
+    if (!onSave(productToSave)) {
+      return setError(
+        isUploadedPhoto(productToSave.image)
+          ? 'Could not save: the photo is too large or this device is out of storage. Pick a ready-made photo and try again.'
+          : 'Could not save: this device is out of storage.',
+      )
+    }
     onClose()
   }
 
@@ -467,6 +472,7 @@ export default function AdminProductModal({
                           type="number"
                           step="0.01"
                           min="0"
+                          placeholder="not set"
                           value={costPriceGbp}
                           onChange={(e) => setCostPriceGbp(e.target.value)}
                           className="w-full rounded-xl border border-white/20 bg-white/10 pl-6 pr-2.5 py-1.5 font-mono text-xs text-white focus:border-sky-400 focus:outline-none font-bold"
@@ -498,7 +504,10 @@ export default function AdminProductModal({
                         type="number"
                         min="0"
                         value={stockQuantity}
-                        onChange={(e) => setStockQuantity(parseInt(e.target.value) || 0)}
+                        onChange={(e) => {
+                          setStockTouched(true)
+                          setStockQuantity(Math.max(0, parseInt(e.target.value) || 0))
+                        }}
                         className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 font-mono text-xs text-white focus:border-sky-400 focus:outline-none font-bold"
                       />
                     </div>
@@ -603,15 +612,21 @@ export default function AdminProductModal({
                     ))}
                   </div>
 
+                  {photoNote && (
+                    <p role="status" className={`rounded-xl border px-3 py-2 text-xs font-bold ${photoNote.bad ? 'border-red-500/60 bg-red-950/50 text-red-100' : 'border-emerald-500/40 bg-emerald-950/50 text-emerald-200'}`}>
+                      {photoNote.text}
+                    </p>
+                  )}
+
                   {/* Custom Photo URL Input */}
                   <input
                     type="text"
-                    value={customImage}
+                    value={isUploadedPhoto(customImage) ? '' : customImage}
                     onChange={(e) => {
                       setCustomImage(e.target.value)
                       if (e.target.value.trim()) setImage(e.target.value.trim())
                     }}
-                    placeholder="Or paste custom photo URL (/assets/... or https://...)"
+                    placeholder={isUploadedPhoto(customImage) ? 'Using your uploaded photo. Paste a link to replace it.' : 'Or paste custom photo URL (/assets/... or https://...)'}
                     className="w-full rounded-xl border border-white/20 bg-white/10 px-3.5 py-1.5 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
                   />
                 </div>
@@ -622,7 +637,7 @@ export default function AdminProductModal({
                     🧀 Available Extra Topping Customization Options
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                    {SPUD_EXTRAS.map((extra) => (
+                    {toppings.map((extra) => (
                       <label key={extra.id} className="flex items-center gap-2 cursor-pointer text-[11px]">
                         <input
                           type="checkbox"
@@ -655,7 +670,9 @@ export default function AdminProductModal({
                       <label className="flex items-center gap-2 cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={glutenFree}
+                          checked={glutenFree && !listsGluten(allergens)}
+                          disabled={listsGluten(allergens)}
+                          title={listsGluten(allergens) ? 'This item lists gluten' : undefined}
                           onChange={(e) => setGlutenFree(e.target.checked)}
                           className="rounded accent-[#F5C044]"
                         />
@@ -692,7 +709,7 @@ export default function AdminProductModal({
                         <input
                           type="number"
                           value={calories}
-                          onChange={(e) => setCalories(parseInt(e.target.value, 10) || 0)}
+                          onChange={(e) => setCalories(e.target.value === '' ? '' : Math.max(0, parseInt(e.target.value, 10) || 0))}
                           className="w-full rounded-lg border border-white/20 bg-white/10 px-2 py-1 font-mono text-xs text-white"
                         />
                       </div>
@@ -730,24 +747,10 @@ export default function AdminProductModal({
                 {/* Allergens */}
                 <div>
                   <span className="block text-[11px] font-bold uppercase tracking-wider text-white/60 mb-1.5">
-                    Declared Allergens
+                    Allergens in this item {!initialProduct && '*'}
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {ALLERGEN_OPTIONS.map((allg) => (
-                      <button
-                        key={allg}
-                        type="button"
-                        onClick={() => handleAllergenToggle(allg)}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
-                          allergens.includes(allg)
-                            ? 'bg-rose-500/20 border border-rose-500 text-rose-300 font-black'
-                            : 'bg-white/5 border border-white/10 text-white/60 hover:text-white'
-                        }`}
-                      >
-                        {allg}
-                      </button>
-                    ))}
-                  </div>
+                  <AllergenPicker value={allergens} onChange={setAllergens} />
+                  {allergens.length === 0 && <p className="mt-1.5 text-[11px] text-[#F7CC63]">Nothing chosen yet. Customers are told to ask staff.</p>}
                 </div>
               </div>
 
@@ -766,7 +769,7 @@ export default function AdminProductModal({
                         cover
                       />
                       <span className="absolute top-2.5 right-2.5 rounded-full bg-[#F5C044] px-3 py-1 font-mono text-xs font-black text-ink shadow-md">
-                        {gbp(Math.round(parseFloat(priceGbp || '0') * 100))}
+                        {gbp(parsePounds(priceGbp) ?? 0)}
                       </span>
                     </div>
 
@@ -777,7 +780,7 @@ export default function AdminProductModal({
                         </span>
                         <div className="flex items-center gap-1">
                           {vegetarian && <span className="text-[10px]">🌱</span>}
-                          {glutenFree && <span className="text-[10px]">🌾</span>}
+                          {glutenFree && !listsGluten(allergens) && <span className="text-[10px]">🌾</span>}
                           {halalFriendly && <span className="text-[10px]">🌙</span>}
                         </div>
                       </div>
@@ -795,13 +798,20 @@ export default function AdminProductModal({
                     </div>
 
                     <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[10px] text-white/50 font-mono">
-                      <span>{calories} kcal</span>
-                      <span>P: {protein} &bull; C: {carbs} &bull; F: {fat}</span>
+                      <span>{calories === '' ? 'No nutrition shown' : `${calories} kcal`}</span>
+                      {(protein || carbs || fat) && (
+                        <span>P: {protein || '-'} &bull; C: {carbs || '-'} &bull; F: {fat || '-'}</span>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-3 pt-2">
+                  {error && (
+                    <p role="alert" className="rounded-xl border-2 border-red-500 bg-red-950/60 px-3 py-2 text-xs font-bold text-red-100">
+                      {error}
+                    </p>
+                  )}
                   <button
                     type="submit"
                     className="w-full rounded-2xl bg-[#F5C044] py-3.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition"

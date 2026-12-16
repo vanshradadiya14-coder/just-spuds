@@ -17,6 +17,7 @@ console.log('  JUST SPUDS AYLESBURY - UNIVERSAL POS TERMINAL')
 console.log('===================================================')
 console.log(`Operating System: ${platform()}`)
 console.log(`Connecting to: ${TARGET_URL}`)
+console.log('Close every browser window first, or receipts will open a print window.')
 
 const os = platform()
 
@@ -42,6 +43,9 @@ function fallbackOpen() {
 
 const flags = [
   `--app=${TARGET_URL}`,
+  // Receipts and kitchen tickets print straight away, no print window.
+  '--kiosk-printing',
+  '--disable-popup-blocking',
   '--start-maximized',
   '--disable-pinch',
   '--overscroll-history-navigation=0',

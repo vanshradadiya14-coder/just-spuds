@@ -294,6 +294,9 @@ export default function TerminalSoftwareEnrollmentModal({
               <p className="text-xs text-slate-300">
                 Download a pre-configured 1-click startup shortcut for Windows, macOS, or Linux kiosks:
               </p>
+              <p className="rounded-xl border border-[#F5C044]/40 bg-[#D9A430]/15 p-2.5 text-xs font-bold text-[#F7CC63]">
+                Close all Edge (or Chrome) windows before you start it. If one is still open, every receipt asks which printer to use.
+              </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button

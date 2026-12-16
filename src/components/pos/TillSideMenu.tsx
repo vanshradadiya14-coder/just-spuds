@@ -23,6 +23,7 @@ export type SideMenuAction =
   | 'timeclock'
   | 'cfd'
   | 'settings'
+  | 'setup'
   | 'shortcuts'
   | 'lock'
 
@@ -96,13 +97,15 @@ export default function TillSideMenu({
         { action: 'stock', icon: '📦', label: 'Stock & sold out' },
         { action: 'timeclock', icon: '⏱️', label: 'Clock in / out' },
         { action: 'cfd', icon: '📺', label: 'Customer display' },
+        { action: 'setup', icon: '🖥️', label: 'Till setup', hint: 'Main till, Windows shortcut' },
         { action: 'shortcuts', icon: '⌨️', label: 'Keyboard shortcuts' },
       ],
     },
   ]
 
-  const syncLine =
-    !sync || sync.state === 'off'
+  const syncLine = sync?.unpaired
+    ? 'This device is not paired. Orders are kept here until a manager pairs it again.'
+    : !sync || sync.state === 'off'
       ? 'This device only'
       : sync.state === 'offline'
       ? `Offline${sync.pending ? ` — ${sync.pending} waiting` : ''}`

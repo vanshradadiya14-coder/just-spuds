@@ -21,7 +21,7 @@ interface CustomerLookupModalProps {
 const PLACEHOLDER_PHONES = new Set(['01296 423456'])
 
 /** Everyone who has ordered before, keyed by phone, newest order first. */
-function buildDirectory(): AttachedCustomer[] {
+export function buildDirectory(): AttachedCustomer[] {
   const byPhone = new Map<string, AttachedCustomer>()
   for (const o of getStoredOrders()) {
     const phone = (o.customer.phone || '').replace(/\s+/g, ' ').trim()
@@ -55,7 +55,7 @@ export default function CustomerLookupModal({ onClose, onAttach }: CustomerLooku
   const canCreate = digits.length >= 10 && newName.trim().length > 1
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 bg-black/85 backdrop-blur-md" role="dialog" aria-modal="true" aria-label="Attach customer">
       <div className="w-full max-w-md rounded-3xl border border-white/20 bg-[#0E291E] p-5 shadow-2xl space-y-3 text-white font-body">
         <div className="flex items-center justify-between border-b border-white/10 pb-2">
           <h3 className="font-bold text-sm text-white">👤 Attach Customer</h3>

@@ -19,7 +19,7 @@ export default function OnlineOrderingPausedModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[100] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 sm:p-6" role="dialog" aria-modal="true">
+      <div className="fixed inset-0 z-[100] flex items-center [align-items:safe_center] justify-center overflow-y-auto p-4 sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
         {/* Backdrop */}
         <motion.div
           initial={{ opacity: 0 }}
@@ -94,7 +94,7 @@ export default function OnlineOrderingPausedModal({
                 <span>{getOpeningHours().week}</span>
               </div>
               <a
-                href="tel:01296423456"
+                href={getBusinessDetails().phoneHref}
                 className="font-bold text-[#1D5C3E] hover:text-[#0E291E] transition flex items-center gap-1"
               >
                 <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">

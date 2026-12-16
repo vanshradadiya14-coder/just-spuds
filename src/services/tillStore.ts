@@ -12,7 +12,8 @@
 import { kickCashDrawer, setTouchSoundsEnabled } from './printerBridge'
 import { setAlertSoundsEnabled } from './alertSoundBus'
 import { logAuditEvent } from './auditStore'
-import { markRecordChanged, registerEpochHandler, registerRecords } from './cloudSync'
+import { markRecordChanged, pendingRecordIds, registerEpochHandler, registerRecords, registerUnpairedHandler } from './cloudSync'
+import { registerSpaceSaver, setItemMakingRoom } from './sync/storageSpace'
 import type { EndOfDayReport } from './endOfDayReport'
 
 export interface CashDenominations {
@@ -186,6 +187,10 @@ export interface PersistentTillTicket {
   tipPence: number
   selectedLineId?: string | null
   updatedAt: string
+  /** Customer looked up for this ticket. Optional: tickets saved by older versions do not have it. */
+  attachedCustomer?: { name: string; phone: string; email?: string; visits: number; lifetimeSpendPence: number; lastOrderAt?: string; lastItems?: string }
+  /** When a phone order will be collected (ISO). Empty = as soon as possible. */
+  collectAt?: string
 }
 
 export function getActiveTillTicket(): PersistentTillTicket | null {
@@ -202,7 +207,7 @@ export function saveActiveTillTicket(ticket: PersistentTillTicket | null): void 
   if (typeof window === 'undefined') return
   try {
     if (ticket && ticket.cartLines && ticket.cartLines.length > 0) {
-      localStorage.setItem(STORAGE_ACTIVE_TILL_TICKET, JSON.stringify(ticket))
+      setItemMakingRoom(STORAGE_ACTIVE_TILL_TICKET, JSON.stringify(ticket))
     } else {
       localStorage.removeItem(STORAGE_ACTIVE_TILL_TICKET)
     }
@@ -301,23 +306,61 @@ function applySoundSettings() {
   setAlertSoundsEnabled(tillSettings.soundAlerts)
 }
 
+/**
+ * Never throws: by now the money is already counted in this shift, so an error
+ * would stop the sale half-way and the cashier would ring it up twice. If
+ * storage is full the shift carries on in memory (and still uploads) while the
+ * till shows a warning (see sync/storageSpace).
+ */
 function saveActiveShift() {
   if (typeof window === 'undefined') return
+  let stored = true
   if (activeShift) {
     activeShift.updatedAt = new Date().toISOString()
-    localStorage.setItem(STORAGE_ACTIVE_SHIFT, JSON.stringify(activeShift))
+    stored = setItemMakingRoom(STORAGE_ACTIVE_SHIFT, JSON.stringify(activeShift))
     markRecordChanged('shifts', activeShift.id)
   } else {
     localStorage.removeItem(STORAGE_ACTIVE_SHIFT)
   }
-  channel?.postMessage({ type: 'SHIFT_UPDATED' })
+  // Other tabs re-read storage, so only tell them about what is really there.
+  if (stored) channel?.postMessage({ type: 'SHIFT_UPDATED' })
   notifyShift()
 }
 
-function savePastShifts() {
-  if (typeof window === 'undefined') return
-  localStorage.setItem(STORAGE_PAST_SHIFTS, JSON.stringify(pastShifts))
-  if (pastShifts[0]) markRecordChanged('shifts', pastShifts[0].id)
+const SHIFTS_KEPT = 120
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * A closed shift's sale-by-sale log is only needed to build its end-of-day
+ * report. Once that is frozen and uploaded, keep the report, the totals and the
+ * other drawer movements, and drop the log: it is most of the shift's size.
+ */
+function slimShift(s: TillShift, unsent: Set<string>, olderThanMs: number): TillShift {
+  if (s.status !== 'closed' || !s.report || unsent.has(s.id)) return s
+  if (Date.now() - new Date(s.closedAt || s.openedAt).getTime() < olderThanMs) return s
+  if (!s.sales && !s.movements?.some((m) => m.type === 'sale_cash')) return s
+  const { sales: _log, ...rest } = s
+  return { ...rest, movements: (s.movements || []).filter((m) => m.type !== 'sale_cash') }
+}
+
+/** Newest first. Shifts the server does not have yet are never dropped. */
+function tidyShifts(list: TillShift[], keep = SHIFTS_KEPT, olderThanMs = 3 * DAY_MS): TillShift[] {
+  const unsent = pendingRecordIds('shifts')
+  return [...list]
+    .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
+    .filter((s, i) => i < keep || s.status === 'open' || unsent.has(s.id))
+    .map((s) => slimShift(s, unsent, olderThanMs))
+}
+
+/** This till's own end-of-day reports are never dropped; old ones are slimmed, so they stay small. */
+const ownShiftsKept = () => Infinity
+
+function savePastShifts(changedId: string): boolean {
+  if (typeof window === 'undefined') return true
+  pastShifts = tidyShifts(pastShifts, ownShiftsKept())
+  if (!setItemMakingRoom(STORAGE_PAST_SHIFTS, JSON.stringify(pastShifts))) return false
+  markRecordChanged('shifts', changedId)
+  return true
 }
 
 function readRemoteShifts(): TillShift[] {
@@ -371,6 +414,81 @@ export function getPastZReports(): TillShift[] {
   return [...byId.values()].sort((a, b) => (b.closedAt || b.openedAt).localeCompare(a.closedAt || a.openedAt))
 }
 
+/**
+ * Every shift this device knows: its own open and closed ones and the other
+ * tills'. Pass it to buildEndOfDayReport as `otherShifts`.
+ */
+export function getAllShifts(): TillShift[] {
+  const byId = new Map<string, TillShift>(readRemoteShifts().map((s) => [s.id, s]))
+  pastShifts.forEach((s) => byId.set(s.id, s))
+  if (activeShift) byId.set(activeShift.id, { ...activeShift })
+  return [...byId.values()]
+}
+
+export interface OpenShiftLive {
+  shift: TillShift
+  /** The shift open on this very device (its figures are live, not synced). */
+  isThisDevice: boolean
+  /** Taken so far: cash + card + links - refunds (pence). */
+  takings: number
+  /** Minutes since the till last sent anything. An offline till stops updating. */
+  syncedMinsAgo: number
+  /** Nothing heard for 24 hours: probably never closed. */
+  stale: boolean
+}
+
+/** The tills that are open now, for the owner's phone. Refresh on subscribeShift and once a minute. */
+export function getOpenShiftsLive(now: number = Date.now()): OpenShiftLive[] {
+  return getAllShifts()
+    .filter((s) => s.status === 'open')
+    .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
+    .map((shift) => {
+      const isThisDevice = shift.id === activeShift?.id
+      const syncedMinsAgo = isThisDevice ? 0 : Math.max(0, Math.floor((now - new Date(shift.updatedAt || shift.openedAt).getTime()) / 60000))
+      return {
+        shift,
+        isThisDevice,
+        takings: (shift.cashSalesTotal || 0) + (shift.cardSalesTotal || 0) + (shift.otherTenderTotal || 0) - (shift.refundsTotal || 0),
+        syncedMinsAgo,
+        stale: syncedMinsAgo >= 24 * 60,
+      }
+    })
+}
+
+/**
+ * The till's own record of a sale, on any shift this device knows. Undefined =
+ * this money never went through a till (paid to a driver, or marked paid by hand).
+ */
+export function findTillSale(order: { id: string; shortId: string }): TillSaleRecord | undefined {
+  for (const s of getAllShifts()) {
+    const sale = s.sales?.find((x) => x.orderId === order.id || x.shortId === order.shortId)
+    if (sale) return sale
+  }
+  return undefined
+}
+
+/** Was a till open then whose sale-by-sale log is gone (old shifts keep only their report)? */
+export function wasTillOpenWithoutLog(atIso: string | undefined): boolean {
+  if (!atIso) return false
+  const at = new Date(atIso).getTime()
+  return getAllShifts().some(
+    (s) => s.status === 'closed' && !Array.isArray(s.sales) && at >= new Date(s.openedAt).getTime() && at <= new Date(s.closedAt || s.openedAt).getTime(),
+  )
+}
+
+/** Refunds already recorded for an order on any till, by how the money went back. */
+export function getRecordedRefunds(shortId: string): { cash: number; card: number } {
+  const out = { cash: 0, card: 0 }
+  getAllShifts().forEach((s) =>
+    (s.movements || []).forEach((m) => {
+      if (m.orderId !== shortId) return
+      if (m.type === 'refund_cash') out.cash += m.amount
+      else if (m.type === 'refund_card') out.card += m.amount
+    }),
+  )
+  return out
+}
+
 export function getTillSettings(): TillSettings {
   return { ...tillSettings }
 }
@@ -379,7 +497,7 @@ export function updateTillSettings(patch: Partial<TillSettings>, actor = 'Manage
   const changed = (Object.keys(patch) as (keyof TillSettings)[]).filter((k) => tillSettings[k] !== patch[k])
   tillSettings = { ...tillSettings, ...patch }
   if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_TILL_SETTINGS, JSON.stringify(tillSettings))
+    setItemMakingRoom(STORAGE_TILL_SETTINGS, JSON.stringify(tillSettings))
   }
   applySoundSettings()
   channel?.postMessage({ type: 'SETTINGS_UPDATED' })
@@ -427,7 +545,8 @@ export function calculateDenominationsTotal(d: CashDenominations): number {
  * Open Register Shift with starting float
  */
 export function openTillShift(openedBy: string, startingFloatPence: number): TillShift {
-  const shiftNumber = pastShifts.length + 1
+  // Not a count: old shifts are dropped from this device, and numbers must not repeat.
+  const shiftNumber = Math.max(0, ...pastShifts.map((s) => s.shiftNumber || 0)) + 1
   const newShift: TillShift = {
     id: `shift-${Date.now()}`,
     shiftNumber,
@@ -569,12 +688,15 @@ export function recordTillVoid(params: Omit<TillVoidRecord, 'id' | 'at'>) {
 
 /**
  * Record a refund given during the shift. Cash comes out of the drawer, so the
- * expected cash drops; card refunds only show on the report.
+ * expected cash drops; card refunds only show on the report. Returns the till it
+ * was recorded on, or null when no till is open on this device: then nothing was
+ * recorded, and the caller must say so.
  */
-export function recordTillRefund(params: { orderId: string; amountPence: number; method: string; staffName: string; reason: string }) {
-  if (!activeShift || activeShift.status !== 'open') return
+export function recordTillRefund(params: { orderId: string; amountPence: number; method: string; staffName: string; reason: string }): { shiftId: string; tillName: string } | null {
+  if (!activeShift || activeShift.status !== 'open') return null
+  const till = { shiftId: activeShift.id, tillName: activeShift.tillName || DEFAULT_SETTINGS.tillName }
   const amount = Math.max(0, Math.round(params.amountPence))
-  if (amount === 0) return
+  if (amount === 0) return till
   const isCash = params.method === 'cash' || params.method === 'in_store'
   activeShift.refundsTotal = (activeShift.refundsTotal || 0) + amount
   if (isCash) {
@@ -591,13 +713,18 @@ export function recordTillRefund(params: { orderId: string; amountPence: number;
     orderId: params.orderId,
   })
   saveActiveShift()
+  return till
 }
 
 /**
- * Record an online order that arrived during the shift
+ * Record an online order that arrived during the shift. One placed before the
+ * last shift closed (an old order downloaded again) belongs to that earlier day;
+ * one placed while the till was closed counts here.
  */
-export function recordOnlineOrderInShift(orderId: string, totalPence: number) {
+export function recordOnlineOrderInShift(orderId: string, totalPence: number, placedAt?: string) {
   if (!activeShift || activeShift.status !== 'open') return
+  const lastClosed = Math.max(0, ...pastShifts.map((s) => (s.closedAt ? new Date(s.closedAt).getTime() : 0)))
+  if (placedAt && new Date(placedAt).getTime() < (lastClosed || new Date(activeShift.openedAt).getTime())) return
   const seen = activeShift.onlineOrderIds || []
   if (seen.includes(orderId)) return
   activeShift.onlineOrderIds = [...seen, orderId]
@@ -675,7 +802,8 @@ export function recordCashFloatAdjustment(
 }
 
 /**
- * Close Shift and generate End of Day Z-Report
+ * Close Shift and generate End of Day Z-Report. Throws, with the shift still
+ * open, when the closed shift could not be saved on this device.
  */
 export function closeTillShift(
   closedBy: string,
@@ -737,8 +865,12 @@ export function closeTillShift(
 
   // Save to past shifts
   closedShift.updatedAt = new Date().toISOString()
+  const before = pastShifts
   pastShifts = [closedShift, ...pastShifts]
-  savePastShifts()
+  if (!savePastShifts(closedShift.id)) {
+    pastShifts = before
+    throw new Error('The till was not closed: this device has run out of storage space. Nothing is lost. Ask a manager for help, then close it again.')
+  }
 
   // Reset active shift
   activeShift = null
@@ -766,21 +898,34 @@ if (typeof window !== 'undefined') {
     get: (id) => (activeShift?.id === id ? activeShift : pastShifts.find((s) => s.id === id)),
     apply: (items) => {
       const ownIds = new Set([...(activeShift ? [activeShift.id] : []), ...pastShifts.map((s) => s.id)])
-      const remote = new Map(readRemoteShifts().map((s) => [s.id, s]))
-      let changed = false
+      const before = readRemoteShifts()
+      const remote = new Map(before.map((s) => [s.id, s]))
       ;(items as TillShift[]).forEach((s) => {
         if (!s || !s.id || ownIds.has(s.id)) return
         const prev = remote.get(s.id)
-        if (!prev || (s.updatedAt || '') >= (prev.updatedAt || '')) {
-          remote.set(s.id, s)
-          changed = true
-        }
+        if (!prev || (s.updatedAt || '') >= (prev.updatedAt || '')) remote.set(s.id, s)
       })
-      if (!changed) return
-      localStorage.setItem(STORAGE_REMOTE_SHIFTS, JSON.stringify([...remote.values()].slice(-200)))
+      // Slimmed before comparing: every sync brings the same old shifts again in full.
+      const next = JSON.stringify(tidyShifts([...remote.values()]))
+      if (next === JSON.stringify(before)) return
+      setItemMakingRoom(STORAGE_REMOTE_SHIFTS, next)
       channel?.postMessage({ type: 'SHIFT_UPDATED' })
       notifyShift()
     },
+  })
+
+  // Storage is full: slim down what is stored (never the shift that is open now).
+  registerSpaceSaver((level) => {
+    const olderThan = level === 0 ? 3 * DAY_MS : DAY_MS
+    const keepRemote = level === 0 ? SHIFTS_KEPT : 30
+    const raw = localStorage.getItem(STORAGE_PAST_SHIFTS)
+    if (raw) localStorage.setItem(STORAGE_PAST_SHIFTS, JSON.stringify(tidyShifts(JSON.parse(raw), ownShiftsKept(), olderThan)))
+    localStorage.setItem(STORAGE_REMOTE_SHIFTS, JSON.stringify(tidyShifts(readRemoteShifts(), keepRemote, olderThan)))
+  })
+
+  registerUnpairedHandler(() => {
+    localStorage.removeItem(STORAGE_REMOTE_SHIFTS)
+    notifyShift()
   })
 
   // "Start trading fresh": pre-launch shifts disappear from every device.

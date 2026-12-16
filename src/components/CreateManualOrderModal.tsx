@@ -1,6 +1,15 @@
-import { useState } from 'react'
-import { getProducts, getSauces } from '../services/menuStore'
-import { createManualCounterOrder, type Order, type OrderSource, type PaymentMethod } from '../services/orderStore'
+import { useEffect, useState } from 'react'
+import { getInStoreProducts, getSauces, isProductSoldOut } from '../services/menuStore'
+import {
+  createManualCounterOrder,
+  getMenuStockOverrides,
+  isOptionSoldOut,
+  soldOutOptions,
+  subscribeStock,
+  type ManualCounterOrderParams,
+  type Order,
+  type OrderSource,
+} from '../services/orderStore'
 import { deliveryCharges } from '../services/deliverySettingsStore'
 import { extrasFor, FRESH_SALAD_OPTIONS, isSpudLike, MEAL_DEAL, sellPrice, type Product } from '../data/menu'
 import { gbp, cx } from '../utils/format'
@@ -14,13 +23,28 @@ interface CreateManualOrderModalProps {
   onOrderCreated?: (newOrder: Order) => void
 }
 
-export default function CreateManualOrderModal({
-  isOpen,
+type PayChoice = 'till' | 'driver_cash' | 'driver_card' | 'free'
+
+const PAY_CHOICES: Record<PayChoice, { label: string } & Pick<ManualCounterOrderParams, 'paymentMethod' | 'paymentStatus'>> = {
+  till: { label: 'Customer pays at the till', paymentMethod: 'in_store', paymentStatus: 'pending_store' },
+  driver_cash: { label: 'Driver collects cash', paymentMethod: 'cash', paymentStatus: 'pending_delivery' },
+  driver_card: { label: 'Driver collects by card', paymentMethod: 'driver_device', paymentStatus: 'pending_delivery' },
+  free: { label: 'Free, no charge', paymentMethod: 'complimentary', paymentStatus: 'paid' },
+}
+
+/** The form only exists while it is open, so the next order never starts with the last customer's details and food. */
+export default function CreateManualOrderModal({ isOpen, ...props }: CreateManualOrderModalProps) {
+  return isOpen ? <ManualOrderForm {...props} /> : null
+}
+
+function ManualOrderForm({
   onClose,
   currentActorName = 'Store Manager',
   onOrderCreated,
-}: CreateManualOrderModalProps) {
-  const products: Product[] = getProducts()
+}: Omit<CreateManualOrderModalProps, 'isOpen'>) {
+  const products: Product[] = getInStoreProducts()
+  const [stock, setStock] = useState<Record<string, boolean>>(() => getMenuStockOverrides())
+  useEffect(() => subscribeStock(setStock), [])
 
   const [customerName, setCustomerName] = useState('')
   const [customerPhone, setCustomerPhone] = useState('')
@@ -28,12 +52,11 @@ export default function CreateManualOrderModal({
   const [fulfilment, setFulfilment] = useState<'pickup' | 'delivery'>('pickup')
   const [streetAddress, setStreetAddress] = useState('')
   const [postcode, setPostcode] = useState('HP20')
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('in_store')
-  const [paymentStatus, setPaymentStatus] = useState<'paid' | 'pending_store' | 'pending_delivery'>('pending_store')
+  const [pay, setPay] = useState<PayChoice>('till')
   const [notes, setNotes] = useState('')
 
   // Order lines
-  const [selectedProductId, setSelectedProductId] = useState<string>(products[0]?.id || '')
+  const [selectedProductId, setSelectedProductId] = useState<string>(() => (products.find((p) => !isProductSoldOut(p, stock)) || products[0])?.id || '')
   const [selectedQty, setSelectedQty] = useState<number>(1)
   const [selectedExtras, setSelectedExtras] = useState<string[]>([])
   const [selectedSalads, setSelectedSalads] = useState<string[]>([])
@@ -44,10 +67,10 @@ export default function CreateManualOrderModal({
   const [orderLines, setOrderLines] = useState<CartLine[]>([])
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-
-  if (!isOpen) return null
+  const [confirmClose, setConfirmClose] = useState(false)
 
   const activeProd = products.find((p) => p.id === selectedProductId)
+  const payChoices: PayChoice[] = fulfilment === 'delivery' ? ['driver_card', 'driver_cash', 'till', 'free'] : ['till', 'free']
   const availableExtras = activeProd ? extrasFor(activeProd) : []
   const availableSauces = activeProd?.sauces ? getSauces() : []
   const hasSalads = activeProd ? isSpudLike(activeProd.category) || ['WRAPS', 'RICE_BOXES', 'BAGUETTES', 'PANINIS', 'SALADS'].includes(activeProd.category) : false
@@ -55,8 +78,18 @@ export default function CreateManualOrderModal({
   const toggleItem = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
   const handleAddLine = () => {
-    const prod = products.find((p) => p.id === selectedProductId)
+    const prod = getInStoreProducts().find((p) => p.id === selectedProductId)
     if (!prod) return
+    setErrorMessage(null)
+    const now = getMenuStockOverrides()
+    const gone = [
+      ...(isProductSoldOut(prod, now) ? [prod.name] : []),
+      ...soldOutOptions([{ extras: selectedExtras, sauces: selectedSauces, salads: selectedSalads }], now),
+    ]
+    if (gone.length > 0) {
+      setErrorMessage(`Sold out: ${gone.join(', ')}.`)
+      return
+    }
 
     // Staff are ringing this up at the shop, so it is charged at counter prices.
     const basePrice = sellPrice(prod, 'store')
@@ -94,7 +127,15 @@ export default function CreateManualOrderModal({
   const subtotal = orderLines.reduce((acc, l) => acc + getLineTotal(l), 0)
   // What the order will actually be charged (the same rule the website uses).
   const { deliveryFee, serviceFee } = deliveryCharges(subtotal, fulfilment, orderLines.length > 0)
-  const total = subtotal + deliveryFee + serviceFee
+  const fullPrice = subtotal + deliveryFee + serviceFee
+  // Nobody pays for a free order, so it must be worth £0 and not count as takings.
+  const discount = pay === 'free' ? fullPrice : 0
+  const total = fullPrice - discount
+
+  const handleClose = () => {
+    if (orderLines.length > 0) setConfirmClose(true)
+    else onClose()
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -114,13 +155,14 @@ export default function CreateManualOrderModal({
       const newOrder = createManualCounterOrder(
         {
           customerName: customerName.trim() || 'Counter Customer',
-          customerPhone: customerPhone.trim() || '01296 423456',
+          customerPhone: customerPhone.trim(),
           fulfilment,
           streetAddress: fulfilment === 'delivery' ? streetAddress.trim() : undefined,
           postcode: fulfilment === 'delivery' ? postcode.trim() : undefined,
           lines: orderLines,
-          paymentMethod,
-          paymentStatus,
+          paymentMethod: PAY_CHOICES[pay].paymentMethod,
+          paymentStatus: PAY_CHOICES[pay].paymentStatus,
+          discount,
           notes: notes.trim() || undefined,
           source,
         },
@@ -147,24 +189,18 @@ export default function CreateManualOrderModal({
               </h2>
             </div>
             <p className="font-body text-xs text-white/60 mt-1">
-              Directly enter walk-in or telephone orders into the kitchen KDS queue.
+              Goes straight to the kitchen screen.
             </p>
           </div>
 
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-xl border border-white/10 bg-white/5 p-2 text-white/60 hover:text-white hover:bg-white/10 text-sm"
+            onClick={handleClose}
+            className="min-h-[44px] shrink-0 rounded-xl border border-white/10 bg-white/5 px-3 text-white/60 hover:text-white hover:bg-white/10 text-sm"
           >
             ✕ Close
           </button>
         </div>
-
-        {errorMessage && (
-          <div className="rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-xs text-red-300 font-bold">
-            ⚠️ {errorMessage}
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="space-y-6 text-xs">
           {/* CHANNEL & FULFILMENT TOGGLE */}
@@ -210,8 +246,7 @@ export default function CreateManualOrderModal({
                   type="button"
                   onClick={() => {
                     setFulfilment('pickup')
-                    setPaymentMethod('in_store')
-                    setPaymentStatus('pending_store')
+                    setPay('till')
                   }}
                   className={cx(
                     'rounded-xl py-2.5 px-3 font-bold text-center border transition flex items-center justify-center gap-1.5',
@@ -226,8 +261,7 @@ export default function CreateManualOrderModal({
                   type="button"
                   onClick={() => {
                     setFulfilment('delivery')
-                    setPaymentMethod('driver_device')
-                    setPaymentStatus('pending_delivery')
+                    setPay('driver_card')
                   }}
                   className={cx(
                     'rounded-xl py-2.5 px-3 font-bold text-center border transition flex items-center justify-center gap-1.5',
@@ -259,11 +293,11 @@ export default function CreateManualOrderModal({
             </div>
             <div>
               <label className="block text-[11px] uppercase tracking-wider font-bold text-white/70 mb-1">
-                Customer Phone
+                Customer Phone{fulfilment === 'pickup' && ' (if they give one)'}
               </label>
               <input
                 type="tel"
-                required
+                required={fulfilment === 'delivery'}
                 placeholder="07700 900123"
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
@@ -321,11 +355,14 @@ export default function CreateManualOrderModal({
                 }}
                 className="flex-1 rounded-xl border border-white/20 bg-[#163829] px-3 py-2 text-xs text-white focus:border-[#F5C044] focus:outline-none"
               >
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({gbp(sellPrice(p, 'store'))})
-                  </option>
-                ))}
+                {products.map((p) => {
+                  const soldOut = isProductSoldOut(p, stock)
+                  return (
+                    <option key={p.id} value={p.id} disabled={soldOut}>
+                      {p.name} ({soldOut ? 'sold out' : gbp(sellPrice(p, 'store'))})
+                    </option>
+                  )
+                })}
               </select>
 
               <div className="flex items-center gap-2">
@@ -365,17 +402,19 @@ export default function CreateManualOrderModal({
                 <div className="flex flex-wrap gap-1.5">
                   {availableExtras.map((ext) => {
                     const active = selectedExtras.includes(ext.id)
+                    const soldOut = isOptionSoldOut('extra', ext.id, stock)
                     return (
                       <button
                         key={ext.id}
                         type="button"
+                        disabled={soldOut && !active}
                         onClick={() => setSelectedExtras((prev) => toggleItem(prev, ext.id))}
                         className={cx(
-                          'rounded-lg border px-2 py-1 text-[10px] font-bold transition',
+                          'min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-40',
                           active ? 'border-[#F7CC63] bg-[#F5C044] text-ink font-black' : 'border-white/10 bg-white/5 text-white/70 hover:text-white'
                         )}
                       >
-                        {active ? '✓ ' : '+ '}{ext.label} ({gbp(ext.price)})
+                        {active ? '✓ ' : '+ '}{ext.label} ({soldOut ? 'sold out' : gbp(ext.price)})
                       </button>
                     )
                   })}
@@ -389,17 +428,19 @@ export default function CreateManualOrderModal({
                 <div className="flex flex-wrap gap-1.5">
                   {FRESH_SALAD_OPTIONS.map((sal) => {
                     const active = selectedSalads.includes(sal.id)
+                    const soldOut = isOptionSoldOut('salad', sal.id, stock)
                     return (
                       <button
                         key={sal.id}
                         type="button"
+                        disabled={soldOut && !active}
                         onClick={() => setSelectedSalads((prev) => toggleItem(prev, sal.id))}
                         className={cx(
-                          'rounded-lg border px-2 py-1 text-[10px] font-bold transition',
+                          'min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-40',
                           active ? 'border-emerald-400 bg-emerald-500 text-ink font-black' : 'border-white/10 bg-white/5 text-white/70 hover:text-white'
                         )}
                       >
-                        {active ? '✓ ' : '+ '}{sal.label}
+                        {active ? '✓ ' : '+ '}{sal.label}{soldOut && ' (sold out)'}
                       </button>
                     )
                   })}
@@ -413,17 +454,19 @@ export default function CreateManualOrderModal({
                 <div className="flex flex-wrap gap-1.5">
                   {availableSauces.map((sau) => {
                     const active = selectedSauces.includes(sau.id)
+                    const soldOut = isOptionSoldOut('sauce', sau.id, stock)
                     return (
                       <button
                         key={sau.id}
                         type="button"
+                        disabled={soldOut && !active}
                         onClick={() => setSelectedSauces((prev) => toggleItem(prev, sau.id))}
                         className={cx(
-                          'rounded-lg border px-2 py-1 text-[10px] font-bold transition',
+                          'min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-40',
                           active ? 'border-[#F7CC63] bg-[#F5C044] text-ink font-black' : 'border-white/10 bg-white/5 text-white/70 hover:text-white'
                         )}
                       >
-                        {active ? '✓ ' : '+ '}{sau.label}
+                        {active ? '✓ ' : '+ '}{sau.label}{soldOut && ' (sold out)'}
                       </button>
                     )
                   })}
@@ -486,57 +529,34 @@ export default function CreateManualOrderModal({
             )}
           </div>
 
-          {/* PAYMENT OPTIONS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-[11px] uppercase tracking-wider font-bold text-white/70 mb-1">
-                Payment Method
-              </label>
-              <select
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                className="w-full rounded-xl border border-white/20 bg-[#163829] px-3 py-2.5 text-xs text-white focus:border-[#F5C044] focus:outline-none"
-              >
-                <option value="in_store">In-Store Counter Card Machine</option>
-                <option value="driver_device">Driver Mobile Card Terminal Device</option>
-                <option value="cash">Cash (Till / Doorstep)</option>
-                <option value="card">Card Terminal / Manual</option>
-                <option value="complimentary">Complimentary / Free Meal</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] uppercase tracking-wider font-bold text-white/70 mb-1">
-                Payment Status
-              </label>
-              <div className="grid grid-cols-2 gap-2">
+          {/* PAYMENT: money at the counter only counts when the till takes it */}
+          <fieldset>
+            <legend className="block text-[11px] uppercase tracking-wider font-bold text-white/70 mb-1">
+              Payment
+            </legend>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {payChoices.map((id) => (
                 <button
+                  key={id}
                   type="button"
-                  onClick={() => setPaymentStatus('paid')}
+                  onClick={() => setPay(id)}
+                  aria-pressed={pay === id}
                   className={cx(
-                    'rounded-xl py-2 px-3 font-bold text-center border transition',
-                    paymentStatus === 'paid'
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-black'
-                      : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
+                    'min-h-[48px] rounded-xl px-3 py-2 text-left font-bold border transition',
+                    pay === id ? 'bg-[#F5C044] text-ink border-[#F7CC63] font-black' : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
                   )}
                 >
-                  PAID
+                  {pay === id && '✓ '}
+                  {PAY_CHOICES[id].label}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentStatus(fulfilment === 'delivery' ? 'pending_delivery' : 'pending_store')}
-                  className={cx(
-                    'rounded-xl py-2 px-3 font-bold text-center border transition',
-                    paymentStatus !== 'paid'
-                      ? 'bg-[#F5C044] text-ink border-[#F7CC63] font-black'
-                      : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10'
-                  )}
-                >
-                  UNPAID / DUE
-                </button>
-              </div>
+              ))}
             </div>
-          </div>
+            {pay === 'till' && (
+              <p className="mt-2 text-xs text-[#F7CC63]">
+                {fulfilment === 'delivery' ? 'Take the payment before it goes out: on the till, Orders > Open.' : 'The order waits on the till under Orders > Open.'}
+              </p>
+            )}
+          </fieldset>
 
           {/* KITCHEN NOTES */}
           <div>
@@ -552,17 +572,36 @@ export default function CreateManualOrderModal({
             />
           </div>
 
+          {/* Next to the button, so it is seen without scrolling up. */}
+          {errorMessage && (
+            <div role="alert" className="rounded-xl border border-red-400 bg-red-950/60 p-3 text-sm font-bold text-red-100">
+              {errorMessage}
+            </div>
+          )}
+
+          {confirmClose && (
+            <div role="alertdialog" aria-label="Discard this order?" className="flex flex-wrap items-center gap-3 rounded-xl border border-[#F5C044]/50 bg-[#163829] p-3">
+              <p className="min-w-0 flex-1 text-sm font-bold text-white">Discard this order? It has not been sent.</p>
+              <button type="button" onClick={() => setConfirmClose(false)} className="min-h-[44px] rounded-xl bg-[#F5C044] px-4 font-black text-ink hover:bg-[#F7CC63]">
+                Keep editing
+              </button>
+              <button type="button" onClick={onClose} className="min-h-[44px] rounded-xl border border-red-400/60 bg-red-950/40 px-4 font-bold text-red-100 hover:bg-red-900/60">
+                Discard
+              </button>
+            </div>
+          )}
+
           {/* TOTAL & SUBMIT */}
           <div className="flex items-center justify-between border-t border-white/10 pt-4">
             <div>
-              <p className="text-xs text-white/60">Estimated Total:</p>
+              <p className="text-xs text-white/60">Total:</p>
               <p className="text-xl font-bold font-mono text-[#F5C044]">{gbp(total)}</p>
             </div>
 
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="rounded-xl border border-white/20 bg-white/5 px-4 py-2.5 font-bold text-white hover:bg-white/10 transition"
               >
                 Cancel
@@ -571,7 +610,7 @@ export default function CreateManualOrderModal({
                 type="submit"
                 className="rounded-xl bg-[#F5C044] px-6 py-2.5 font-black uppercase text-ink hover:bg-[#F7CC63] transition shadow-lg active:scale-95"
               >
-                🚀 Send to Kitchen KDS
+                Send to kitchen
               </button>
             </div>
           </div>

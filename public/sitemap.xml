@@ -2,68 +2,74 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://www.justspuds.uk/</loc>
-    <lastmod>2026-09-09</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://www.justspuds.uk/menu</loc>
-    <lastmod>2026-09-09</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://www.justspuds.uk/build</loc>
-    <lastmod>2026-09-09</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://www.justspuds.uk/story</loc>
-    <lastmod>2026-09-09</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://www.justspuds.uk/find-us</loc>
-    <lastmod>2026-09-09</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.justspuds.uk/menu/classic-cheddar-beans</loc>
-    <lastmod>2026-09-09</lastmod>
+    <loc>https://www.justspuds.uk/menu/spud-great-british</loc>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.justspuds.uk/menu/chilli-con-carne-spud</loc>
-    <lastmod>2026-09-09</lastmod>
+    <loc>https://www.justspuds.uk/menu/spud-father</loc>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.justspuds.uk/menu/coronation-chicken-spud</loc>
-    <lastmod>2026-09-09</lastmod>
+    <loc>https://www.justspuds.uk/menu/spud-just-cheese</loc>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.justspuds.uk/menu/tuna-mayo-sweetcorn</loc>
-    <lastmod>2026-09-09</lastmod>
+    <loc>https://www.justspuds.uk/menu/spud-chilli</loc>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.justspuds.uk/menu/cheesy-broccoli-bacon</loc>
-    <lastmod>2026-09-09</lastmod>
+    <loc>https://www.justspuds.uk/menu/wrap-chicken-periperi</loc>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.justspuds.uk/menu/pulled-pork-bbq</loc>
-    <lastmod>2026-09-09</lastmod>
+    <loc>https://www.justspuds.uk/menu/rice-box-chicken-periperi</loc>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.justspuds.uk/menu/panini-pulled-chicken</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>

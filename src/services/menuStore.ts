@@ -23,6 +23,8 @@ import { DEFAULT_STORE_HOURS, SITE, parseTimeToDecimalHours, type StoreHoursConf
 import { logAuditEvent } from './auditStore'
 import { findRewardVoucher, LOYALTY_REWARD_PREFIXES } from './loyaltyStore'
 import { getDocSyncState, markDocChanged, queueStockDelta, queueStockSet, registerDoc, registerStock, subscribeSyncStatus } from './cloudSync'
+import { setItemMakingRoom } from './sync/storageSpace'
+import { listsGluten } from '../utils/allergens'
 import type { CartLine } from '../hooks/useCart'
 
 export interface PromoCode {
@@ -71,6 +73,8 @@ const EXTRAS_STORAGE_KEY = 'just_spuds_dynamic_extras_v1'
 const SAUCES_STORAGE_KEY = 'just_spuds_dynamic_sauces_v1'
 const PROMOS_STORAGE_KEY = 'just_spuds_dynamic_promos_v1'
 const SETTINGS_STORAGE_KEY = 'just_spuds_dynamic_settings_v1'
+/** The menu as it was just before the last "Reset", so a mistake can be undone. */
+const MENU_BACKUP_KEY = 'just_spuds_menu_backup_v1'
 
 const DEFAULT_PROMOS: PromoCode[] = [
   {
@@ -115,8 +119,9 @@ const DEFAULT_SETTINGS: StoreSettings = {
   closeTime: '22:00',
   weeklyHours: DEFAULT_WEEKLY_HOURS,
   announcementBanner: {
-    enabled: true,
-    text: '0% Aggregator Markup — Order Direct & Save Up to £2.50 vs Deliveroo/Uber Eats!',
+    // Off until the owner writes one.
+    enabled: false,
+    text: '',
     highlight: '🔥 Fresh British King Edwards Roasting Daily',
     linkText: 'Order Fresh Now →',
     linkHref: '/menu',
@@ -148,7 +153,30 @@ function notifyListeners() {
 // -------------------------------------------------------------
 // PRODUCTS CRUD & CENTRAL INVENTORY ENGINE
 // -------------------------------------------------------------
-function normalizeProduct(p: Product): Product {
+/** A built-in offer the owner deleted: kept in the list so it is not added back, but shown nowhere. */
+type StoredProduct = Product & { hidden?: boolean }
+
+/** What older versions filled in for an item without a barcode: the same number for nearly every item. */
+const legacyBarcode = (id: string) => '5060' + id.replace(/\D/g, '').padEnd(8, '0')
+
+/**
+ * The barcode of an item that has none of its own. Always the same for the same
+ * item, different for every item, and in the number range kept for use inside a
+ * shop (20...), so it is never a real product's barcode.
+ */
+function inStoreBarcode(id: string): string {
+  let a = 5381
+  let b = 52711
+  for (let i = 0; i < id.length; i++) {
+    a = ((a * 33) ^ id.charCodeAt(i)) >>> 0
+    b = ((b * 31) ^ id.charCodeAt(i)) >>> 0
+  }
+  const body = '20' + String(a % 100000).padStart(5, '0') + String(b % 100000).padStart(5, '0')
+  const sum = [...body].reduce((n, d, i) => n + Number(d) * (i % 2 === 0 ? 1 : 3), 0)
+  return body + ((10 - (sum % 10)) % 10)
+}
+
+function normalizeProduct<T extends Product>(p: T): T {
   const price = typeof p.price === 'number' ? p.price : 450
   // A counter price only exists while it is a real, different figure — so an
   // item the owner has put back in step with the website carries one price again.
@@ -156,8 +184,12 @@ function normalizeProduct(p: Product): Product {
     typeof p.storePrice === 'number' && p.storePrice >= 0 && Math.round(p.storePrice) !== Math.round(price)
       ? Math.round(p.storePrice)
       : undefined
+  // A dish that lists gluten is never shown as gluten-free, whatever was ticked.
+  const glutenFree = Boolean(p.glutenFree) && !listsGluten(p.allergens)
   return {
     ...p,
+    glutenFree,
+    ...(!glutenFree && p.tags ? { tags: p.tags.filter((t) => !/gluten[- ]?free/i.test(t)) } : {}),
     price,
     ...(storePrice === undefined ? { storePrice: undefined } : { storePrice }),
     available: p.available !== false,
@@ -166,11 +198,12 @@ function normalizeProduct(p: Product): Product {
     costPrice: typeof p.costPrice === 'number' ? p.costPrice : Math.round(price * 0.32),
     vatRate: typeof p.vatRate === 'number' ? p.vatRate : 20,
     channelVisibility: p.channelVisibility || 'all',
-    barcode: p.barcode || ('5060' + p.id.replace(/\D/g, '').padEnd(8, '0')),
+    barcode: p.barcode && p.barcode !== legacyBarcode(p.id) ? p.barcode : inStoreBarcode(p.id),
   }
 }
 
-export function getProducts(): Product[] {
+/** Every stored item, including hidden ones. Use this one when the list is written back. */
+function readProducts(): StoredProduct[] {
   if (typeof window === 'undefined') return DEFAULT_PRODUCTS.map(normalizeProduct)
   try {
     const raw = localStorage.getItem(PRODUCTS_STORAGE_KEY)
@@ -179,15 +212,19 @@ export function getProducts(): Product[] {
       localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(normalizedDefaults))
       return normalizedDefaults
     }
-    const parsed: Product[] = JSON.parse(raw)
+    const parsed: StoredProduct[] = JSON.parse(raw)
     // Menus saved before the counter offer existed: show it without writing the
     // list back (a write here could publish a stale menu over newer prices).
-    // Editing it in Admin saves it for real; switch it off with "available".
+    // Editing it in Admin saves it for real; deleting it keeps a hidden copy.
     const withOffer = parsed.some((p) => p.id === MINI_SPUD_OFFER.id) ? parsed : [...parsed, MINI_SPUD_OFFER]
     return withOffer.map(normalizeProduct)
   } catch {
     return DEFAULT_PRODUCTS.map(normalizeProduct)
   }
+}
+
+export function getProducts(): Product[] {
+  return readProducts().filter((p) => !p.hidden)
 }
 
 export function getProductById(id: string): Product | undefined {
@@ -246,7 +283,7 @@ export function getLowStockProducts(): Product[] {
 export function deductStockForOrderLines(lines: CartLine[], orderId: string, actor = 'System'): void {
   if (typeof window === 'undefined' || !lines || lines.length === 0) return
   try {
-    const current = getProducts()
+    const current = readProducts()
     let changed = false
     const deductedItems: string[] = []
 
@@ -294,7 +331,7 @@ export function restoreStockForOrderLines(
 ): void {
   if (typeof window === 'undefined' || !lines || lines.length === 0) return
   try {
-    const current = getProducts()
+    const current = readProducts()
     let changed = false
     const restoredItems: string[] = []
 
@@ -344,7 +381,7 @@ export function adjustProductStock(
 ): boolean {
   if (typeof window === 'undefined') return false
   try {
-    const current = getProducts()
+    const current = readProducts()
     const index = current.findIndex((p) => p.id === productId)
     if (index < 0) return false
 
@@ -377,34 +414,45 @@ export function adjustProductStock(
   }
 }
 
-export function saveProduct(product: Product): void {
-  if (typeof window === 'undefined') return
+/** False = it could not be stored (the device is full), so nothing changed. */
+export function saveProduct(product: Product): boolean {
+  if (typeof window === 'undefined') return false
   try {
-    const current = getProducts()
+    const current = readProducts()
     const index = current.findIndex((p) => p.id === product.id)
-    let updated: Product[]
+    const previousQty = index >= 0 ? current[index].stockQuantity : undefined
+    let updated: StoredProduct[]
     if (index >= 0) {
+      // Same rule as a restock: an item that came off sale because it ran out goes
+      // back on. One a manager took off with stock still on hand stays off.
+      const restocked = (previousQty ?? 0) <= 0 && (product.stockQuantity ?? 0) > 0
       updated = [...current]
-      updated[index] = product
+      updated[index] = restocked ? { ...product, available: true } : product
     } else {
       updated = [product, ...current]
     }
-    localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated))
+    if (!setItemMakingRoom(PRODUCTS_STORAGE_KEY, JSON.stringify(updated))) return false
     notifyListeners()
     markDocChanged('menu.products')
     // The menu document carries no stock, so a new product or an edited count goes separately.
-    const previousQty = index >= 0 ? current[index].stockQuantity : undefined
     if (typeof product.stockQuantity === 'number' && product.stockQuantity !== previousQty) queueStockSet(product.id, product.stockQuantity)
+    return true
   } catch (err) {
     console.error('Failed to save product', err)
+    return false
   }
 }
 
 export function deleteProduct(productId: string): void {
   if (typeof window === 'undefined') return
   try {
-    const current = getProducts()
-    const updated = current.filter((p) => p.id !== productId)
+    const current = readProducts()
+    // The counter offer is added to any menu that lacks it, so a deleted one is
+    // kept hidden. Screens still on an older version show it as sold out.
+    const updated =
+      productId === MINI_SPUD_OFFER.id
+        ? current.map((p) => (p.id === productId ? { ...p, available: false, hidden: true } : p))
+        : current.filter((p) => p.id !== productId)
     localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(updated))
     notifyListeners()
     markDocChanged('menu.products')
@@ -416,10 +464,10 @@ export function deleteProduct(productId: string): void {
 export function batchAdjustCategoryPrices(category: string, deltaPence: number): number {
   if (typeof window === 'undefined') return 0
   try {
-    const current = getProducts()
+    const current = readProducts()
     let count = 0
     const updated = current.map((p) => {
-      if (category === 'ALL' || p.category === category) {
+      if (!p.hidden && (category === 'ALL' || p.category === category)) {
         count++
         const newPrice = Math.max(50, p.price + deltaPence)
         // An item with its own counter price moves by the same amount, so the
@@ -598,6 +646,12 @@ export function getPromoCodes(): PromoCode[] {
   }
 }
 
+/** Vouchers that came with the app. Deleting one ends it: it would be added back if it were removed. */
+export const isDefaultPromo = (code: string): boolean => DEFAULT_PROMOS.some((p) => p.code.toUpperCase() === code.toUpperCase())
+
+export const isPromoExpired = (promo: Pick<PromoCode, 'expiresAt'>, now: number = Date.now()): boolean =>
+  Boolean(promo.expiresAt) && new Date(promo.expiresAt as string).getTime() <= now
+
 /**
  * The voucher a customer typed, if they may use it: an active shop promotion,
  * or a Spud Club reward voucher issued in this browser and not yet used.
@@ -605,7 +659,7 @@ export function getPromoCodes(): PromoCode[] {
 export function getRedeemablePromo(code: string): PromoCode | undefined {
   const clean = code.trim().toUpperCase()
   if (!clean) return undefined
-  const shop = getPromoCodes().find((p) => p.code.toUpperCase() === clean && p.active)
+  const shop = getPromoCodes().find((p) => p.code.toUpperCase() === clean && p.active && !isPromoExpired(p))
   if (shop) return shop
   const reward = findRewardVoucher(clean)
   if (!reward) return undefined
@@ -642,7 +696,9 @@ export function deletePromoCode(code: string): void {
   if (typeof window === 'undefined') return
   try {
     const current = getPromoCodes()
-    const updated = current.filter((p) => p.code.toUpperCase() !== code.toUpperCase())
+    const updated = isDefaultPromo(code)
+      ? current.map((p) => (p.code.toUpperCase() === code.toUpperCase() ? { ...p, active: false } : p))
+      : current.filter((p) => p.code.toUpperCase() !== code.toUpperCase())
     localStorage.setItem(PROMOS_STORAGE_KEY, JSON.stringify(updated))
     notifyListeners()
     markDocChanged('menu.promos')
@@ -710,21 +766,84 @@ export function saveStoreSettings(settings: StoreSettings): void {
 }
 
 // -------------------------------------------------------------
-// RESET ALL MENU DATA TO DEFAULTS
+// RESET THE MENU TO DEFAULTS
 // -------------------------------------------------------------
-export function resetMenuToDefaults(): void {
-  if (typeof window === 'undefined') return
+interface MenuBackup {
+  at: string
+  products: StoredProduct[]
+  extras: Option[]
+  sauces: Option[]
+}
+
+/** Writes all three menu lists and publishes them. Stock counts are not part of it. */
+function writeMenu(products: StoredProduct[], extras: Option[], sauces: Option[]) {
+  localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(products))
+  localStorage.setItem(EXTRAS_STORAGE_KEY, JSON.stringify(extras))
+  localStorage.setItem(SAUCES_STORAGE_KEY, JSON.stringify(sauces))
+  notifyListeners()
+  ;['menu.products', 'menu.extras', 'menu.sauces'].forEach((doc) => markDocChanged(doc))
+}
+
+/** The same items with the stock counts this device has now. Items it did not have count as new stock. */
+function withCurrentStock(list: StoredProduct[]): StoredProduct[] {
+  const counts = new Map(readProducts().map((p) => [p.id, p.stockQuantity]))
+  return list.map((item) => {
+    const p = normalizeProduct(item)
+    const qty = counts.get(p.id)
+    if (qty === undefined) queueStockSet(p.id, p.stockQuantity ?? 45)
+    return qty === undefined ? p : { ...p, stockQuantity: qty }
+  })
+}
+
+/**
+ * Puts products, toppings and sauces back to the original list. Stock counts,
+ * vouchers, hours and shop details are kept. Returns how many items the old menu
+ * had, or null when it could not be saved.
+ */
+export function resetMenuToDefaults(): number | null {
+  if (typeof window === 'undefined') return null
   try {
-    localStorage.setItem(PRODUCTS_STORAGE_KEY, JSON.stringify(DEFAULT_PRODUCTS))
-    localStorage.setItem(EXTRAS_STORAGE_KEY, JSON.stringify(DEFAULT_EXTRAS))
-    localStorage.setItem(SAUCES_STORAGE_KEY, JSON.stringify(DEFAULT_SAUCES))
-    localStorage.setItem(PROMOS_STORAGE_KEY, JSON.stringify(DEFAULT_PROMOS))
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(DEFAULT_SETTINGS))
-    notifyListeners()
-    ;['menu.products', 'menu.extras', 'menu.sauces', 'menu.promos', 'store.settings'].forEach(markDocChanged)
-    DEFAULT_PRODUCTS.forEach((p) => queueStockSet(p.id, normalizeProduct(p).stockQuantity ?? 45))
+    const old = readProducts()
+    try {
+      const backup: MenuBackup = { at: new Date().toISOString(), products: old, extras: getExtras(), sauces: getSauces() }
+      localStorage.setItem(MENU_BACKUP_KEY, JSON.stringify(backup))
+    } catch {
+      // No room for a copy: an older one would bring back the wrong menu.
+      localStorage.removeItem(MENU_BACKUP_KEY)
+    }
+    writeMenu(withCurrentStock(DEFAULT_PRODUCTS), DEFAULT_EXTRAS, DEFAULT_SAUCES)
+    return old.filter((p) => !p.hidden).length
   } catch (err) {
     console.error('Failed to reset menu', err)
+    return null
+  }
+}
+
+function readMenuBackup(): MenuBackup | null {
+  try {
+    const backup = JSON.parse(localStorage.getItem(MENU_BACKUP_KEY) || 'null') as MenuBackup | null
+    return backup && Array.isArray(backup.products) && Array.isArray(backup.extras) && Array.isArray(backup.sauces) ? backup : null
+  } catch {
+    return null
+  }
+}
+
+/** When the menu was last reset on this device, if that can still be undone. */
+export function getMenuBackupTime(): string | null {
+  return readMenuBackup()?.at ?? null
+}
+
+/** Undoes the last reset. Stock counts stay as they are now. */
+export function restoreMenuBackup(): boolean {
+  const backup = readMenuBackup()
+  if (!backup) return false
+  try {
+    writeMenu(withCurrentStock(backup.products), backup.extras, backup.sauces)
+    localStorage.removeItem(MENU_BACKUP_KEY)
+    return true
+  } catch (err) {
+    console.error('Failed to bring back the menu', err)
+    return false
   }
 }
 
@@ -825,9 +944,9 @@ if (typeof window !== 'undefined') {
   registerDoc({ name: 'store.settings', storageKey: SETTINGS_STORAGE_KEY, notify: notifyListeners })
 
   registerStock({
-    levels: () => getProducts().map((p) => ({ id: p.id, qty: p.stockQuantity ?? 0 })),
+    levels: () => readProducts().map((p) => ({ id: p.id, qty: p.stockQuantity ?? 0 })),
     apply: (rows) => {
-      const current = getProducts()
+      const current = readProducts()
       const byId = new Map(rows.map((r) => [r.id, r.qty]))
       let changed = false
       const updated = current.map((prod) => {

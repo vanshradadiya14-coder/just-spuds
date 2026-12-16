@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { fetchLiveBundle, isScreenBusy, runningBundle } from '../services/appUpdate'
 
 /**
  * AUTOMATIC SOFTWARE UPDATE for the all-day staff screens (till, kitchen, admin).
@@ -17,21 +18,6 @@ const CHECK_EVERY_MS = 3 * 60 * 1000
 const IDLE_MS = 45 * 1000
 const AUTO_KEY = 'just_spuds_auto_update_v1'
 const DONE_KEY = 'just_spuds_auto_updated_v1'
-
-const bundleOf = (text: string) => text.match(/\/assets\/(index-[\w-]+\.js)/)?.[1]
-
-function runningBundle(): string | undefined {
-  const s = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/index-"]')
-  return s ? bundleOf(s.src) : undefined
-}
-
-/** Something on screen must not be interrupted. */
-function isBusy(): boolean {
-  if (document.querySelector('[aria-modal="true"], [data-update-blocker]')) return true
-  const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null
-  if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT') && String(el.value || '').trim() !== '') return true
-  return false
-}
 
 const readSession = (k: string) => {
   try {
@@ -55,8 +41,11 @@ export default function UpdateBanner() {
 
   // "✓ Updated" for a few seconds after an automatic update.
   useEffect(() => {
-    if (readSession(DONE_KEY)) {
+    const wanted = readSession(DONE_KEY)
+    if (wanted) {
       writeSession(DONE_KEY, null)
+      // The till's offline copy may have answered instead (line dropped mid-reload).
+      if (wanted !== runningBundle()) return
       setJustUpdated(true)
       const t = window.setTimeout(() => setJustUpdated(false), 6000)
       return () => window.clearTimeout(t)
@@ -70,14 +59,8 @@ export default function UpdateBanner() {
     let stopped = false
     const check = async () => {
       if (stopped || document.visibilityState === 'hidden') return
-      try {
-        const res = await fetch(`/?__v=${Date.now()}`, { cache: 'no-store' })
-        if (!res.ok) return
-        const next = bundleOf(await res.text())
-        if (next && next !== running) setLatest(next)
-      } catch {
-        // offline: try again next time
-      }
+      const next = await fetchLiveBundle() // null while offline: try again next time
+      if (next && next !== running) setLatest(next)
     }
     const timer = window.setInterval(check, CHECK_EVERY_MS)
     const onVisible = () => document.visibilityState === 'visible' && void check()
@@ -103,10 +86,17 @@ export default function UpdateBanner() {
     }
     const events = ['pointerdown', 'keydown', 'touchstart', 'wheel'] as const
     events.forEach((e) => window.addEventListener(e, touch, { passive: true }))
-    const timer = window.setInterval(() => {
-      if (Date.now() - lastActivity < IDLE_MS || isBusy()) return
+    const notNow = () => !navigator.onLine || Date.now() - lastActivity < IDLE_MS || isScreenBusy()
+    let asking = false
+    const timer = window.setInterval(async () => {
+      if (asking || notNow()) return
+      // Make sure the server still answers, so the reload cannot end on an error page.
+      asking = true
+      const live = await fetchLiveBundle()
+      asking = false
+      if (!live || notNow()) return
       writeSession(AUTO_KEY, latest)
-      writeSession(DONE_KEY, '1')
+      writeSession(DONE_KEY, live)
       window.location.reload()
     }, 5000)
     return () => {
@@ -132,7 +122,7 @@ export default function UpdateBanner() {
       <button
         type="button"
         onClick={() => {
-          writeSession(DONE_KEY, '1')
+          writeSession(DONE_KEY, latest)
           window.location.reload()
         }}
         className="rounded-full bg-white px-3 py-1 text-xs font-black uppercase tracking-wider text-emerald-700 hover:bg-emerald-50"

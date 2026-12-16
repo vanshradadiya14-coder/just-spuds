@@ -7,8 +7,10 @@ import {
   driverArrivedAtStore,
   driverCollectedOrder,
   completeDriverDeliveryWithPin,
+  bypassDeliveryPin,
   cancelDriverDelivery,
   failDriverDelivery,
+  driverPayFor,
   type Order,
 } from '../services/orderStore'
 import {
@@ -17,7 +19,7 @@ import {
   getDriverTodayEarnings,
   type DriverProfile,
 } from '../services/driverStore'
-import { getCurrentUser, signInWithPin, logout, hasRole, type AuthUser } from '../services/authStore'
+import { getCurrentUser, signInWithPin, logout, hasRole, verifyManagerPinAsync, type AuthUser } from '../services/authStore'
 import {
   registerServiceWorker,
   getNotificationPermission,
@@ -30,6 +32,16 @@ import { SITE } from '../data/site'
 import { cx, gbp } from '../utils/format'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
 import FixedAmbientBackdrop from '../components/FixedAmbientBackdrop'
+
+/** Nothing left to collect at the door. */
+const isSettled = (o: Order) => !o.payment.status.startsWith('pending') || o.payment.total === 0
+
+const addressOf = (o: Order) => (o.customer.streetAddress ? [o.customer.streetAddress, o.customer.postcode].filter(Boolean).join(', ') : '')
+
+const deliveredOn = (o: Order) => new Date(o.deliveryDetails?.deliveredAt || o.createdAt)
+
+/** How long a new driver's profile may take to arrive before the page says there is none. */
+const PROFILE_WAIT_MS = 20_000
 
 export default function DriverDashboardPage() {
   useDocumentMeta({
@@ -55,6 +67,10 @@ export default function DriverDashboardPage() {
   const [failNote, setFailNote] = useState('')
   const [pinModalOpen, setPinModalOpen] = useState(false)
   const [enteredPin, setEnteredPin] = useState('')
+  const [paidBy, setPaidBy] = useState<'cash' | 'driver_device'>('driver_device')
+  const [askManager, setAskManager] = useState(false)
+  const [managerPin, setManagerPin] = useState('')
+  const [checkingManager, setCheckingManager] = useState(false)
   const [pinVerifyError, setPinVerifyError] = useState('')
   const [claimToast, setClaimToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
@@ -75,17 +91,25 @@ export default function DriverDashboardPage() {
   // Auto-dismiss claim toast
   useEffect(() => {
     if (!claimToast) return
-    const timer = setTimeout(() => setClaimToast(null), 4000)
+    const timer = setTimeout(() => setClaimToast(null), claimToast.type === 'error' ? 8000 : 4000)
     return () => clearTimeout(timer)
   }, [claimToast])
 
   // Current Driver Profile
   const currentDriver: DriverProfile | undefined = useMemo(() => {
     if (!currentUser) return undefined
-    return drivers.find((d) => d.id === currentUser.id) || drivers[0]
+    return drivers.find((d) => d.id === currentUser.id)
   }, [currentUser, drivers])
+  const profileMissing = Boolean(currentUser) && !currentDriver
+  const [profileWaitOver, setProfileWaitOver] = useState(false)
+  useEffect(() => {
+    setProfileWaitOver(false)
+    if (!profileMissing) return
+    const t = setTimeout(() => setProfileWaitOver(true), PROFILE_WAIT_MS)
+    return () => clearTimeout(t)
+  }, [profileMissing])
 
-  const [selectedDeliveryIndex, setSelectedDeliveryIndex] = useState(0)
+  const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(null)
   const [showBuiltInMap, setShowBuiltInMap] = useState<boolean>(true)
 
   // Active deliveries assigned to this driver (Supports multi-order batching)
@@ -101,9 +125,21 @@ export default function DriverDashboardPage() {
 
   // Selected active delivery for detail card & navigation
   const activeDelivery: Order | undefined = useMemo(() => {
-    if (activeDeliveries.length === 0) return undefined
-    return activeDeliveries[selectedDeliveryIndex] || activeDeliveries[0]
-  }, [activeDeliveries, selectedDeliveryIndex])
+    return activeDeliveries.find((o) => o.id === selectedDeliveryId) || activeDeliveries[0]
+  }, [activeDeliveries, selectedDeliveryId])
+  const address = activeDelivery ? addressOf(activeDelivery) : ''
+
+  // A pop-up belongs to one order. If the shop finishes or cancels that order
+  // meanwhile, close it: what was typed must not be used for the next delivery.
+  const modalOpen = pinModalOpen || showCancelModal || showFailModal
+  const modalOrderGone = modalOpen && !activeDeliveries.some((o) => o.id === selectedDeliveryId)
+  useEffect(() => {
+    if (!modalOrderGone) return
+    setPinModalOpen(false)
+    setShowCancelModal(false)
+    setShowFailModal(false)
+    setClaimToast({ type: 'error', message: 'The shop has changed this order. It is not on your list any more.' })
+  }, [modalOrderGone])
 
   // Available new delivery requests for online drivers (Allows couriers to batch up to 5 deliveries)
   const availableRequests: Order[] = useMemo(() => {
@@ -136,7 +172,7 @@ export default function DriverDashboardPage() {
   const filteredHistory = useMemo(() => {
     const now = new Date()
     return completedDeliveries.filter((o) => {
-      const ordDate = new Date(o.createdAt)
+      const ordDate = deliveredOn(o)
       if (historyFilter === 'today') {
         return ordDate.toDateString() === now.toDateString()
       }
@@ -147,6 +183,8 @@ export default function DriverDashboardPage() {
       return true
     })
   }, [completedDeliveries, historyFilter])
+
+  const todayCount = completedDeliveries.filter((o) => deliveredOn(o).toDateString() === new Date().toDateString()).length
 
   // Handle PIN Login
   const handlePinSubmit = async (e: React.FormEvent) => {
@@ -221,66 +259,106 @@ export default function DriverDashboardPage() {
     }
   }
 
+  const showIfRefused = (res: { ok: boolean; message: string }) => {
+    if (!res.ok) setClaimToast({ type: 'error', message: res.message })
+    return res.ok
+  }
+
   // Handle Status Progressions
   const handleArriveAtStore = (orderId: string) => {
     if (!currentDriver) return
-    driverArrivedAtStore(orderId, currentDriver.id)
+    showIfRefused(driverArrivedAtStore(orderId, currentDriver.id))
   }
 
   const handleCollectOrder = (orderId: string) => {
     if (!currentDriver) return
-    driverCollectedOrder(orderId, currentDriver.id)
+    showIfRefused(driverCollectedOrder(orderId, currentDriver.id))
   }
 
   const handleCollectAllBatchedOrders = () => {
     if (!currentDriver || activeDeliveries.length === 0) return
-    activeDeliveries.forEach((ord) => {
-      if (ord.status === 'driver_assigned') {
-        driverArrivedAtStore(ord.id, currentDriver.id)
-      }
-      driverCollectedOrder(ord.id, currentDriver.id)
-    })
-    setClaimToast({ type: 'success', message: `All ${activeDeliveries.length} batched orders collected from Market Square kitchen!` })
+    // Orders already on the way are not waiting at the shop.
+    const waiting = activeDeliveries.filter((o) => o.status !== 'out_for_delivery')
+    const refused = waiting
+      .map((o) => {
+        if (o.status === 'driver_assigned') driverArrivedAtStore(o.id, currentDriver.id)
+        return driverCollectedOrder(o.id, currentDriver.id)
+      })
+      .filter((r) => !r.ok)
+    const collected = waiting.length - refused.length
+    if (refused.length > 0) {
+      setClaimToast({ type: 'error', message: `${collected > 0 ? `${collected} collected. ` : ''}${refused.map((r) => r.message).join(' ')}` })
+    } else {
+      setClaimToast({ type: 'success', message: `${collected} order${collected === 1 ? '' : 's'} collected.` })
+    }
+  }
+
+  const openPinModal = (order: Order) => {
+    setSelectedDeliveryId(order.id)
+    setPinVerifyError('')
+    setEnteredPin('')
+    setAskManager(false)
+    setManagerPin('')
+    setPaidBy(order.payment.method === 'cash' ? 'cash' : 'driver_device')
+    setPinModalOpen(true)
+  }
+
+  const finishDelivery = (order: Order, res: { ok: boolean; message: string }) => {
+    if (!res.ok) {
+      setPinVerifyError(res.message)
+      return
+    }
+    setPinModalOpen(false)
+    setEnteredPin('')
+    const pay = driverPayFor(order)
+    setClaimToast({ type: 'success', message: `Delivery completed!${pay > 0 ? ` ${gbp(pay)} added to your earnings.` : ''}` })
   }
 
   const handleVerifyPinAndComplete = () => {
     if (!activeDelivery || !currentDriver) return
     setPinVerifyError('')
-    const res = completeDriverDeliveryWithPin(activeDelivery.id, currentDriver.id, enteredPin)
-    if (res.ok) {
-      setPinModalOpen(false)
-      setEnteredPin('')
-      const feePence = activeDelivery.payment.deliveryFee || 400
-      setClaimToast({ type: 'success', message: `Delivery completed! £${(feePence / 100).toFixed(2)} credited to your earnings.` })
-    } else {
-      setPinVerifyError(res.message)
-    }
+    finishDelivery(activeDelivery, completeDriverDeliveryWithPin(activeDelivery.id, currentDriver.id, enteredPin, false, isSettled(activeDelivery) ? undefined : paidBy))
   }
 
-  const handleManagerBypassComplete = () => {
-    if (!activeDelivery || !currentDriver) return
-    completeDriverDeliveryWithPin(activeDelivery.id, currentDriver.id, '', true)
-    setPinModalOpen(false)
-    setEnteredPin('')
-    setClaimToast({ type: 'success', message: 'Delivery completed (Manual Bypass).' })
+  const handleManagerBypassComplete = async () => {
+    if (!activeDelivery || !currentDriver || checkingManager) return
+    const order = activeDelivery
+    setPinVerifyError('')
+    setCheckingManager(true)
+    const manager = await verifyManagerPinAsync(managerPin).catch(() => ({ ok: false, managerName: undefined, message: 'The PIN could not be checked. Ask the shop to complete this order.' }))
+    setCheckingManager(false)
+    setManagerPin('')
+    if (!manager.ok) {
+      setPinVerifyError(manager.message || 'That PIN is not a supervisor or manager PIN.')
+      return
+    }
+    finishDelivery(
+      order,
+      bypassDeliveryPin(order.id, `Customer could not give the PIN to ${currentDriver.name}`, manager.managerName || 'Manager', isSettled(order) ? undefined : paidBy),
+    )
   }
 
   const handleCancelDeliverySubmit = () => {
     if (!activeDelivery || !currentDriver || !cancelReason) return
-    cancelDriverDelivery(activeDelivery.id, currentDriver.id, cancelReason, cancelNote)
+    const res = cancelDriverDelivery(activeDelivery.id, currentDriver.id, cancelReason, cancelNote)
     setShowCancelModal(false)
     setCancelReason('')
     setCancelNote('')
-    setClaimToast({ type: 'error', message: 'Delivery dropped and re-queued for other couriers.' })
+    if (showIfRefused(res)) setClaimToast({ type: 'success', message: 'Delivery dropped. Other drivers can take it now.' })
   }
 
   const handleFailDeliverySubmit = () => {
     if (!activeDelivery || !currentDriver || !failReason) return
-    failDriverDelivery(activeDelivery.id, currentDriver.id, failReason, failNote)
+    const res = failDriverDelivery(activeDelivery.id, currentDriver.id, failReason, failNote)
     setShowFailModal(false)
     setFailReason('')
     setFailNote('')
-    setClaimToast({ type: 'error', message: 'Failed delivery reported to kitchen staff.' })
+    if (showIfRefused(res)) setClaimToast({ type: 'success', message: 'The shop has been told about the failed delivery.' })
+  }
+
+  const signOut = () => {
+    logout()
+    setCurrentUser(null)
   }
 
   // -------------------------------------------------------------
@@ -342,6 +420,25 @@ export default function DriverDashboardPage() {
     )
   }
 
+  // Never show another driver's jobs and earnings instead.
+  if (!currentDriver) {
+    return (
+      <div className="relative min-h-screen bg-portal-dark text-white flex flex-col items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-3xl border border-[#F5C044]/40 bg-[#0E291E] p-6 text-center font-body space-y-4" role="status">
+          <h1 className="text-xl font-black">{profileWaitOver ? 'No driver profile for this login' : 'Waiting for your driver profile'}</h1>
+          <p className="text-sm text-slate-300">
+            {profileWaitOver
+              ? `${currentUser?.name || 'This login'} is not in the driver list. Ask a manager to add you under Drivers in the back office.`
+              : 'This can take a few seconds the first time.'}
+          </p>
+          <button type="button" onClick={signOut} className="w-full min-h-[48px] rounded-2xl bg-[#F5C044] text-sm font-black text-slate-950 hover:bg-[#F7CC63]">
+            Sign out
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   // -------------------------------------------------------------
   // MAIN MOBILE-FIRST DRIVER DASHBOARD
   // -------------------------------------------------------------
@@ -369,19 +466,16 @@ export default function DriverDashboardPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <img
-              src={currentDriver?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
-              alt={currentDriver?.name}
+              src={currentDriver.avatar}
+              alt=""
               className="h-11 w-11 rounded-2xl border-2 border-[#F5C044] object-cover"
             />
             <div>
               <div className="flex items-center gap-1.5">
-                <h1 className="font-body text-sm font-bold text-white">{currentDriver?.name}</h1>
-                <span className="rounded bg-[#F5C044]/20 px-1.5 py-0.2 font-mono text-[10px] text-[#F7CC63] font-bold">
-                  ★ {currentDriver?.rating || 4.9}
-                </span>
+                <h1 className="font-body text-sm font-bold text-white">{currentDriver.name}</h1>
               </div>
               <p className="text-[11px] text-slate-400">
-                {currentDriver?.vehicleType} &bull; <span className="font-mono text-slate-300">{currentDriver?.vehicleReg}</span>
+                {currentDriver.vehicleType} &bull; <span className="font-mono text-slate-300">{currentDriver.vehicleReg}</span>
               </p>
             </div>
           </div>
@@ -392,13 +486,13 @@ export default function DriverDashboardPage() {
             onClick={toggleOnline}
             className={cx(
               'flex items-center gap-2 rounded-full px-3.5 py-2 font-body text-xs font-bold uppercase tracking-wider transition shadow-md active:scale-95',
-              currentDriver?.isOnline
+              currentDriver.isOnline
                 ? 'bg-emerald-500 text-slate-950 ring-4 ring-emerald-500/20 animate-pulse'
                 : 'bg-[#163829] text-slate-400 border border-[#1D4433]'
             )}
           >
-            <span className={cx('h-2 w-2 rounded-full', currentDriver?.isOnline ? 'bg-[#081A12]' : 'bg-slate-500')} />
-            {currentDriver?.isOnline ? 'ONLINE' : 'OFFLINE'}
+            <span className={cx('h-2 w-2 rounded-full', currentDriver.isOnline ? 'bg-[#081A12]' : 'bg-slate-500')} />
+            {currentDriver.isOnline ? 'ONLINE' : 'OFFLINE'}
           </button>
         </div>
 
@@ -407,15 +501,13 @@ export default function DriverDashboardPage() {
           <div className="rounded-xl bg-[#163829]/50 p-2 border border-[#163829]">
             <span className="text-[10px] uppercase text-slate-400 font-bold block">Today&apos;s Deliveries</span>
             <span className="display text-base text-[#F5C044] font-bold">
-              {completedDeliveries.length} Drop{completedDeliveries.length !== 1 ? 's' : ''}
+              {todayCount}
             </span>
           </div>
           <div className="rounded-xl bg-[#163829]/50 p-2 border border-[#163829]">
             <span className="text-[10px] uppercase text-slate-400 font-bold block">Today&apos;s Earnings</span>
             <span className="display text-base text-emerald-400 font-bold">
-              {/* Real persisted figure. This used to add `completedDeliveries.length * 450`
-                  on top, inventing earnings the fleet view didn't agree with. */}
-              {gbp(currentDriver ? getDriverTodayEarnings(currentDriver) : 0)}
+              {gbp(getDriverTodayEarnings(currentDriver))}
             </span>
           </div>
         </div>
@@ -483,7 +575,7 @@ export default function DriverDashboardPage() {
         {activeTab === 'live' && (
           <div className="space-y-4">
             {/* OFFLINE NOTICE */}
-            {!currentDriver?.isOnline && !activeDelivery && (
+            {!currentDriver.isOnline && !activeDelivery && (
               <div className="rounded-3xl border border-[#163829] bg-[#0E291E]/60 p-6 text-center space-y-3">
                 <span className="text-3xl">💤</span>
                 <h3 className="display text-lg text-white font-bold">You are currently Offline</h3>
@@ -524,14 +616,14 @@ export default function DriverDashboardPage() {
                   {/* Delivery Selector Tabs (If 2+ active deliveries claimed) */}
                   {activeDeliveries.length > 1 && (
                     <div className="flex items-center gap-2 overflow-x-auto pb-1 font-body text-xs">
-                      {activeDeliveries.map((ord, i) => (
+                      {activeDeliveries.map((ord) => (
                         <button
                           key={ord.id}
                           type="button"
-                          onClick={() => setSelectedDeliveryIndex(i)}
+                          onClick={() => setSelectedDeliveryId(ord.id)}
                           className={cx(
                             'flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all shrink-0',
-                            i === (selectedDeliveryIndex < activeDeliveries.length ? selectedDeliveryIndex : 0)
+                            ord.id === activeDelivery?.id
                               ? 'bg-[#F5C044] text-slate-950 shadow font-black scale-[1.02]'
                               : 'bg-[#163829] text-slate-300 hover:bg-[#1D4433] border border-[#1D4433]'
                           )}
@@ -668,19 +760,21 @@ export default function DriverDashboardPage() {
                             </div>
                           </div>
                           
-                          <button
-                            type="button"
-                            onClick={() => setShowBuiltInMap((prev) => !prev)}
-                            className="rounded-full bg-[#F5C044] px-3 py-1 text-[11px] font-black uppercase text-slate-950 hover:bg-[#F7CC63] shadow transition self-start sm:self-auto"
-                          >
-                            {showBuiltInMap ? '🗺️ Hide Built-In Map' : '🗺️ Show Built-In Map'}
-                          </button>
+                          {address && (
+                            <button
+                              type="button"
+                              onClick={() => setShowBuiltInMap((prev) => !prev)}
+                              className="min-h-[44px] rounded-full bg-[#F5C044] px-4 text-xs font-black text-slate-950 hover:bg-[#F7CC63] shadow transition self-start sm:self-auto"
+                            >
+                              {showBuiltInMap ? 'Hide map' : 'Show map'}
+                            </button>
+                          )}
                         </div>
 
                         {/* Customer Address & Delivery Note */}
                         <div className="space-y-1">
                           <p className="text-xs font-bold text-[#F7CC63]">
-                            📍 {activeDelivery.customer.streetAddress || 'Market Square'}, {activeDelivery.customer.postcode || 'HP20 1EY'}
+                            {address ? `📍 ${address}` : `No address, call the shop${activeDelivery.customer.postcode ? ` (${activeDelivery.customer.postcode})` : ''}`}
                           </p>
                           {activeDelivery.customer.instructions && (
                             <p className="rounded-xl bg-[#D9A430]/10 border border-[#D9A430]/30 p-2.5 text-xs text-[#F7CC63]">
@@ -690,146 +784,83 @@ export default function DriverDashboardPage() {
                         </div>
 
                         {/* PAYMENT COLLECTION NOTICE FOR DRIVER */}
-                        <div className="rounded-2xl border-2 border-[#F5C044] bg-[#D9A430]/15 p-4 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xl">📟</span>
+                        {isSettled(activeDelivery) ? (
+                          <div className="rounded-2xl border-2 border-emerald-400 bg-emerald-500/15 p-4">
+                            <p className="text-lg font-black text-white">PAID: collect nothing</p>
+                          </div>
+                        ) : (
+                          <div className="rounded-2xl border-2 border-[#F5C044] bg-[#D9A430]/15 p-4 space-y-2">
+                            <div className="flex items-center justify-between gap-2">
                               <div>
                                 <span className="text-[10px] uppercase font-bold text-[#F7CC63] tracking-wider block">Payment to Collect at Door</span>
                                 <p className="text-lg font-black text-white">{gbp(activeDelivery.payment.total)}</p>
                               </div>
-                            </div>
-                            <span className="rounded-full bg-[#F5C044] px-3 py-1 font-mono text-xs font-black uppercase text-slate-950">
-                              {activeDelivery.payment.method === 'cash' ? '💵 Collect Cash' : '💳 Use Card Device'}
-                            </span>
-                          </div>
-                          <p className="text-[11px] text-[#EFE0B0]/90 leading-snug">
-                            {activeDelivery.payment.method === 'cash'
-                              ? `Customer selected Cash. Collect £${(activeDelivery.payment.total / 100).toFixed(2)} before handing over food.`
-                              : `Customer will pay via your mobile card machine (${gbp(activeDelivery.payment.total)}). Take contactless/chip payment before completing.`}
-                          </p>
-                        </div>
-
-                        {/* 1. BUILT-IN INTERACTIVE SATELLITE / VECTOR MAP */}
-                        {showBuiltInMap && (
-                          <div className="rounded-2xl border border-[#163829] bg-[#0E291E] overflow-hidden shadow-2xl space-y-0">
-                            <div className="bg-[#081A12] p-2.5 flex items-center justify-between text-[11px] font-mono border-b border-[#163829]">
-                              <span className="flex items-center gap-1.5 text-emerald-400 font-bold">
-                                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-                                ● Live In-App GPS Tracking
+                              <span className="rounded-full bg-[#F5C044] px-3 py-1 font-mono text-xs font-black uppercase text-slate-950">
+                                {activeDelivery.payment.method === 'cash' ? '💵 Cash' : '💳 Card'}
                               </span>
-                              <span className="text-slate-400">Est. 1.2 mi &bull; ~4 mins</span>
                             </div>
-
-                            {/* Live Interactive Map Iframe */}
-                            <div className="relative aspect-video w-full bg-[#081A12]">
-                              <iframe
-                                title="Courier Live Route Map"
-                                width="100%"
-                                height="100%"
-                                frameBorder="0"
-                                scrolling="no"
-                                src={`https://maps.google.com/maps?q=${encodeURIComponent(
-                                  `${activeDelivery.customer.streetAddress || 'Market Square'}, ${activeDelivery.customer.postcode || 'HP20'}, Aylesbury, UK`
-                                )}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
-                                className="w-full h-full filter contrast-125 saturate-150"
-                              />
-                            </div>
+                            <p className="text-[11px] text-[#EFE0B0]/90 leading-snug">
+                              The customer chose {activeDelivery.payment.method === 'cash' ? 'cash' : 'card'}. Take the payment before you hand over the food.
+                            </p>
                           </div>
                         )}
 
-                        {/* 2. TURN-BY-TURN STEP-BY-STEP GPS DIRECTIONS */}
-                        <div className="rounded-2xl border border-[#163829] bg-[#0E291E]/80 p-3.5 space-y-2.5">
-                          <div className="flex items-center justify-between text-[11px] font-bold text-[#F5C044] uppercase tracking-wider">
-                            <span>🧭 Turn-By-Turn Navigation Steps</span>
-                            <span className="font-mono text-slate-400">1.2 mi total</span>
-                          </div>
+                        {address && (
+                          <>
+                            {/* The map is a pin on the address, not a route. */}
+                            {showBuiltInMap && (
+                              <div className="rounded-2xl border border-[#163829] bg-[#0E291E] overflow-hidden shadow-2xl">
+                                <p className="bg-[#081A12] p-2.5 text-xs font-bold text-white border-b border-[#163829]">Customer address</p>
+                                <div className="relative aspect-video w-full bg-[#081A12]">
+                                  <iframe
+                                    title="Customer address on a map"
+                                    width="100%"
+                                    height="100%"
+                                    frameBorder="0"
+                                    scrolling="no"
+                                    src={`https://maps.google.com/maps?q=${encodeURIComponent(`${address}, Aylesbury, UK`)}&t=&z=15&ie=UTF8&iwloc=&output=embed`}
+                                    className="w-full h-full"
+                                  />
+                                </div>
+                              </div>
+                            )}
 
-                          <div className="space-y-2 text-xs font-body">
-                            <div className="flex items-start gap-2.5 text-slate-300">
-                              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[#F5C044]/20 text-[#F5C044] font-mono font-bold text-[10px]">
-                                1
-                              </span>
-                              <div>
-                                <p className="font-bold text-white">Start at Just Spuds Market Square</p>
-                                <p className="text-[11px] text-slate-400">Head South-East towards Cambridge Street / A41</p>
+                            <div className="space-y-1.5 pt-1">
+                              <span className="text-xs font-bold text-slate-300">Directions in</span>
+                              <div className="grid grid-cols-3 gap-2 text-xs">
+                                {[
+                                  { label: 'Google Maps', href: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(address)}` },
+                                  { label: 'Apple Maps', href: `https://maps.apple.com/?daddr=${encodeURIComponent(address)}` },
+                                  { label: 'Waze', href: `https://waze.com/ul?q=${encodeURIComponent(address)}&navigate=yes` },
+                                ].map((app) => (
+                                  <a
+                                    key={app.label}
+                                    href={app.href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="grid min-h-[44px] place-items-center rounded-xl bg-[#163829] border border-[#1D4433] text-center font-bold text-slate-200 hover:bg-[#1D4433] transition"
+                                  >
+                                    {app.label}
+                                  </a>
+                                ))}
                               </div>
                             </div>
-
-                            <div className="flex items-start gap-2.5 text-slate-300">
-                              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[#F5C044]/20 text-[#F5C044] font-mono font-bold text-[10px]">
-                                2
-                              </span>
-                              <div>
-                                <p className="font-bold text-white">Turn onto High Street / A41 (0.4 mi)</p>
-                                <p className="text-[11px] text-slate-400">Continue straight towards customer postcode sector {activeDelivery.customer.postcode || 'HP20'}</p>
-                              </div>
-                            </div>
-
-                            <div className="flex items-start gap-2.5 text-slate-300">
-                              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-emerald-500/20 text-emerald-400 font-mono font-bold text-[10px]">
-                                3
-                              </span>
-                              <div>
-                                <p className="font-bold text-white">Turn onto {activeDelivery.customer.streetAddress || 'Customer Street'} (0.2 mi)</p>
-                                <p className="text-[11px] text-slate-400">Destination will be on your left / right doorstep</p>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* 3. EXTERNAL MAP APP LAUNCHER BUTTONS */}
-                        <div className="space-y-1.5 pt-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            Launch External Navigation App:
-                          </span>
-                          <div className="grid grid-cols-3 gap-2 text-xs">
-                            <a
-                              href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-                                `${activeDelivery.customer.streetAddress || 'Market Square'}, ${activeDelivery.customer.postcode || 'HP20'}`
-                              )}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="rounded-xl bg-[#163829] border border-[#1D4433] py-2 text-center font-bold text-slate-200 hover:bg-[#1D4433] transition"
-                            >
-                              🌐 Google Maps
-                            </a>
-
-                            <a
-                              href={`https://maps.apple.com/?daddr=${encodeURIComponent(
-                                `${activeDelivery.customer.streetAddress || 'Market Square'}, ${activeDelivery.customer.postcode || 'HP20'}`
-                              )}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="rounded-xl bg-[#163829] border border-[#1D4433] py-2 text-center font-bold text-slate-200 hover:bg-[#1D4433] transition"
-                            >
-                              🍏 Apple Maps
-                            </a>
-
-                            <a
-                              href={`https://waze.com/ul?q=${encodeURIComponent(
-                                `${activeDelivery.customer.streetAddress || 'Market Square'}, ${activeDelivery.customer.postcode || 'HP20'}`
-                              )}&navigate=yes`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="rounded-xl bg-[#163829] border border-[#1D4433] py-2 text-center font-bold text-slate-200 hover:bg-[#1D4433] transition"
-                            >
-                              🧭 Waze
-                            </a>
-                          </div>
-                        </div>
+                          </>
+                        )}
 
                         {/* CALL CUSTOMER & STORE */}
                         <div className="flex items-center gap-2 pt-1">
-                          <a
-                            href={`tel:${activeDelivery.customer.phone}`}
-                            className="flex-1 rounded-xl bg-[#163829] border border-[#1D4433] py-2.5 text-center text-xs font-bold text-slate-200 hover:bg-[#1D4433]"
-                          >
-                            📞 Call Customer ({activeDelivery.customer.phone || '07700 900123'})
-                          </a>
+                          {activeDelivery.customer.phone && (
+                            <a
+                              href={`tel:${activeDelivery.customer.phone}`}
+                              className="flex-1 rounded-xl bg-[#163829] border border-[#1D4433] py-3 text-center text-xs font-bold text-slate-200 hover:bg-[#1D4433]"
+                            >
+                              📞 Call Customer ({activeDelivery.customer.phone})
+                            </a>
+                          )}
                           <a
                             href={getBusinessDetails().phoneHref}
-                            className="rounded-xl bg-[#163829] border border-[#1D4433] px-3 py-2.5 text-center text-xs font-bold text-slate-400 hover:bg-[#1D4433]"
+                            className={cx('rounded-xl bg-[#163829] border border-[#1D4433] px-3 py-3 text-center text-xs font-bold text-slate-200 hover:bg-[#1D4433]', !activeDelivery.customer.phone && 'flex-1')}
                           >
                             🏪 Call Store
                           </a>
@@ -838,11 +869,7 @@ export default function DriverDashboardPage() {
                         {/* PIN VERIFICATION BUTTON */}
                         <button
                           type="button"
-                          onClick={() => {
-                            setPinVerifyError('')
-                            setEnteredPin('')
-                            setPinModalOpen(true)
-                          }}
+                          onClick={() => openPinModal(activeDelivery)}
                           className="w-full rounded-2xl bg-emerald-500 py-3.5 text-xs font-bold text-slate-950 uppercase tracking-wider hover:bg-emerald-400 transition shadow-lg"
                         >
                           🎉 Arrived at Doorstep (Enter Delivery PIN) &rarr;
@@ -854,15 +881,21 @@ export default function DriverDashboardPage() {
                     <div className="flex items-center justify-between pt-2 border-t border-[#163829]/80 font-body text-xs">
                       <button
                         type="button"
-                        onClick={() => setShowCancelModal(true)}
-                        className="text-red-400 hover:text-red-300 underline font-semibold text-[11px]"
+                        onClick={() => {
+                          setSelectedDeliveryId(activeDelivery.id)
+                          setShowCancelModal(true)
+                        }}
+                        className="min-h-[44px] text-red-400 hover:text-red-300 underline font-semibold text-[11px]"
                       >
                         Cancel / Drop Task
                       </button>
                       <button
                         type="button"
-                        onClick={() => setShowFailModal(true)}
-                        className="text-slate-400 hover:text-slate-300 text-[11px]"
+                        onClick={() => {
+                          setSelectedDeliveryId(activeDelivery.id)
+                          setShowFailModal(true)
+                        }}
+                        className="min-h-[44px] text-slate-400 hover:text-slate-300 text-[11px]"
                       >
                         Report Delivery Issue ⚠️
                       </button>
@@ -873,13 +906,12 @@ export default function DriverDashboardPage() {
             )}
 
             {/* 2. AVAILABLE DELIVERY REQUESTS (WHEN ONLINE) */}
-            {currentDriver?.isOnline && activeDeliveries.length < 5 && (
+            {currentDriver.isOnline && activeDeliveries.length < 5 && (
               <div className="space-y-3 pt-2">
                 <div className="flex items-center justify-between px-1">
                   <h2 className="font-body text-xs font-bold uppercase tracking-wider text-slate-400">
                     Available Orders to Pickup ({availableRequests.length})
                   </h2>
-                  <span className="text-[11px] text-emerald-400 font-mono animate-pulse">● Live Dispatch Bus</span>
                 </div>
 
                 {availableRequests.length === 0 ? (
@@ -887,7 +919,7 @@ export default function DriverDashboardPage() {
                     <span className="text-3xl animate-bounce">🛵</span>
                     <h3 className="display text-base text-white font-bold">Waiting for New Deliveries</h3>
                     <p className="font-body text-xs text-slate-400 max-w-xs mx-auto">
-                      As soon as the kitchen team accepts an order for delivery, it will appear here instantly.
+                      A delivery shows here when the kitchen sends it to the driver app.
                     </p>
                   </div>
                 ) : (
@@ -900,9 +932,11 @@ export default function DriverDashboardPage() {
                         <span className="rounded-full bg-[#D9A430]/20 px-2.5 py-0.5 font-mono text-xs font-bold text-[#F5C044] border border-[#D9A430]/30">
                           Order #{req.shortId}
                         </span>
-                        <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-body text-[11px] font-bold text-emerald-300">
-                          £4.50 Payout + Tips
-                        </span>
+                        {driverPayFor(req) > 0 && (
+                          <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-body text-[11px] font-bold text-emerald-300">
+                            You earn {gbp(driverPayFor(req))}
+                          </span>
+                        )}
                       </div>
 
                       <div className="space-y-1 font-body text-xs">
@@ -986,13 +1020,13 @@ export default function DriverDashboardPage() {
                         <span className="text-slate-300 font-medium">{item.customer.name}</span>
                       </div>
                       <p className="text-[11px] text-slate-500">
-                        {new Date(item.createdAt).toLocaleDateString()} at{' '}
-                        {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} &bull;{' '}
+                        {deliveredOn(item).toLocaleDateString('en-GB')} at{' '}
+                        {deliveredOn(item).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} &bull;{' '}
                         {item.customer.postcode || 'HP20'}
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="font-bold text-emerald-400 block">+£4.50</span>
+                      {driverPayFor(item) > 0 && <span className="font-bold text-emerald-400 block">+{gbp(driverPayFor(item))}</span>}
                       <span className="text-[10px] text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-500/20">
                         Delivered ✓
                       </span>
@@ -1011,36 +1045,33 @@ export default function DriverDashboardPage() {
           <div className="space-y-4">
             <div className="rounded-3xl border border-[#163829] bg-[#0E291E] p-6 space-y-4 text-center">
               <img
-                src={currentDriver?.avatar}
-                alt={currentDriver?.name}
+                src={currentDriver.avatar}
+                alt={currentDriver.name}
                 className="h-20 w-20 rounded-3xl border-4 border-[#F5C044] mx-auto object-cover"
               />
               <div>
-                <h3 className="display text-lg text-white font-bold">{currentDriver?.name}</h3>
-                <p className="font-body text-xs text-slate-400">{currentDriver?.email}</p>
-                <p className="font-body text-xs text-slate-400">{currentDriver?.phone}</p>
+                <h3 className="display text-lg text-white font-bold">{currentDriver.name}</h3>
+                <p className="font-body text-xs text-slate-400">{currentDriver.email}</p>
+                <p className="font-body text-xs text-slate-400">{currentDriver.phone}</p>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-left pt-2 border-t border-[#163829] font-body text-xs">
                 <div className="rounded-2xl bg-[#081A12]/60 p-3 border border-[#163829]">
                   <span className="text-[10px] uppercase text-slate-500 font-bold block">Vehicle Type</span>
-                  <span className="text-white font-bold">{currentDriver?.vehicleType}</span>
+                  <span className="text-white font-bold">{currentDriver.vehicleType}</span>
                 </div>
                 <div className="rounded-2xl bg-[#081A12]/60 p-3 border border-[#163829]">
                   <span className="text-[10px] uppercase text-slate-500 font-bold block">Registration</span>
-                  <span className="font-mono text-[#F5C044] font-bold">{currentDriver?.vehicleReg}</span>
+                  <span className="font-mono text-[#F5C044] font-bold">{currentDriver.vehicleReg}</span>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  logout()
-                  setCurrentUser(null)
-                }}
+                onClick={signOut}
                 className="w-full rounded-2xl bg-[#163829] border border-[#1D4433] py-3 text-xs font-bold text-red-400 uppercase tracking-wider hover:bg-[#1D4433] transition"
               >
-                🔒 Lock Terminal & Sign Out
+                Sign out
               </button>
             </div>
           </div>
@@ -1050,7 +1081,7 @@ export default function DriverDashboardPage() {
       {/* ========================================================= */}
       {/* DELIVERY PIN (OTP) VERIFICATION MODAL */}
       {/* ========================================================= */}
-      {pinModalOpen && activeDelivery && (
+      {pinModalOpen && !modalOrderGone && activeDelivery && (
         <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-[#081A12]/80 p-4 backdrop-blur-md">
           <div className="w-full max-w-sm rounded-3xl border border-[#163829] bg-[#0E291E] p-6 shadow-2xl space-y-4 font-body">
             <div className="text-center space-y-1">
@@ -1062,18 +1093,33 @@ export default function DriverDashboardPage() {
             </div>
 
             {/* PAYMENT DUE NOTICE */}
-            <div className="rounded-2xl border border-[#F5C044]/50 bg-[#D9A430]/15 p-3 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <span className="text-base">📟</span>
-                <div>
-                  <span className="font-bold text-[#F7CC63] block text-[10px] uppercase">Collect Payment</span>
-                  <span className="font-mono font-black text-sm text-white">{gbp(activeDelivery.payment.total)}</span>
+            {isSettled(activeDelivery) ? (
+              <p className="rounded-2xl border border-emerald-400 bg-emerald-500/15 p-3 text-center text-base font-black text-white">PAID: collect nothing</p>
+            ) : (
+              <div className="rounded-2xl border border-[#F5C044]/50 bg-[#D9A430]/15 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold text-[#F7CC63]">Collect payment</span>
+                  <span className="text-lg font-black tabular-nums text-white">{gbp(activeDelivery.payment.total)}</span>
+                </div>
+                <div role="group" aria-label="How the customer paid" className="grid grid-cols-2 gap-2">
+                  {([['cash', 'Cash'], ['driver_device', 'Card']] as const).map(([value, text]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setPaidBy(value)}
+                      aria-pressed={paidBy === value}
+                      className={cx(
+                        'min-h-[52px] rounded-xl border text-base font-black',
+                        paidBy === value ? 'border-[#F7CC63] bg-[#F5C044] text-slate-950' : 'border-[#1D4433] bg-[#163829] text-slate-300',
+                      )}
+                    >
+                      {paidBy === value && '✓ '}
+                      {text}
+                    </button>
+                  ))}
                 </div>
               </div>
-              <span className="rounded-full bg-[#F5C044] px-2.5 py-1 text-[10px] font-black text-slate-950 uppercase">
-                {activeDelivery.payment.method === 'cash' ? '💵 Cash' : '💳 Card Device'}
-              </span>
-            </div>
+            )}
 
             <div>
               <PinInput
@@ -1102,13 +1148,37 @@ export default function DriverDashboardPage() {
                 Verify PIN & Complete Delivery ✓
               </button>
 
-              <button
-                type="button"
-                onClick={handleManagerBypassComplete}
-                className="w-full rounded-2xl border border-[#1D4433] bg-[#163829] py-2.5 text-[11px] font-bold text-slate-300 hover:bg-[#1D4433] transition"
-              >
-                Manager Bypass (Customer cannot find phone)
-              </button>
+              {askManager ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void handleManagerBypassComplete()
+                  }}
+                  className="space-y-2 rounded-2xl border border-[#1D4433] bg-[#163829]/60 p-3"
+                >
+                  <p className="text-xs text-slate-300">A manager enters their PIN here, or ask the shop to mark the order delivered on the till.</p>
+                  <PinInput
+                    maxLength={8}
+                    autoFocus
+                    placeholder="Manager PIN"
+                    aria-label="Manager PIN"
+                    value={managerPin}
+                    onChange={(e) => setManagerPin(e.target.value)}
+                    className="w-full rounded-xl border border-[#1D4433] bg-[#081A12] px-4 py-3 text-center text-lg font-mono tracking-widest text-[#F5C044] placeholder:text-slate-500 focus:border-[#F5C044] focus:outline-none"
+                  />
+                  <button type="submit" disabled={!managerPin.trim() || checkingManager} className="w-full min-h-[44px] rounded-xl bg-[#F5C044] text-xs font-black text-slate-950 disabled:opacity-50">
+                    {checkingManager ? 'Checking...' : 'Complete without customer PIN'}
+                  </button>
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAskManager(true)}
+                  className="w-full min-h-[44px] rounded-2xl border border-[#1D4433] bg-[#163829] text-xs font-bold text-slate-300 hover:bg-[#1D4433] transition"
+                >
+                  Customer cannot find the PIN
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1125,7 +1195,7 @@ export default function DriverDashboardPage() {
       {/* ========================================================= */}
       {/* CANCEL / DROP DELIVERY MODAL */}
       {/* ========================================================= */}
-      {showCancelModal && activeDelivery && (
+      {showCancelModal && !modalOrderGone && activeDelivery && (
         <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-[#081A12]/80 p-4 backdrop-blur-md">
           <div className="w-full max-w-sm rounded-3xl border border-red-500/40 bg-[#0E291E] p-6 shadow-2xl space-y-4 font-body">
             <div className="text-center space-y-1">
@@ -1193,7 +1263,7 @@ export default function DriverDashboardPage() {
       {/* ========================================================= */}
       {/* REPORT FAILED DELIVERY MODAL */}
       {/* ========================================================= */}
-      {showFailModal && activeDelivery && (
+      {showFailModal && !modalOrderGone && activeDelivery && (
         <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-[#081A12]/80 p-4 backdrop-blur-md">
           <div className="w-full max-w-sm rounded-3xl border border-red-500/40 bg-[#0E291E] p-6 shadow-2xl space-y-4 font-body">
             <div className="text-center space-y-1">

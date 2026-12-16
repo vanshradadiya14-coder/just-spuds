@@ -200,24 +200,50 @@ export function playPOSTouchTone(type: 'tap' | 'numpad' | 'comp' | 'action' = 't
   } catch {}
 }
 
-/**
- * Direct Cash Drawer Kick
- * Sends electrical pulse down the RJ11 cable connected to the thermal printer
- */
-export async function kickCashDrawer(): Promise<{ success: boolean; message: string }> {
-  playCashRegisterChime()
+export interface DrawerKickResult {
+  success: boolean
+  /** The open signal really went to the printer. */
+  sent: boolean
+  message: string
+}
 
+let lastKick: { at: number; result: Promise<DrawerKickResult> } | null = null
+
+/**
+ * Sends the open signal down the drawer cable of a directly connected printer.
+ * The Windows printer cannot be sent one: there the drawer only opens when
+ * something prints (see printDrawerSlip in receiptPrinter).
+ */
+export function kickCashDrawer(): Promise<DrawerKickResult> {
+  const result = sendDrawerKick()
+  lastKick = { at: Date.now(), result }
+  return result
+}
+
+/**
+ * How the kick sent a moment ago went. The till store opens the drawer itself
+ * as it records a movement, so a screen can ask what happened without opening
+ * the drawer a second time.
+ */
+export function recentDrawerKick(): Promise<DrawerKickResult> | null {
+  return lastKick && Date.now() - lastKick.at < 3000 ? lastKick.result : null
+}
+
+async function sendDrawerKick(): Promise<DrawerKickResult> {
+  playCashRegisterChime()
   if (isDirectPrinterReady()) {
     try {
       await writeToPrinter(ESC_POS.DRAWER_KICK_PIN2)
-      return { success: true, message: 'Cash drawer opened.' }
+      return { success: true, sent: true, message: 'Drawer opened' }
     } catch (e) {
       console.warn('Drawer kick failed:', e)
     }
   }
-  // Windows-printer route: most drivers have "open drawer before printing" in
-  // their own settings — the drawer opens with the receipt.
-  return { success: true, message: 'Drawer opens with the receipt (printer driver setting).' }
+  return {
+    success: false,
+    sent: false,
+    message: getPrinterPrefs().mode === 'browser' ? 'The drawer opens only when a slip prints' : 'Receipt printer not found. Open the drawer with the key',
+  }
 }
 
 /* ----------------------------------------------- direct printer (no dialog) -- */
@@ -335,17 +361,13 @@ export async function connectUsbPrinter(): Promise<{ ok: boolean; message: strin
     const device = await usb.requestDevice({ filters: [] })
     await openUsb(device)
     setPrinterPrefs({ mode: 'usb' })
+    watchUsb(usb)
     return { ok: true, message: `Connected to ${printerStatus.name}.` }
   } catch (err: any) {
     const message = err?.name === 'NotFoundError' ? 'No printer chosen.' : err?.message || 'Could not connect to the printer.'
     setStatus({ connected: false, lastStatusText: message })
     return { ok: false, message }
   }
-}
-
-/** Kept for older callers. */
-export async function connectWebUSBPrinter(): Promise<boolean> {
-  return (await connectUsbPrinter()).ok
 }
 
 /** Asks for a serial / Bluetooth / virtual-COM printer. */
@@ -381,11 +403,28 @@ export async function disconnectDirectPrinter(): Promise<void> {
   }
   activeUSBDevice = null
   activeSerialPort = null
+  writeChain = Promise.resolve()
   setPrinterPrefs({ mode: 'browser' })
   setStatus({ connected: false, type: 'browser', name: 'Windows printer', lastStatusText: 'Prints through the browser' })
 }
 
 let restoring: Promise<void> | null = null
+let usbWatched = false
+
+/** Printer switched off and on again, or the cable re-plugged: pick it back up. Set up once. */
+function watchUsb(usb: any) {
+  if (usbWatched || !usb.addEventListener) return
+  usbWatched = true
+  usb.addEventListener('connect', (e: any) => {
+    // The till may have been moved to the Windows printer since.
+    if (getPrinterPrefs().mode === 'usb') void openUsb(e.device).catch(() => {})
+  })
+  usb.addEventListener('disconnect', (e: any) => {
+    if (e.device !== activeUSBDevice) return
+    activeUSBDevice = null
+    setStatus({ connected: false, lastStatusText: 'Printer disconnected' })
+  })
+}
 
 /**
  * Reconnects the printer this device used last, without asking — the browser
@@ -398,17 +437,10 @@ export function restoreDirectPrinter(): Promise<void> {
     try {
       if (prefs.mode === 'usb' && (navigator as any).usb) {
         const usb = (navigator as any).usb
+        watchUsb(usb)
         const [device] = await usb.getDevices()
         if (device) await openUsb(device)
         else setStatus({ connected: false, type: 'webusb', name: 'USB receipt printer', lastStatusText: 'Not found — is it switched on and plugged in?' })
-        // Printer switched off and on again, or the cable re-plugged: pick it back up.
-        usb.addEventListener?.('connect', (e: any) => void openUsb(e.device).catch(() => {}))
-        usb.addEventListener?.('disconnect', (e: any) => {
-          if (e.device === activeUSBDevice) {
-            activeUSBDevice = null
-            setStatus({ connected: false, lastStatusText: 'Printer disconnected' })
-          }
-        })
       } else if (prefs.mode === 'serial' && (navigator as any).serial) {
         const [port] = await (navigator as any).serial.getPorts()
         if (port) await openSerial(port, prefs.baud)
@@ -425,19 +457,57 @@ export function restoreDirectPrinter(): Promise<void> {
   return restoring
 }
 
-/** Sends raw bytes to the connected receipt printer. */
-export async function writeToPrinter(data: Uint8Array): Promise<void> {
+/** A switched-off or jammed printer never answers; without a limit it would hold up every later slip. */
+const WRITE_TIMEOUT_MS = 8000
+
+function withTimeout<T>(job: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('The receipt printer is not answering.')), ms)
+  })
+  return Promise.race([job, late]).finally(() => clearTimeout(timer))
+}
+
+let writeChain: Promise<void> = Promise.resolve()
+
+/**
+ * Sends raw bytes to the connected receipt printer, one job after another: the
+ * drawer signal and the receipt of a cash sale are sent together, and a serial
+ * port refuses a second writer while the first is busy.
+ */
+export function writeToPrinter(data: Uint8Array): Promise<void> {
+  const job = writeChain.then(() => writeNow(data))
+  writeChain = job.catch(() => {})
+  return job
+}
+
+async function writeNow(data: Uint8Array): Promise<void> {
   if (activeUSBDevice && activeUSBDevice.opened) {
-    // Small chunks: some printers drop part of a large single transfer.
-    for (let i = 0; i < data.length; i += 4096) {
-      await activeUSBDevice.transferOut(usbOutEndpoint, data.slice(i, i + 4096))
+    const device = activeUSBDevice
+    try {
+      // Small chunks: some printers drop part of a large single transfer.
+      for (let i = 0; i < data.length; i += 4096) {
+        await withTimeout(device.transferOut(usbOutEndpoint, data.slice(i, i + 4096)), WRITE_TIMEOUT_MS)
+      }
+    } catch (err) {
+      // Closing drops the stuck transfer, so it cannot come out later as a second copy. The next slip reconnects.
+      void Promise.resolve(device.close?.()).catch(() => {})
+      if (activeUSBDevice === device) activeUSBDevice = null
+      setStatus({ connected: false, lastStatusText: 'Printer not answering' })
+      throw err
     }
     return
   }
   if (activeSerialPort && activeSerialPort.writable) {
     const writer = activeSerialPort.writable.getWriter()
+    // A long report at a slow speed takes a while to send: 10 bits a character.
+    const sendingMs = (data.length * 10000) / Math.max(1, getPrinterPrefs().baud)
     try {
-      await writer.write(data)
+      await withTimeout(writer.write(data), WRITE_TIMEOUT_MS + sendingMs)
+    } catch (err) {
+      // Drop what is still waiting, so it cannot come out later as a second copy.
+      void Promise.resolve(writer.abort?.()).catch(() => {})
+      throw err
     } finally {
       writer.releaseLock()
     }

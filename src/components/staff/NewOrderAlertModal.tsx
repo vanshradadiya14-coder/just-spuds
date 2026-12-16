@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { getFirstOrderOfferCheck, getPriceCheck, type Order } from '../../services/orderStore'
+import { getFirstOrderOfferCheck, getPriceCheck, READY_IN_OPTIONS, type Order } from '../../services/orderStore'
 import { type AlertSoundState, type OnlineOrderAlert } from '../../services/alertSoundBus'
 import { lineUnitPrice } from '../../hooks/useCart'
 import { cx, gbp } from '../../utils/format'
@@ -9,12 +9,15 @@ interface NewOrderAlertModalProps {
   alerts: OnlineOrderAlert[]
   orders: Order[]
   soundState: AlertSoundState
-  onAccept: (order: Order, print: boolean) => void
+  /** `readyInMins`: the time staff promise the customer. Not given for a pre-order, whose slot is already agreed. */
+  onAccept: (order: Order, print: boolean, readyInMins?: number) => void
   onDecline: (order: Order) => void
   onSilence: (orderId: string) => void
   onOpenSoundSettings: () => void
   /** Accept & Print is the primary action when the till setting says tickets print automatically. */
   printByDefault: boolean
+  /** The ticket already printed when the order arrived: the second button then says "print again". */
+  alreadyPrinted?: boolean
 }
 
 function elapsedLabel(iso: string, now: number) {
@@ -38,6 +41,7 @@ export default function NewOrderAlertModal({
   onSilence,
   onOpenSoundSettings,
   printByDefault,
+  alreadyPrinted = false,
 }: NewOrderAlertModalProps) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -58,20 +62,26 @@ export default function NewOrderAlertModal({
   const current = queue[0]
   const rest = queue.slice(1)
 
+  // Same times the website shows unless staff pick another.
+  const [picked, setPicked] = useState<{ orderId: string; mins: number } | null>(null)
+  const readyInFor = (o: Order) => (o.isScheduled ? undefined : picked?.orderId === o.id ? picked.mins : o.fulfilment === 'delivery' ? 30 : 15)
+
   // Enter accepts the order in front so a cook with floury hands can hit one key.
   useEffect(() => {
     if (!current) return
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
-      if (e.key === 'Enter') {
+      // A held key must not accept the next order as well.
+      if (e.key === 'Enter' && !e.repeat) {
         e.preventDefault()
-        onAccept(current.order, printByDefault)
+        onAccept(current.order, printByDefault, readyInFor(current.order))
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [current, onAccept, printByDefault])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, onAccept, printByDefault, picked])
 
   if (!current) return null
   const { order, alert } = current
@@ -200,11 +210,31 @@ export default function NewOrderAlertModal({
             ))}
           </ul>
 
+          {!order.isScheduled && (
+            <div role="group" aria-label={isDelivery ? 'Minutes until it is at the door' : 'Minutes until it is ready'} className="flex flex-wrap items-center gap-2">
+              <span className="w-full text-sm font-bold text-white/80 sm:w-auto sm:pr-1">{isDelivery ? 'With the customer in' : 'Ready in'}</span>
+              {READY_IN_OPTIONS.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setPicked({ orderId: order.id, mins: m })}
+                  aria-pressed={readyInFor(order) === m}
+                  className={cx(
+                    'min-h-[48px] flex-1 rounded-xl border text-sm font-black transition',
+                    readyInFor(order) === m ? 'border-[#F7CC63] bg-[#F5C044] text-ink' : 'border-white/15 bg-white/5 text-white hover:bg-white/15',
+                  )}
+                >
+                  {m} min
+                </button>
+              ))}
+            </div>
+          )}
+
           {/* Actions */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => onAccept(order, printByDefault)}
+              onClick={() => onAccept(order, printByDefault, readyInFor(order))}
               className="rounded-2xl bg-emerald-500 py-4 text-base font-black uppercase tracking-wider text-ink shadow-glow hover:bg-emerald-400 active:scale-[0.98] transition"
             >
               ✓ {printByDefault ? 'Accept & Print' : 'Accept order'}
@@ -212,10 +242,10 @@ export default function NewOrderAlertModal({
             </button>
             <button
               type="button"
-              onClick={() => onAccept(order, !printByDefault)}
+              onClick={() => onAccept(order, !printByDefault, readyInFor(order))}
               className="rounded-2xl border border-emerald-400/50 bg-emerald-500/10 py-4 text-base font-black uppercase tracking-wider text-emerald-300 hover:bg-emerald-500/25 active:scale-[0.98] transition"
             >
-              {printByDefault ? '✓ Accept (no print)' : '🖨️ Accept & Print'}
+              {printByDefault ? '✓ Accept (no print)' : alreadyPrinted ? '🖨️ Accept & print again' : '🖨️ Accept & Print'}
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -251,7 +281,7 @@ export default function NewOrderAlertModal({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onAccept(o, printByDefault)}
+                  onClick={() => onAccept(o, printByDefault, readyInFor(o))}
                   className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-black text-ink hover:bg-emerald-400"
                 >
                   ✓ Accept
@@ -260,7 +290,7 @@ export default function NewOrderAlertModal({
             ))}
             <button
               type="button"
-              onClick={() => queue.forEach(({ order: o }) => onAccept(o, false))}
+              onClick={() => queue.forEach(({ order: o }) => onAccept(o, false, readyInFor(o)))}
               className="w-full rounded-xl border border-emerald-400/40 bg-emerald-500/10 py-2.5 text-xs font-black uppercase tracking-wider text-emerald-300 hover:bg-emerald-500/25"
               title="Accepts every waiting order; print tickets from the cards afterwards"
             >

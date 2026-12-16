@@ -385,7 +385,7 @@ input, select, textarea { min-width: 0; }
 .float-idle { animation: idle-float 9s ease-in-out infinite; will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .float-idle { animation: none; } }
 
-/* --------------------------------------------------- thermal pos receipt & z-report print -- */
+/* --------------------------------------------------- thermal receipt & report print -- */
 /* Body-level print slips (components/PrintSlip.tsx): invisible on screen, the only
    thing on paper while one is printing, and free to run over several pages. */
 .print-slip-root {
@@ -443,27 +443,6 @@ input, select, textarea { min-width: 0; }
   /* No browser margins: also removes the date / URL headers and footers. */
   @page {
     margin: 0;
-  }
-  /* Admin's Z-report pop-up (AdminZReportModal) still prints itself. */
-  body:not(.printing-slip) * {
-    visibility: hidden;
-  }
-  body:not(.printing-slip) .z-report,
-  body:not(.printing-slip) .z-report * {
-    visibility: visible;
-  }
-  body:not(.printing-slip) .z-report {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 72mm !important;
-    max-width: 72mm !important;
-    margin: 0 !important;
-    padding: 1mm !important;
-    border: none !important;
-    box-shadow: none !important;
-    background: white !important;
-    color: black !important;
   }
 }
 

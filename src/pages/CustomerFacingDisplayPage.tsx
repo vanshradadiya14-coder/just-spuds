@@ -4,6 +4,7 @@ import { CFD_FULLSCREEN } from '../services/customerDisplay'
 import { computeVat, isVatRegistered } from '../services/vat'
 import { lineUnitPrice, type CartLine } from '../hooks/useCart'
 import { MEAL_DEAL, MINI_SPUD_OFFER } from '../data/menu'
+import { LOGO_SMALL, webpCopy } from '../data/webpImages'
 import { gbp } from '../utils/format'
 import { extrasText, mealText, modifierText, saladsText, saucesText } from '../utils/lineText'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
@@ -47,7 +48,15 @@ function Welcome() {
     <div className="relative flex-1">
       {SLIDES.map((s, n) => (
         <div key={s.title} className={`absolute inset-0 transition-opacity duration-1000 ${n === i ? 'opacity-100' : 'opacity-0'}`} aria-hidden={n !== i}>
-          <img src={s.image} alt="" className="h-full w-full object-cover" />
+          <img
+            src={webpCopy(s.image) || s.image}
+            alt=""
+            onError={(e) => {
+              // Once only: if the original is missing too, it must not loop.
+              if (!e.currentTarget.src.endsWith(s.image)) e.currentTarget.src = s.image
+            }}
+            className="h-full w-full object-cover"
+          />
           <div className="absolute inset-0 bg-gradient-to-t from-[#081A12] via-[#081A12]/45 to-[#081A12]/25" />
           <div className="absolute inset-x-0 bottom-0 p-[5vw]">
             <p className="display text-[clamp(2.25rem,6.5vw,6rem)] font-black leading-[1.05] text-white">{s.title}</p>
@@ -175,7 +184,7 @@ export default function CustomerFacingDisplayPage() {
     <div className="flex h-screen select-none flex-col overflow-hidden bg-[#0E291E] font-body text-white supports-[height:100dvh]:h-dvh" onClick={goFull}>
       <header className="relative z-10 flex shrink-0 items-center justify-between gap-4 border-b border-white/10 bg-[#0E291E] px-[3vw] py-3">
         <div className="flex items-center gap-3">
-          <img src="/assets/brand/logo.png" alt="" className="h-14 w-14 rounded-full" />
+          <img src={LOGO_SMALL} alt="" className="h-14 w-14 rounded-full" />
           <p className="display text-[clamp(1.4rem,2.4vw,2.2rem)] font-black">Just Spuds</p>
         </div>
         {view === 'basket' ? (

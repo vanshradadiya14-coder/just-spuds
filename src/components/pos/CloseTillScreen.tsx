@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import {
   calculateDenominationsTotal,
   closeTillShift,
   EMPTY_DENOMINATIONS,
+  getAllShifts,
   performNoSaleDrawerKick,
   type CashDenominations,
   type TillShift,
@@ -12,6 +13,10 @@ import { getCategories, getProducts } from '../../services/menuStore'
 import { isVatRegistered } from '../../services/vat'
 import { buildEndOfDayReport, type EndOfDayReport, type ReportRow } from '../../services/endOfDayReport'
 import { subscribeSyncStatus, syncNow, type SyncStatus } from '../../services/cloudSync'
+import { driverCashCollected, driverCashIn, driverCashTotal, recordDriverCash, withDriverCash, type DriverCash } from '../../services/driverCash'
+import { getDrivers } from '../../services/driverStore'
+import { needsFinishTime, subscribeTimeclock, type TimeclockEntry } from '../../services/timeclockStore'
+import { printDrawerSlip } from '../../services/receiptPrinter'
 import { gbp } from '../../utils/format'
 
 /**
@@ -46,6 +51,20 @@ const toPence = (s: string) => {
   const v = parseFloat(s)
   return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) : undefined
 }
+
+const buildReport = (shift: TillShift, orders: Order[], kind: 'X' | 'Z') =>
+  withDriverCash(
+    buildEndOfDayReport({
+      shift,
+      orders,
+      products: getProducts(),
+      categories: getCategories(),
+      vatRegistered: isVatRegistered(),
+      kind,
+      otherShifts: getAllShifts(),
+    }),
+    shift,
+  )
 
 export default function CloseTillScreen({
   shift,
@@ -82,14 +101,25 @@ export default function CloseTillScreen({
   const [tab, setTab] = useState<Tab>('summary')
   const [confirm, setConfirm] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [closeError, setCloseError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [driverCashOpen, setDriverCashOpen] = useState(false)
+  const [onClock, setOnClock] = useState<TimeclockEntry[]>([])
+  const peopleOnClock = new Set(onClock.map((e) => e.staffId)).size
 
   useEffect(() => subscribeOrders(setOrders), [])
   useEffect(() => subscribeSyncStatus(setSync), [])
+  useEffect(() => subscribeTimeclock((all) => setOnClock(all.filter((e) => !e.clockOut))), [])
 
-  const live = useMemo(
-    () => buildEndOfDayReport({ shift, orders, products: getProducts(), categories: getCategories(), vatRegistered: isVatRegistered(), kind: 'X' }),
-    [shift, orders],
-  )
+  const live = useMemo(() => buildReport(shift, orders, 'X'), [shift, orders])
+
+  // Cash the drivers took at the door, less what each has handed in.
+  const handedIn = driverCashIn(shift)
+  const collected = driverCashCollected(live, shift, orders)
+  const stillHeld: DriverCash[] = collected
+    .map((c) => ({ driver: c.driver, amount: Math.max(0, c.amount - (handedIn.find((h) => h.driver === c.driver)?.amount ?? 0)) }))
+    .filter((c) => c.amount > 0)
+  const driverNames = [...new Set([...collected.map((c) => c.driver), ...getDrivers().filter((d) => d.status === 'ACTIVE').map((d) => d.name)])]
 
   const countedCash = calculateDenominationsTotal(denoms)
   const cashVariance = countedCash - shift.expectedCash
@@ -109,14 +139,17 @@ export default function CloseTillScreen({
   const doClose = () => {
     if (busy) return
     setBusy(true)
+    setCloseError(null)
     try {
       const { closedShift } = closeTillShift(userName, cashDone ? denoms : null, note, {
         countedCard,
         countedOther: otherTaken > 0 ? countedOther : undefined,
-        buildReport: (closed) =>
-          buildEndOfDayReport({ shift: closed, orders: getStoredOrders(), products: getProducts(), categories: getCategories(), vatRegistered: isVatRegistered(), kind: 'Z' }),
+        buildReport: (closed) => buildReport(closed, getStoredOrders(), 'Z'),
       })
       onClosed(closedShift)
+    } catch (err) {
+      // Nothing was stored: the shift is still open.
+      setCloseError(err instanceof Error ? err.message : 'The till was not closed. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -137,6 +170,20 @@ export default function CloseTillScreen({
       return
     }
     doClose()
+  }
+
+  const openDrawer = () => {
+    performNoSaleDrawerKick(userName, 'Cash up count')
+    void printDrawerSlip('Cash up count', userName).then((res) => setNotice(res.message))
+  }
+
+  const takeDriverCash = (driver: string, amount: number) => {
+    if (!recordDriverCash(driver, amount, userName)) return
+    setDriverCashOpen(false)
+    // Money just went into the drawer, so an earlier count no longer matches it.
+    const recount = cashDone ? ' Count the drawer again with this money in it.' : ''
+    setCashDone(false)
+    void printDrawerSlip(`Driver cash handed in: ${driver}`, userName).then((res) => setNotice(`${gbp(amount)} from ${driver} recorded.${recount} ${res.message}.`))
   }
 
   const Check = ({ ok, warn, title, detail, action }: { ok: boolean; warn?: boolean; title: string; detail: string; action?: { label: string; run: () => void } }) => (
@@ -210,20 +257,43 @@ export default function CloseTillScreen({
                   detail={heldCount === 0 ? 'No parked tickets.' : 'Optional — they stay on this till.'}
                   action={heldCount > 0 ? { label: 'View', run: () => onOpenOrders('held') } : undefined}
                 />
-                {live.deliveries && (live.deliveries.stillOut > 0 || live.deliveries.cash > 0) && (
+                {live.deliveries && live.deliveries.stillOut > 0 && (
                   <Check
-                    ok={live.deliveries.stillOut === 0}
+                    ok={false}
+                    warn
+                    title={`${live.deliveries.stillOut} deliver${live.deliveries.stillOut === 1 ? 'y' : 'ies'} still out`}
+                    detail={`${gbp(live.deliveries.stillOutTotal)} not collected yet. You can still close: it goes on the report of the shift it is paid in.`}
+                  />
+                )}
+                {driverNames.length > 0 && (
+                  <Check
+                    ok={stillHeld.length === 0}
                     warn
                     title={
-                      live.deliveries.stillOut > 0
-                        ? `${live.deliveries.stillOut} deliver${live.deliveries.stillOut === 1 ? 'y' : 'ies'} still out`
-                        : `Drivers hold ${gbp(live.deliveries.cash)} cash`
+                      stillHeld.length === 0
+                        ? handedIn.length > 0
+                          ? 'Driver cash handed in'
+                          : 'No driver cash to collect'
+                        : showExpected
+                          ? `Drivers hold ${gbp(driverCashTotal(stillHeld))} cash`
+                          : 'Drivers hold cash'
                     }
                     detail={
-                      live.deliveries.stillOut > 0
-                        ? `${gbp(live.deliveries.stillOutTotal)} not collected yet — you can still close; it reports on the shift it's paid in.`
-                        : 'Collect it from the drivers — it is not in the drawer figures.'
+                      stillHeld.length > 0
+                        ? `From ${stillHeld.map((h) => h.driver).join(', ')}. Record it when you put it in the drawer.`
+                        : handedIn.length > 0
+                          ? `${showExpected ? `${gbp(driverCashTotal(handedIn))} in the drawer from` : 'From'} ${handedIn.map((h) => h.driver).join(', ')}.`
+                          : 'If a driver brings cash from an earlier day, record it here.'
                     }
+                    action={{ label: 'Cash in', run: () => setDriverCashOpen(true) }}
+                  />
+                )}
+                {onClock.length > 0 && (
+                  <Check
+                    ok={false}
+                    warn
+                    title={`${peopleOnClock} ${peopleOnClock === 1 ? 'person' : 'people'} still clocked in`}
+                    detail={`${onClock.map((e) => (needsFinishTime(e) ? `${e.staffName} (from ${new Date(e.clockIn).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })})` : e.staffName)).join(', ')}. You can still close.`}
                   />
                 )}
                 <Check
@@ -242,10 +312,15 @@ export default function CloseTillScreen({
             </div>
 
             <div className="grid grid-cols-3 gap-2 text-[11px] font-bold">
-              <button type="button" onClick={() => onShowReport(live)} className="rounded-xl border border-white/10 bg-[#0E291E] px-2 py-3 hover:bg-white/10">
-                🖨️<br />X read
+              <button
+                type="button"
+                disabled={!showExpected}
+                onClick={() => onShowReport(live)}
+                className="rounded-xl border border-white/10 bg-[#0E291E] px-2 py-3 hover:bg-white/10 disabled:text-white/40 disabled:hover:bg-[#0E291E]"
+              >
+                {showExpected ? <>🖨️<br />X read</> : <>🔒 X read<br />Count the drawer first</>}
               </button>
-              <button type="button" onClick={() => performNoSaleDrawerKick(userName, 'Cash up count')} className="rounded-xl border border-white/10 bg-[#0E291E] px-2 py-3 hover:bg-white/10">
+              <button type="button" onClick={openDrawer} className="rounded-xl border border-white/10 bg-[#0E291E] px-2 py-3 hover:bg-white/10">
                 🔓<br />Open drawer
               </button>
               <button type="button" onClick={() => setNoteOpen((v) => !v)} className={`rounded-xl border px-2 py-3 hover:bg-white/10 ${note ? 'border-[#F5C044]/50 bg-[#D9A430]/10' : 'border-white/10 bg-[#0E291E]'}`}>
@@ -258,6 +333,11 @@ export default function CloseTillScreen({
                 🗂️<br />History
               </button>
             </div>
+            {notice && (
+              <p className="rounded-xl border border-[#F5C044]/30 bg-[#D9A430]/10 p-3 text-xs font-bold text-[#EFE0B0]" role="status">
+                {notice}
+              </p>
+            )}
             {noteOpen && (
               <textarea
                 value={note}
@@ -269,6 +349,11 @@ export default function CloseTillScreen({
               />
             )}
 
+            {closeError && (
+              <p className="rounded-xl border border-rose-500/50 bg-rose-950/50 p-3 text-sm font-bold text-rose-200" role="alert">
+                {closeError}
+              </p>
+            )}
             <button
               type="button"
               disabled={blocked || busy}
@@ -316,27 +401,33 @@ export default function CloseTillScreen({
                         {live.drawer.floatAdjust !== 0 && (
                           <>
                             <span className="text-white/70">Float in / out</span>
-                            <span className="text-right font-mono">{signed(live.drawer.floatAdjust)}</span>
+                            <span className="text-right font-mono">{showExpected ? signed(live.drawer.floatAdjust) : '🔒'}</span>
                           </>
                         )}
+                        {handedIn.map((h) => (
+                          <Fragment key={h.driver}>
+                            <span className="text-white/70">Cash from driver {h.driver}</span>
+                            <span className="text-right font-mono">{showExpected ? `+${gbp(h.amount)}` : '🔒'}</span>
+                          </Fragment>
+                        ))}
                         <span className="text-white/70">Cash sales</span>
-                        <span className="text-right font-mono">+{gbp(live.drawer.cashSales)}</span>
+                        <span className="text-right font-mono">{showExpected ? `+${gbp(live.drawer.cashSales)}` : '🔒'}</span>
                         {live.drawer.cashRefunds > 0 && (
                           <>
                             <span className="text-white/70">Cash refunds</span>
-                            <span className="text-right font-mono">{gbp(-live.drawer.cashRefunds)}</span>
+                            <span className="text-right font-mono">{showExpected ? gbp(-live.drawer.cashRefunds) : '🔒'}</span>
                           </>
                         )}
                         {live.drawer.petty > 0 && (
                           <>
                             <span className="text-white/70">Petty cash</span>
-                            <span className="text-right font-mono">{gbp(-live.drawer.petty)}</span>
+                            <span className="text-right font-mono">{showExpected ? gbp(-live.drawer.petty) : '🔒'}</span>
                           </>
                         )}
                         {live.drawer.tipOuts > 0 && (
                           <>
                             <span className="text-white/70">Tip outs</span>
-                            <span className="text-right font-mono">{gbp(-live.drawer.tipOuts)}</span>
+                            <span className="text-right font-mono">{showExpected ? gbp(-live.drawer.tipOuts) : '🔒'}</span>
                           </>
                         )}
                         <span className="border-t border-white/10 pt-1 font-bold">Expected in drawer</span>
@@ -417,11 +508,17 @@ export default function CloseTillScreen({
                         <p className="mb-1 text-[11px] font-black uppercase tracking-wider text-white/45">Deliveries paid to drivers</p>
                         <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1">
                           <span className="text-white/70">Cash with drivers</span>
-                          <span className="text-right font-mono">{gbp(live.deliveries.cash)}</span>
+                          <span className="text-right font-mono">{showExpected ? gbp(live.deliveries.cash) : '🔒'}</span>
+                          {handedIn.length > 0 && (
+                            <>
+                              <span className="text-white/70">Handed in to the till</span>
+                              <span className="text-right font-mono">{showExpected ? gbp(driverCashTotal(handedIn)) : '🔒'}</span>
+                            </>
+                          )}
                           <span className="text-white/70">Card on driver&apos;s machine</span>
                           <span className="text-right font-mono">{gbp(live.deliveries.card)}</span>
                           <span className="border-t border-white/10 pt-1 font-bold">{live.deliveries.orders} deliveries</span>
-                          <span className="border-t border-white/10 pt-1 text-right font-mono font-bold">{gbp(live.deliveries.total)}</span>
+                          <span className="border-t border-white/10 pt-1 text-right font-mono font-bold">{showExpected ? gbp(live.deliveries.total) : '🔒'}</span>
                           <span className="font-bold">Till + deliveries</span>
                           <span className="text-right font-mono font-bold">{showExpected ? gbp(live.takings.taken + live.deliveries.total) : '🔒'}</span>
                         </div>
@@ -436,7 +533,12 @@ export default function CloseTillScreen({
                   </div>
                 )}
 
-                {tab === 'sales' && (
+                {/* These add up to the figure a blind count must not show. */}
+                {!showExpected && (tab === 'sales' || tab === 'refunds' || tab === 'tax') && (
+                  <p className="py-6 text-center text-sm text-white/60">🔒 Count the drawer first to see these figures.</p>
+                )}
+
+                {showExpected && tab === 'sales' && (
                   <div className="space-y-4">
                     <MiniRows title="By category" rows={live.byCategory} />
                     <MiniRows title="By product" rows={live.byProduct} />
@@ -460,7 +562,23 @@ export default function CloseTillScreen({
                   </div>
                 )}
 
-                {tab === 'refunds' &&
+                {showExpected && tab === 'refunds' && (live.refundsAway?.length ?? 0) > 0 && (
+                  <div className="mb-4 rounded-xl border border-[#F5C044]/30 bg-[#D9A430]/10 p-3 text-sm">
+                    <p className="font-bold text-[#F7CC63]">Refunded away from the till, not in the drawer figure</p>
+                    <ul className="mt-1 space-y-1.5">
+                      {live.refundsAway?.map((r, i) => (
+                        <li key={i} className="flex justify-between gap-2">
+                          <span className="min-w-0">
+                            <span className="font-mono text-white/50">{new Date(r.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span> #{r.orderShortId}{' '}
+                            {r.cash > 0 && r.card > 0 ? 'cash + card' : r.cash > 0 ? 'cash' : 'card'}, {r.staff}
+                          </span>
+                          <span className="shrink-0 font-mono text-rose-300">{gbp(-r.amount)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {showExpected && tab === 'refunds' &&
                   (live.refunds.length === 0 ? (
                     <p className="text-xs text-white/50">No refunds have been processed.</p>
                   ) : (
@@ -497,7 +615,7 @@ export default function CloseTillScreen({
                     </ul>
                   ))}
 
-                {tab === 'tax' &&
+                {showExpected && tab === 'tax' &&
                   (live.tax.length === 0 ? (
                     <p className="text-xs text-white/50">No sales yet.</p>
                   ) : (
@@ -509,6 +627,18 @@ export default function CloseTillScreen({
                           <span className="font-mono">{gbp(t.tax)}</span>
                         </li>
                       ))}
+                      {live.vatRegistered && (live.sales.refundTax ?? 0) > 0 && (
+                        <>
+                          <li className="flex justify-between gap-3 border-t border-white/10 pt-1.5">
+                            <span>VAT on refunds</span>
+                            <span className="font-mono">{gbp(-(live.sales.refundTax ?? 0))}</span>
+                          </li>
+                          <li className="flex justify-between gap-3 font-bold">
+                            <span>VAT after refunds</span>
+                            <span className="font-mono">{gbp(live.sales.tax - (live.sales.refundTax ?? 0))}</span>
+                          </li>
+                        </>
+                      )}
                     </ul>
                   ))}
               </div>
@@ -580,6 +710,10 @@ export default function CloseTillScreen({
         </div>
       )}
 
+      {driverCashOpen && (
+        <DriverCashDialog names={driverNames} held={stillHeld} hideAmounts={!showExpected} onClose={() => setDriverCashOpen(false)} onSave={takeDriverCash} />
+      )}
+
       {confirm && (
         <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4" role="alertdialog" aria-modal="true">
           <div className="w-full max-w-sm space-y-4 rounded-3xl border border-rose-500/40 bg-[#0E291E] p-5 text-white shadow-2xl">
@@ -609,6 +743,97 @@ export default function CloseTillScreen({
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+/** A driver brings in the cash from the door: pick the name, check the amount, put it in the drawer. */
+function DriverCashDialog({
+  names,
+  held,
+  hideAmounts,
+  onClose,
+  onSave,
+}: {
+  names: string[]
+  /** What each driver still has, as far as the till knows. */
+  held: DriverCash[]
+  /** Blind count: do not suggest an amount. */
+  hideAmounts: boolean
+  onClose: () => void
+  onSave: (driver: string, amountPence: number) => void
+}) {
+  const suggestion = (name: string) => {
+    const amount = hideAmounts ? 0 : held.find((h) => h.driver === name)?.amount ?? 0
+    return amount > 0 ? (amount / 100).toFixed(2) : ''
+  }
+  const first = held[0]?.driver ?? (names.length === 1 ? names[0] : '')
+  const [driver, setDriver] = useState(first)
+  const [amount, setAmount] = useState(() => suggestion(first))
+  // The suggested amount is replaced by the first digit typed, not added to.
+  const [fresh, setFresh] = useState(true)
+  const pence = toPence(amount) ?? 0
+  const valid = driver !== '' && pence > 0
+
+  const press = (k: string) => {
+    const current = fresh && k !== '⌫' ? '' : amount
+    setFresh(false)
+    const next = k === '⌫' ? current.slice(0, -1) : k === '.' && !current ? '0.' : current + k
+    if (/^\d{0,4}(\.\d{0,2})?$/.test(next)) setAmount(next)
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Driver cash handed in">
+      <div className="w-full max-w-sm space-y-3 rounded-3xl border border-[#F5C044]/40 bg-[#0E291E] p-4 text-white shadow-2xl">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="text-base font-black">Driver cash handed in</h3>
+            <p className="text-[11px] text-white/55">Who is it from, and how much? The drawer stays balanced.</p>
+          </div>
+          <button type="button" onClick={onClose} className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white/60 hover:text-white" aria-label="Close">
+            ✕
+          </button>
+        </div>
+        <div className="flex max-h-32 flex-wrap gap-2 overflow-y-auto">
+          {names.map((n) => {
+            const s = suggestion(n)
+            return (
+              <button
+                key={n}
+                type="button"
+                onClick={() => {
+                  setDriver(n)
+                  setAmount(s)
+                  setFresh(true)
+                }}
+                className={`rounded-xl px-3 py-2.5 text-xs font-bold transition ${driver === n ? 'bg-[#F5C044] text-ink' : 'bg-white/5 text-white/75 hover:bg-white/10'}`}
+              >
+                {n}
+                {s && <span className="ml-1 font-mono">£{s}</span>}
+              </button>
+            )
+          })}
+        </div>
+        <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-black/40 px-4 py-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-white/50">Cash in</span>
+          <span className="font-mono text-3xl font-black">£{amount || '0.00'}</span>
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map((k) => (
+            <button key={k} type="button" onClick={() => press(k)} className="h-12 rounded-xl border border-white/10 bg-white/5 font-mono text-lg font-black hover:bg-white/15 active:scale-95" aria-label={k === '⌫' ? 'Delete digit' : k}>
+              {k}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          disabled={!valid}
+          onClick={() => onSave(driver, pence)}
+          className="w-full rounded-2xl bg-[#F5C044] py-3.5 text-sm font-black text-ink hover:bg-[#F7CC63] disabled:opacity-40"
+        >
+          Put {pence > 0 ? gbp(pence) : 'it'} in the drawer
+        </button>
+      </div>
     </div>
   )
 }

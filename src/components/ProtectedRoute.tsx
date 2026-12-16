@@ -83,7 +83,8 @@ export default function ProtectedRoute({
     })
     const unsubServer = subscribeServerAuth(() => {
       setServerAuth(isServerAuth())
-      setDevicePaired(isDevicePaired())
+      // Pairing itself is reported by the pairing screen, once its last question is answered.
+      if (!isDevicePaired()) setDevicePaired(false)
     })
     return () => {
       unsubAuth()
@@ -98,12 +99,16 @@ export default function ProtectedRoute({
     const onActivity = () => touchAdminVault()
     window.addEventListener('pointerdown', onActivity, { passive: true })
     window.addEventListener('keydown', onActivity, { passive: true })
-    const timer = window.setInterval(() => {
-      setVaultUnlocked(isAdminVaultUnlocked())
-    }, 15_000)
+    const recheck = () => setVaultUnlocked(isAdminVaultUnlocked())
+    const timer = window.setInterval(recheck, 15_000)
+    // Straight after the computer wakes, before anyone taps.
+    document.addEventListener('visibilitychange', recheck)
+    window.addEventListener('focus', recheck)
     return () => {
       window.removeEventListener('pointerdown', onActivity)
       window.removeEventListener('keydown', onActivity)
+      document.removeEventListener('visibilitychange', recheck)
+      window.removeEventListener('focus', recheck)
       window.clearInterval(timer)
     }
   }, [requireAdminVault])

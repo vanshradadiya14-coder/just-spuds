@@ -56,7 +56,7 @@ export interface ImageSource {
 /** Accepts either a bare key or a full `/assets/...` path. */
 export function resolve(pathOrKey: string): ImageSource {
   if (!pathOrKey) return { src: '' }
-  if (/^https?:\/\//.test(pathOrKey)) return { src: pathOrKey }
+  if (/^(data:|blob:|https?:\/\/)/.test(pathOrKey)) return { src: pathOrKey }
 
   const key = pathOrKey.replace(/^\/?assets\//, '')
   const remote = IMAGE_MAP[key]

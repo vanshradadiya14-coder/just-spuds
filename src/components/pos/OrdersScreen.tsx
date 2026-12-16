@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   cancelOrder,
+  getCancelRefund,
   getOpenTillChecks,
   getStoredOrders,
   isForLaterDay,
+  refundedPence,
   refundOrder,
   subscribeOrders,
   type Order,
 } from '../../services/orderStore'
-import { getHeldTickets, subscribeHeldTickets, takeHeldTicket, type HeldTicket } from '../../services/heldTickets'
+import { getHeldTickets, heldTicketTotal, subscribeHeldTickets, takeHeldTicket, type HeldTicket } from '../../services/heldTickets'
 import { recordTillVoid } from '../../services/tillStore'
-import { lineUnitPrice } from '../../hooks/useCart'
+import { printDrawerSlip } from '../../services/receiptPrinter'
 import { gbp } from '../../utils/format'
 
 /**
@@ -62,7 +64,9 @@ export function tenderOf(o: Order): string {
   }
 }
 
-const refundedSoFar = (o: Order) => (o.payment.manualAdjustment ? o.payment.manualAdjustment.originalTotal - o.payment.manualAdjustment.adjustedTotal : o.payment.status === 'refunded' ? o.payment.total : 0)
+/** Has anybody started on the food? If not, a void or refund puts it back into stock. */
+const alreadyCooking = (o: Order) => o.status !== 'placed' && o.status !== 'accepted'
+const isUnfinished = (o: Order) => !['cancelled', 'collected', 'delivered', 'completed'].includes(o.status)
 
 interface OrdersScreenProps {
   initialTab?: OrdersTab
@@ -110,7 +114,7 @@ export default function OrdersScreen({ initialTab = 'complete', actor, onClose, 
       .sort((a, b) => (b.payment.paidAt || b.createdAt).localeCompare(a.payment.paidAt || a.createdAt))
   }, [orders, day, source, query])
 
-  const completeTotal = complete.reduce((n, o) => n + o.payment.total - refundedSoFar(o), 0)
+  const completeTotal = complete.reduce((n, o) => n + o.payment.total - refundedPence(o), 0)
 
   const shiftDay = (delta: number) => {
     const d = new Date(`${day}T12:00:00`)
@@ -154,7 +158,7 @@ export default function OrdersScreen({ initialTab = 'complete', actor, onClose, 
             ) : (
               <ul className="space-y-2">
                 {held.map((t) => {
-                  const total = t.lines.reduce((n, l) => n + lineUnitPrice(l) * l.qty, 0)
+                  const total = heldTicketTotal(t)
                   return (
                     <li key={t.id} className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-[#0E291E] p-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0">
@@ -163,6 +167,9 @@ export default function OrdersScreen({ initialTab = 'complete', actor, onClose, 
                           Held {time(t.heldAt)} by {t.heldBy} • {t.type.replace('_', ' ')}
                           {t.buzzer ? ` • buzzer ${t.buzzer}` : ''}
                           {t.table ? ` • table ${t.table}` : ''}
+                          {t.attachedCustomer?.phone ? ` • ${t.attachedCustomer.phone}` : ''}
+                          {t.collectAt ? ` • collect ${time(t.collectAt)}` : ''}
+                          {t.discountReason ? ` • ${t.discountReason}` : ''}
                         </p>
                         <p className="mt-0.5 line-clamp-2 text-[11px] text-white/60">{t.lines.map((l) => `${l.qty}× ${l.name}`).join(', ')}</p>
                       </div>
@@ -297,7 +304,7 @@ export default function OrdersScreen({ initialTab = 'complete', actor, onClose, 
                   </div>
                   <ul className="divide-y divide-white/5">
                     {complete.map((o) => {
-                      const refunded = refundedSoFar(o)
+                      const refunded = refundedPence(o)
                       const fully = o.payment.status === 'refunded'
                       const ref = (
                         <span className="font-mono font-bold text-[#F7CC63]">
@@ -362,10 +369,10 @@ export default function OrdersScreen({ initialTab = 'complete', actor, onClose, 
         <VoidDialog
           order={voiding}
           onCancel={() => setVoiding(null)}
-          onConfirm={(reason) => {
+          onConfirm={(reason, foodMade) => {
             const target = voiding
             requireManagerAuth('Void open order', `#${target.shortId} • ${gbp(target.payment.total)} • ${reason}`, (mgr) => {
-              const res = cancelOrder(target.id, `Till void: ${reason}`)
+              const res = cancelOrder(target.id, `Till void: ${reason}`, { actor: mgr, foodMade })
               if (res.ok) {
                 recordTillVoid({
                   kind: 'check',
@@ -389,12 +396,15 @@ export default function OrdersScreen({ initialTab = 'complete', actor, onClose, 
         <RefundDialog
           order={refunding}
           onCancel={() => setRefunding(null)}
-          onConfirm={(amount, reason, method) => {
+          onConfirm={(amount, reason, method, options) => {
             const target = refunding
             requireManagerAuth('Refund', `#${target.shortId} • ${gbp(amount)} by ${method} • ${reason}`, (mgr) => {
-              const res = refundOrder(target.id, amount, reason, mgr, method)
-              onFlash(res.ok ? `#${target.shortId}: ${gbp(amount)} refunded by ${method} — ${mgr}` : res.message)
+              const res = refundOrder(target.id, amount, reason, mgr, method, options)
               setRefunding(null)
+              onFlash(res.ok ? `#${target.shortId}: ${res.message}` : res.message)
+              if (res.ok && method === 'cash') {
+                void printDrawerSlip(`Refund #${target.shortId} ${gbp(amount)}`, mgr).then((r) => onFlash(`#${target.shortId}: ${res.message} ${r.message}`))
+              }
             })
           }}
         />
@@ -407,7 +417,23 @@ function Empty({ text }: { text: string }) {
   return <p className="rounded-2xl border border-dashed border-white/15 p-10 text-center text-xs text-white/45">{text}</p>
 }
 
-function VoidDialog({ order, onCancel, onConfirm }: { order: Order; onCancel: () => void; onConfirm: (reason: string) => void }) {
+const tickRow = 'flex min-h-[48px] items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-bold'
+const tickBox = 'h-6 w-6 shrink-0 accent-[#F5C044]'
+
+function FoodMadeTick({ made, onChange }: { made: boolean; onChange: (made: boolean) => void }) {
+  return (
+    <label className={tickRow}>
+      <input type="checkbox" checked={made} onChange={(e) => onChange(e.target.checked)} className={tickBox} />
+      <span>
+        Food already made
+        <span className="block text-[11px] font-normal text-white/60">{made ? 'It is wasted: stock does not go back.' : 'The items go back into stock.'}</span>
+      </span>
+    </label>
+  )
+}
+
+function VoidDialog({ order, onCancel, onConfirm }: { order: Order; onCancel: () => void; onConfirm: (reason: string, foodMade: boolean) => void }) {
+  const [foodMade, setFoodMade] = useState(() => alreadyCooking(order))
   const [reason, setReason] = useState(order.source === 'WEBSITE' ? VOID_REASONS[5] : VOID_REASONS[0])
   return (
     <div className="fixed inset-0 z-[60] flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="Void order">
@@ -415,7 +441,7 @@ function VoidDialog({ order, onCancel, onConfirm }: { order: Order; onCancel: ()
         <p className="text-sm font-black">
           Void #{order.shortId} ({gbp(order.payment.total)})
         </p>
-        <p className="text-xs text-white/60">The kitchen ticket is cancelled and stock goes back. Pick a reason — a manager PIN confirms it.</p>
+        <p className="text-xs text-white/60">The kitchen ticket is cancelled. Pick a reason — a manager PIN confirms it.</p>
         <div className="grid gap-1.5">
           {VOID_REASONS.map((r) => (
             <button key={r} type="button" onClick={() => setReason(r)} className={`rounded-xl px-3 py-2.5 text-left text-xs font-bold transition ${reason === r ? 'bg-rose-400 text-ink' : 'bg-white/5 text-white/80 hover:bg-white/10'}`}>
@@ -423,11 +449,12 @@ function VoidDialog({ order, onCancel, onConfirm }: { order: Order; onCancel: ()
             </button>
           ))}
         </div>
+        <FoodMadeTick made={foodMade} onChange={setFoodMade} />
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onCancel} className="rounded-xl border border-white/15 py-3 text-xs font-bold text-white/70 hover:bg-white/10">
             Cancel
           </button>
-          <button type="button" onClick={() => onConfirm(reason)} className="rounded-xl bg-rose-500 py-3 text-xs font-black uppercase text-white hover:bg-rose-400">
+          <button type="button" onClick={() => onConfirm(reason, foodMade)} className="rounded-xl bg-rose-500 py-3 text-xs font-black uppercase text-white hover:bg-rose-400">
             Void
           </button>
         </div>
@@ -436,13 +463,20 @@ function VoidDialog({ order, onCancel, onConfirm }: { order: Order; onCancel: ()
   )
 }
 
-function RefundDialog({ order, onCancel, onConfirm }: { order: Order; onCancel: () => void; onConfirm: (amount: number, reason: string, method: 'cash' | 'card') => void }) {
-  const left = Math.max(0, order.payment.total - refundedSoFar(order))
-  const paidCash = order.payment.method === 'cash' || order.payment.method === 'in_store' || (order.payment.splitDetails || []).some((s) => s.method === 'cash')
-  const [amountText, setAmountText] = useState((left / 100).toFixed(2))
+type RefundOptions = { cancelOrder?: boolean; foodMade?: boolean }
+
+function RefundDialog({ order, onCancel, onConfirm }: { order: Order; onCancel: () => void; onConfirm: (amount: number, reason: string, method: 'cash' | 'card', options: RefundOptions) => void }) {
+  const left = Math.max(0, order.payment.total - refundedPence(order))
+  // How it was paid, less what went back before. A split bill has some of each.
+  const [back] = useState(() => getCancelRefund(order))
+  const split = back.cash > 0 && back.card > 0
+  const [method, setMethod] = useState<'cash' | 'card'>(back.cash > 0 || order.payment.method === 'in_store' ? 'cash' : 'card')
+  const [amountText, setAmountText] = useState(((split ? back.cash : left) / 100).toFixed(2))
+  const canCancel = isUnfinished(order)
+  const [cancelToo, setCancelToo] = useState(canCancel)
+  const [foodMade, setFoodMade] = useState(() => alreadyCooking(order))
   const [reason, setReason] = useState(REFUND_REASONS[0])
   const [note, setNote] = useState('')
-  const [method, setMethod] = useState<'cash' | 'card'>(order.payment.method === 'card' ? 'card' : paidCash ? 'cash' : 'card')
   const amount = Math.round((parseFloat(amountText) || 0) * 100)
   const valid = amount > 0 && amount <= left
   const finalReason = reason === 'Other' ? note.trim() || 'Other' : reason
@@ -454,6 +488,11 @@ function RefundDialog({ order, onCancel, onConfirm }: { order: Order; onCancel: 
         <p className="text-xs text-white/60">
           Paid {gbp(order.payment.total)} ({tenderOf(order)}). Up to {gbp(left)} can be refunded.
         </p>
+        {split && (
+          <p className="rounded-xl border border-[#F5C044]/50 bg-[#163829] p-2.5 text-xs font-bold">
+            Paid in two ways. For a full refund do it twice: {gbp(back.cash)} cash, then {gbp(back.card)} on the card machine.
+          </p>
+        )}
         <label className="block text-[11px] font-bold uppercase tracking-wider text-white/50">
           Amount
           <div className="mt-1 flex items-center gap-2">
@@ -474,7 +513,10 @@ function RefundDialog({ order, onCancel, onConfirm }: { order: Order; onCancel: 
           <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-white/50">Give back by</p>
           <div className="grid grid-cols-2 gap-2">
             {(['cash', 'card'] as const).map((m) => (
-              <button key={m} type="button" onClick={() => setMethod(m)} className={`rounded-xl py-2.5 text-xs font-black uppercase transition ${method === m ? 'bg-[#F5C044] text-ink' : 'bg-white/5 text-white/70 hover:bg-white/10'}`}>
+              <button key={m} type="button" onClick={() => {
+                  setMethod(m)
+                  if (split) setAmountText((back[m] / 100).toFixed(2))
+                }} className={`rounded-xl py-2.5 text-xs font-black uppercase transition ${method === m ? 'bg-[#F5C044] text-ink' : 'bg-white/5 text-white/70 hover:bg-white/10'}`}>
                 {m === 'cash' ? '💵 Cash from drawer' : '💳 Card machine'}
               </button>
             ))}
@@ -490,12 +532,21 @@ function RefundDialog({ order, onCancel, onConfirm }: { order: Order; onCancel: 
         {reason === 'Other' && (
           <input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What happened?" className="w-full rounded-xl border border-white/10 bg-black/50 px-3 py-2 text-xs text-white focus:border-rose-400 focus:outline-none" />
         )}
+        {canCancel && amount === left && (
+          <>
+            <label className={tickRow}>
+              <input type="checkbox" checked={cancelToo} onChange={(e) => setCancelToo(e.target.checked)} className={tickBox} />
+              Also cancel the kitchen ticket
+            </label>
+            {cancelToo && <FoodMadeTick made={foodMade} onChange={setFoodMade} />}
+          </>
+        )}
         {!valid && amount > left && <p className="text-[11px] font-bold text-rose-300">That is more than is left to refund.</p>}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={onCancel} className="rounded-xl border border-white/15 py-3 text-xs font-bold text-white/70 hover:bg-white/10">
             Cancel
           </button>
-          <button type="button" disabled={!valid} onClick={() => onConfirm(amount, finalReason, method)} className="rounded-xl bg-rose-500 py-3 text-xs font-black uppercase text-white hover:bg-rose-400 disabled:opacity-40">
+          <button type="button" disabled={!valid} onClick={() => onConfirm(amount, finalReason, method, canCancel && amount === left && cancelToo ? { cancelOrder: true, foodMade } : {})} className="rounded-xl bg-rose-500 py-3 text-xs font-black uppercase text-white hover:bg-rose-400 disabled:opacity-40">
             Refund {valid ? gbp(amount) : ''}
           </button>
         </div>

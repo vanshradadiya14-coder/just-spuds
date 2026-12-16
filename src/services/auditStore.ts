@@ -7,7 +7,7 @@
  * devices share it through cloudSync so the owner sees every till's voids,
  * refunds and no-sales from anywhere.
  */
-import { getDeviceId, markRecordChanged, registerEpochHandler, registerRecords } from './cloudSync'
+import { getDeviceId, markRecordChanged, registerEpochHandler, registerRecords, registerUnpairedHandler } from './cloudSync'
 
 export interface AuditLogItem {
   id: string
@@ -119,4 +119,5 @@ if (typeof window !== 'undefined') {
     },
   })
   registerEpochHandler((at) => saveStored(getStored().filter((l) => l.timestamp >= at)))
+  registerUnpairedHandler(() => saveStored([]))
 }

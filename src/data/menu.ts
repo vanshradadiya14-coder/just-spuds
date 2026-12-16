@@ -181,7 +181,7 @@ export const MEAL_DEAL = {
   label: 'Make it a Meal Deal',
   detail: 'Add any can of drink (excl. Red Bull & Orange Juice) + any crisps or chocolate for £1.95 extra',
   exclusions: 'Excludes Red Bull and Orange Juice.',
-  saving: 'Save up to £1.50',
+  saving: 'Save up to £1.05',
   drinkOptions: [
     { id: 'cold-coca-cola', name: 'Coca Cola 330ml Can' },
     { id: 'cold-coke-zero', name: 'Coke Zero 330ml Can' },
@@ -325,7 +325,7 @@ export const FRESH_SALAD_OPTIONS: Option[] = [
   { id: 'salad-red-onion', label: 'Red Onion 🧅', price: 0, calories: 10, protein: 0.3, carbs: 2.5, fat: 0, dietary: 'Vegan 🌿' },
   { id: 'salad-sweetcorn', label: 'Sweetcorn 🌽', price: 0, calories: 25, protein: 1, carbs: 5, fat: 0.4, dietary: 'Vegan 🌿' },
   { id: 'salad-jalapenos', label: 'Pickled Jalapeños 🌶️', price: 0, calories: 10, protein: 0.2, carbs: 1.5, fat: 0.1, dietary: 'Vegan 🌿' },
-  { id: 'salad-crispy-onions', label: 'Crispy Fried Onions 🧅', price: 0, calories: 35, protein: 0.5, carbs: 3, fat: 2.5, dietary: 'Vegan 🌿' },
+  { id: 'salad-crispy-onions', label: 'Crispy Fried Onions 🧅', price: 0, calories: 35, protein: 0.5, carbs: 3, fat: 2.5, dietary: 'Vegan 🌿', allergen: 'Gluten' },
   { id: 'salad-gherkins', label: 'Sliced Pickles 🥒', price: 0, calories: 5, protein: 0.2, carbs: 1, fat: 0, dietary: 'Vegan 🌿' },
 ]
 
@@ -489,23 +489,23 @@ export const PRODUCTS: Product[] = [
 
   ...([
     ['rice-box-chicken-periperi', 'Chicken Peri-Peri Tikka Rice Box', 'chicken-periperi-tikka-rice-box',
-      'Fragrant turmeric basmati rice topped with chargrilled chicken peri-peri tikka chunks, fresh crunchy salad, sweetcorn, and peri-peri drizzle.', 620, '42g', '74g', '16g', ['Gluten', 'Mustard'], true],
+      'Fragrant turmeric basmati rice topped with chargrilled chicken peri-peri tikka chunks, fresh crunchy salad, sweetcorn, and peri-peri drizzle.', 620, '42g', '74g', '16g', ['Gluten', 'Mustard'], true, false],
     ['rice-box-lamb-steak', 'Lamb Steak Tikka Rice Box', 'lamb-steak-tikka-rice-box',
-      'Tender spiced lamb steak slices on a bed of seasoned basmati rice, with diced tomato cucumber salad, and cool mint raita dressing.', 660, '44g', '72g', '20g', ['Dairy'], true],
+      'Tender spiced lamb steak slices on a bed of seasoned basmati rice, with diced tomato cucumber salad, and cool mint raita dressing.', 660, '44g', '72g', '20g', ['Dairy'], true, false],
     ['rice-box-beef-steak', 'Beef Steak Tikka Rice Box', 'beef-steak-tikka-rice-box',
-      'Juicy grilled beef steak strips, caramelised onions, roasted sweet peppers and smoky tikka sauce served over aromatic basmati rice.', 650, '43g', '73g', '19g', ['Gluten'], false],
-  ] as const).map<Product>(([id, name, slug, description, cal, prot, carb, fat, allerg, pop]) => ({
+      'Juicy grilled beef steak strips, caramelised onions, roasted sweet peppers and smoky tikka sauce served over aromatic basmati rice.', 650, '43g', '73g', '19g', ['Gluten'], false, false],
+  ] as const).map<Product>(([id, name, slug, description, cal, prot, carb, fat, allerg, pop, gf]) => ({
     id, name, category: 'RICE_BOXES',
     description,
     price: 799,
     image: `${F}/rice-bowl/${slug}.png`,
     model: null, video: null,
     extras: RICE_BOX_EXTRAS.map((e) => e.id),
-    sauces: true, vegetarian: false, glutenFree: true, halalFriendly: true, mealEligible: true,
+    sauces: true, vegetarian: false, glutenFree: gf, halalFriendly: true, mealEligible: true,
     baseToppings: [], available: true,
     calories: cal, protein: prot, carbs: carb, fat, allergens: [...allerg],
     popular: pop,
-    tags: ['Rice Box 🍚', 'High Protein 💪', 'Gluten-Free Friendly 🌾', 'Gym Fuel ⚡'],
+    tags: ['Rice Box 🍚', 'High Protein 💪', ...(gf ? ['Gluten-Free Friendly 🌾'] : []), 'Gym Fuel ⚡'],
     pairedWith: ['cold-coke-zero', 'snack-cheese-onion', 'cold-water'],
   })),
 
@@ -531,11 +531,11 @@ export const PRODUCTS: Product[] = [
   })),
 
   ...([
-    ['salad-just', 'Just Salad Bowl', 449, true, true, 'just-salad',
+    ['salad-just', 'Just Salad Bowl', 449, true, false, 'just-salad',
       'Crisp romaine, cucumber, red onion, sweetcorn, vine tomatoes and crunchy crispy onions.', 210, '6g', '28g', '8g', ['Gluten']],
-    ['salad-tuna', 'Tuna Salad Bowl', 449, false, true, 'tuna-salad',
+    ['salad-tuna', 'Tuna Salad Bowl', 449, false, false, 'tuna-salad',
       'Crisp romaine, cucumber, red onion, sweetcorn, and protein-packed skipjack tuna mayo.', 380, '24g', '26g', '19g', ['Fish', 'Egg', 'Gluten']],
-    ['salad-chicken', 'Grilled Chicken Salad Bowl', 549, false, true, 'chicken-salad',
+    ['salad-chicken', 'Grilled Chicken Salad Bowl', 549, false, false, 'chicken-salad',
       'Tossed salad greens, sweetcorn, tomatoes, and tender grilled chicken breast slices.', 360, '28g', '24g', '14g', ['Gluten']],
   ] as const).map<Product>(([id, name, price, veg, gf, slug, description, cal, prot, carb, fat, allerg]) => ({
     id, name, category: 'SALADS',

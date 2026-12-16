@@ -16,9 +16,9 @@
  */
 import { MEAL_DEAL, CATEGORIES, optionLabel, optionPrice, type Product, type Category } from '../data/menu'
 import { lineUnitPrice, type CartLine } from '../hooks/useCart'
-import type { Order } from './orderStore'
+import { isForLaterDay, type Order } from './orderStore'
 import { movementKind, type TillShift, type TillVoidRecord } from './tillStore'
-import { STANDARD_RATE } from './vat'
+import { isEatIn, STANDARD_RATE } from './vat'
 
 export interface ReportRow {
   key: string
@@ -50,6 +50,17 @@ export interface RefundEntry {
   orderShortId?: string
   amount: number
   method: 'cash' | 'card'
+  reason: string
+  staff: string
+}
+
+/** Money given back that no till recorded: the drawer's expected cash does not know about it. */
+export interface RefundAwayEntry {
+  at: string
+  orderShortId: string
+  amount: number
+  cash: number
+  card: number
   reason: string
   staff: string
 }
@@ -98,6 +109,11 @@ export interface EndOfDayReport {
     average: number
     tips: number
     refunds: number
+    /**
+     * VAT contained in `refunds` (VAT-registered shops only). VAT after refunds
+     * is `tax - refundTax`. Optional: older frozen reports do not have it.
+     */
+    refundTax?: number
   }
   wetDry: ReportRow[]
   byProduct: ReportRow[]
@@ -106,13 +122,17 @@ export interface EndOfDayReport {
   byHour: { hour: number; transactions: number; total: number }[]
   tax: { rate: number; label: string; qty: number; net: number; tax: number; gross: number; share: number }[]
   refunds: RefundEntry[]
+  /** Refunds made during the shift that were not recorded on any till. Optional: older frozen reports do not have it. */
+  refundsAway?: RefundAwayEntry[]
   voids: TillVoidRecord[]
+  /** Website orders that reached the till during the shift, without those cancelled since. */
   website: { orders: number; total: number }
   /**
-   * Deliveries paid to a driver at the door during the shift. That money never
-   * passes through the till, so it is reported here on its own (and is not part
-   * of the drawer's expected cash) — the driver hands the cash in at close.
-   * Optional: reports frozen before this was added do not have it.
+   * Deliveries paid to a driver at the door and not yet on an earlier report.
+   * That money never passes through the till, so it is reported here on its own
+   * (and is not part of the drawer's expected cash) — the driver hands the cash
+   * in at close. It is the whole shop's, whichever till: the first one to close
+   * reports it. Optional: reports frozen before this was added do not have it.
    */
   deliveries?: {
     orders: number
@@ -122,6 +142,8 @@ export interface EndOfDayReport {
     /** Delivery orders from this shift that are still out (not yet delivered and paid). */
     stillOut: number
     stillOutTotal: number
+    /** The deliveries this report accounts for, so no other report counts them again. */
+    orderIds?: string[]
   }
 }
 
@@ -133,7 +155,18 @@ export interface BuildReportInput {
   vatRegistered: boolean
   kind?: 'Z' | 'X'
   now?: Date
+  /**
+   * Every shift this device knows (tillStore.getAllShifts()), for the live read
+   * and at close. With it, a delivery paid after the last till closed is on this
+   * report, and one already on another till's report is not. Without it only
+   * deliveries paid inside this shift's own hours are counted.
+   */
+  otherShifts?: TillShift[]
 }
+
+/** How far back a delivery no report has claimed is still picked up. */
+const UNCLAIMED_MS = 72 * 60 * 60 * 1000
+const time = (iso: string | undefined) => (iso ? new Date(iso).getTime() : 0)
 
 const WET_CATEGORIES = new Set(['HOT_DRINKS', 'COLD_DRINKS'])
 const EXTRA_CATEGORIES: Record<string, string> = {
@@ -199,8 +232,34 @@ function spreadDiscount(parts: Component[], discount: number): number[] {
   })
 }
 
-const isEatInOrder = (o: Pick<Order, 'kitchenNotes' | 'customer'>) =>
-  Boolean(o.customer?.tableNumber) || /EAT[_ ]IN/i.test(o.kitchenNotes || '')
+/** An order's sellable pieces with their discount and VAT. */
+function orderBreakdown(order: Order, rates: Map<string, number>, vatRegistered: boolean) {
+  const eatIn = isEatIn(order)
+  const parts: Component[] = order.lines.flatMap((line) => lineComponents(line, eatIn ? STANDARD_RATE : rates.get(line.productId) ?? STANDARD_RATE))
+  const charges = (order.payment.deliveryFee || 0) + (order.payment.serviceFee || 0)
+  if (charges > 0) parts.push({ key: 'charges', label: 'Delivery / service charges', category: 'CHARGES', gross: charges, qty: 1, rate: STANDARD_RATE })
+
+  const discounts = spreadDiscount(parts, order.payment.discount || 0)
+  const afterDiscount = parts.map((p, i) => Math.max(0, p.gross - discounts[i]))
+  // VAT is worked out per rate on the whole order (as on the receipt), then
+  // shared across that rate's lines — rounding each line would drift by pennies.
+  const partTax = new Array<number>(parts.length).fill(0)
+  if (vatRegistered) {
+    const rateGroups = new Map<number, number[]>()
+    parts.forEach((p, i) => rateGroups.set(p.rate, [...(rateGroups.get(p.rate) || []), i]))
+    rateGroups.forEach((idx, rate) => {
+      const groupGross = idx.reduce((n, i) => n + afterDiscount[i], 0)
+      let left = vatOf(groupGross, rate)
+      const total = left
+      idx.forEach((i, k) => {
+        const share = k === idx.length - 1 ? left : groupGross > 0 ? Math.round((total * afterDiscount[i]) / groupGross) : 0
+        partTax[i] = share
+        left -= share
+      })
+    })
+  }
+  return { parts, discounts, afterDiscount, partTax }
+}
 
 function addTo(map: Map<string, ReportRow>, key: string, label: string, qty: number, discount: number, gross: number, tax: number) {
   const row = map.get(key) || { key, label, qty: 0, discount: 0, net: 0, tax: 0, total: 0, share: 0 }
@@ -225,7 +284,8 @@ function shiftOrders(shift: TillShift, orders: Order[]): { order: Order; staff: 
     byId.set(o.id, o)
     byId.set(o.shortId, o)
   })
-  if (shift.sales && shift.sales.length > 0) {
+  // An empty log means nothing sold yet, not "no log": the orders below would be another till's.
+  if (Array.isArray(shift.sales)) {
     const seen = new Set<string>()
     const out: { order: Order; staff: string; tip: number }[] = []
     for (const s of shift.sales) {
@@ -276,35 +336,8 @@ export function buildEndOfDayReport(input: BuildReportInput): EndOfDayReport {
   let tips = 0
 
   for (const { order, staff, tip } of sold) {
-    const eatIn = isEatInOrder(order)
-    const parts: Component[] = []
-    for (const line of order.lines) {
-      const rate = eatIn ? STANDARD_RATE : rates.get(line.productId) ?? STANDARD_RATE
-      parts.push(...lineComponents(line, rate))
-      items += Math.max(0, line.qty || 0)
-    }
-    const charges = (order.payment.deliveryFee || 0) + (order.payment.serviceFee || 0)
-    if (charges > 0) parts.push({ key: 'charges', label: 'Delivery / service charges', category: 'CHARGES', gross: charges, qty: 1, rate: STANDARD_RATE })
-
-    const discounts = spreadDiscount(parts, order.payment.discount || 0)
-    const afterDiscount = parts.map((p, i) => Math.max(0, p.gross - discounts[i]))
-    // VAT is worked out per rate on the whole order (as on the receipt), then
-    // shared across that rate's lines — rounding each line would drift by pennies.
-    const partTax = new Array<number>(parts.length).fill(0)
-    if (vatRegistered) {
-      const rateGroups = new Map<number, number[]>()
-      parts.forEach((p, i) => rateGroups.set(p.rate, [...(rateGroups.get(p.rate) || []), i]))
-      rateGroups.forEach((idx, rate) => {
-        const groupGross = idx.reduce((n, i) => n + afterDiscount[i], 0)
-        let left = vatOf(groupGross, rate)
-        const total = left
-        idx.forEach((i, k) => {
-          const share = k === idx.length - 1 ? left : groupGross > 0 ? Math.round((total * afterDiscount[i]) / groupGross) : 0
-          partTax[i] = share
-          left -= share
-        })
-      })
-    }
+    const { parts, discounts, afterDiscount, partTax } = orderBreakdown(order, rates, vatRegistered)
+    items += order.lines.reduce((n, l) => n + Math.max(0, l.qty || 0), 0)
     let orderTotal = 0
     let orderTax = 0
     parts.forEach((p, i) => {
@@ -424,18 +457,73 @@ export function buildEndOfDayReport(input: BuildReportInput): EndOfDayReport {
       staff: m.staffName,
     }))
 
-  // ------------------------------------------------------------ deliveries
-  const from = shift.openedAt
-  const to = shift.closedAt || now.toISOString()
-  const soldIds = new Set(sold.map((s) => s.order.id))
-  const deliveryOrders = orders.filter((o) => !o.isTest && o.fulfilment === 'delivery' && o.status !== 'cancelled' && !soldIds.has(o.id))
-  const paidToDriver = deliveryOrders.filter((o) => {
-    if (o.payment.status !== 'paid') return false
-    const at = o.payment.paidAt || o.deliveryDetails?.deliveredAt
-    return Boolean(at) && at! >= from && at! <= to
+  const from = time(shift.openedAt)
+  const to = shift.closedAt ? time(shift.closedAt) : now.getTime()
+  const byShortId = new Map(orders.map((o) => [o.shortId, o]))
+  // The VAT in each refund, from the order it was for (which may be from an earlier day).
+  const refundTax = vatRegistered
+    ? refunds.reduce((sum, r) => {
+        const order = r.orderShortId ? byShortId.get(r.orderShortId) : undefined
+        if (!order) return sum + vatOf(r.amount, STANDARD_RATE)
+        const { afterDiscount, partTax } = orderBreakdown(order, rates, true)
+        // Tips are outside VAT, so a refund that includes one only counts up to the goods.
+        const goods = afterDiscount.reduce((n, v) => n + v, 0)
+        const tax = partTax.reduce((n, v) => n + v, 0)
+        return sum + (goods > 0 ? Math.round((Math.min(r.amount, goods) * tax) / goods) : 0)
+      }, 0)
+    : undefined
+  const refundsAway: RefundAwayEntry[] = orders
+    .filter((o) => !o.isTest)
+    .flatMap((o) =>
+      (o.payment.refunds || [])
+        .filter((r) => !r.tillShiftId && time(r.at) >= from && time(r.at) <= to)
+        .map((r) => ({ at: r.at, orderShortId: o.shortId, amount: r.amount, cash: r.cash, card: r.card, reason: r.reason, staff: r.staff })),
+    )
+    .sort((a, b) => time(a.at) - time(b.at))
+
+  // --------------------------------------------------------------- website
+  const byId = new Map(orders.map((o) => [o.id, o]))
+  const declined = (shift.onlineOrderIds || []).flatMap((id) => {
+    const o = byId.get(id)
+    return o?.status === 'cancelled' ? [o] : []
   })
-  const stillOut = deliveryOrders.filter(
-    (o) => o.payment.status !== 'paid' && o.status !== 'delivered' && o.status !== 'failed_delivery' && o.createdAt >= from && o.createdAt <= to,
+  const website = {
+    orders: Math.max(0, (shift.onlineOrdersCount || 0) - declined.length),
+    total: Math.max(0, (shift.onlineOrdersTotal || 0) - declined.reduce((n, o) => n + o.payment.total, 0)),
+  }
+
+  // ------------------------------------------------------------ deliveries
+  // An old closed shift being rebuilt keeps to its own hours: what was owed then is long settled.
+  const rebuilding = shift.status === 'closed' && now.getTime() - to > 10 * 60 * 1000
+  const others = rebuilding ? undefined : input.otherShifts?.filter((s) => s.id !== shift.id)
+  const since = others ? Math.min(from, to - UNCLAIMED_MS) : from
+  const soldIds = new Set(sold.map((s) => s.order.id))
+  const claimedIds = new Set<string>()
+  const oldShiftHours: [number, number][] = []
+  others?.forEach((s) => {
+    s.sales?.forEach((x) => claimedIds.add(x.orderId).add(x.shortId))
+    if (s.status !== 'closed') return
+    const ids = s.report?.deliveries?.orderIds
+    if (ids) ids.forEach((id) => claimedIds.add(id))
+    // Closed before reports kept the order numbers: it counted what was paid in its own hours.
+    else if (s.closedAt) oldShiftHours.push([time(s.openedAt), time(s.closedAt)])
+  })
+  const deliveryOrders = orders.filter((o) => !o.isTest && o.fulfilment === 'delivery' && o.status !== 'cancelled')
+  const atTheDoor = deliveryOrders.filter((o) => !soldIds.has(o.id) && !claimedIds.has(o.id) && !claimedIds.has(o.shortId))
+  const paidToDriver = atTheDoor.filter((o) => {
+    // Refunded afterwards: the driver still took the money, the refund is its own line.
+    if (o.payment.status !== 'paid' && o.payment.status !== 'refunded') return false
+    const at = time(o.payment.paidAt || o.deliveryDetails?.deliveredAt)
+    return at > 0 && at >= since && at <= to && !oldShiftHours.some(([a, b]) => at >= a && at <= b)
+  })
+  const stillOut = atTheDoor.filter(
+    (o) =>
+      o.payment.status.startsWith('pending') &&
+      o.status !== 'delivered' &&
+      o.status !== 'failed_delivery' &&
+      time(o.createdAt) >= since &&
+      time(o.createdAt) <= to &&
+      !(others && isForLaterDay(o, now)),
   )
   const driverCash = paidToDriver.filter((o) => o.payment.method === 'cash').reduce((n, o) => n + o.payment.total, 0)
   const driverTotal = paidToDriver.reduce((n, o) => n + o.payment.total, 0)
@@ -446,6 +534,8 @@ export function buildEndOfDayReport(input: BuildReportInput): EndOfDayReport {
     total: driverTotal,
     stillOut: stillOut.length,
     stillOutTotal: stillOut.reduce((n, o) => n + o.payment.total, 0),
+    // Also the deliveries paid on this till: its sales log is dropped after a few days.
+    orderIds: [...paidToDriver, ...deliveryOrders.filter((o) => soldIds.has(o.id))].map((o) => o.id),
   }
 
   const taxList = [...taxRows.values()]
@@ -464,7 +554,7 @@ export function buildEndOfDayReport(input: BuildReportInput): EndOfDayReport {
     closedAt: shift.closedAt,
     note: shift.notes,
     vatRegistered,
-    basis: shift.sales && shift.sales.length > 0 ? 'sales' : 'time',
+    basis: Array.isArray(shift.sales) ? 'sales' : 'time',
     drawer,
     tenders,
     takings: {
@@ -483,6 +573,7 @@ export function buildEndOfDayReport(input: BuildReportInput): EndOfDayReport {
       average: sold.length > 0 ? Math.round(salesTotal / sold.length) : 0,
       tips,
       refunds: cashRefunds + cardRefunds,
+      ...(typeof refundTax === 'number' ? { refundTax } : {}),
     },
     wetDry: finish(wetDryRows, salesTotal),
     byProduct: finish(productRows, salesTotal),
@@ -493,8 +584,9 @@ export function buildEndOfDayReport(input: BuildReportInput): EndOfDayReport {
     byHour: [...hourRows.values()].sort((a, b) => a.hour - b.hour),
     tax: taxList,
     refunds,
+    refundsAway,
     voids: [...(shift.voids || [])],
-    website: { orders: shift.onlineOrdersCount || 0, total: shift.onlineOrdersTotal || 0 },
+    website,
     deliveries,
   }
 }

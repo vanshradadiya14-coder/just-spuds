@@ -33,25 +33,48 @@ export default function PrintSlip({ id, children, widthMm, marginMm }: { id: str
   return host ? createPortal(children, host) : null
 }
 
-/** Prints only the slip rendered by <PrintSlip id={id}>. */
-export function printSlip(id: string) {
+let endPrevious: (() => void) | null = null
+
+/**
+ * Prints only the slip rendered by <PrintSlip id={id}>. `onDone` is called once,
+ * when the browser has finished with the slip and its content may change.
+ */
+export function printSlip(id: string, onDone: () => void = () => {}) {
+  // An earlier slip's clean-up must not take the print styles off this one.
+  endPrevious?.()
   const target = document.getElementById(`print-slip-${id}`)
   if (!target) {
-    window.print()
+    onDone()
     return
   }
   document.body.classList.add('printing-slip')
   target.classList.add('print-active')
-  let cleaned = false
+  let released = false
+  const release = () => {
+    if (released) return
+    released = true
+    onDone()
+  }
+  const timers: number[] = []
   const cleanup = () => {
-    if (cleaned) return
-    cleaned = true
+    if (endPrevious !== cleanup) return
+    endPrevious = null
+    timers.forEach((t) => window.clearTimeout(t))
     document.body.classList.remove('printing-slip')
     target.classList.remove('print-active')
     window.removeEventListener('afterprint', cleanup)
+    release()
   }
+  endPrevious = cleanup
   window.addEventListener('afterprint', cleanup)
-  window.print()
-  // Browsers that print asynchronously still fire afterprint; this is only a safety net.
-  window.setTimeout(cleanup, 60_000)
+  try {
+    window.print()
+  } catch (err) {
+    console.warn('Printing failed:', err)
+    cleanup()
+    return
+  }
+  // Some browsers print in the background and never say when they are done:
+  // let the next slip through, and take the print styles off much later.
+  if (!released) timers.push(window.setTimeout(release, 3000), window.setTimeout(cleanup, 60_000))
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useCart } from '../hooks/useCart'
 import { useModalOpen } from '../hooks/useModalOpen'
+import { useUploadPending } from '../hooks/useUploadPending'
 import { getAllActiveCustomerOrders, subscribeOrders, type Order } from '../services/orderStore'
 
 const PLACEMENT = 'fixed z-40 bottom-[calc(max(var(--dock-h,0px),var(--orderbar-h,0px))+var(--consent-h,0px)+10px)]'
@@ -9,6 +10,7 @@ const PLACEMENT = 'fixed z-40 bottom-[calc(max(var(--dock-h,0px),var(--orderbar-
 function statusLabel(status: Order['status']) {
   switch (status) {
     case 'placed':
+      return 'Waiting for the shop'
     case 'accepted':
       return 'Order Confirmed'
     case 'baking':
@@ -46,11 +48,13 @@ export default function ActiveOrderBanner() {
     return subscribeOrders(update)
   }, [])
 
+  const index = selectedIndex < activeOrders.length ? selectedIndex : 0
+  const notSent = useUploadPending(activeOrders[index]?.id)
+
   if (activeOrders.length === 0 || isTrackingPage || isInternalPortal || modalOpen || isBagOpen) return null
 
-  const index = selectedIndex < activeOrders.length ? selectedIndex : 0
   const order = activeOrders[index]
-  const label = statusLabel(order.status)
+  const label = notSent ? 'Not sent to the shop yet' : statusLabel(order.status)
   const many = activeOrders.length > 1
 
   if (minimized) {
@@ -86,7 +90,7 @@ export default function ActiveOrderBanner() {
         </span>
 
         <span className="min-w-0 flex-1 font-editorial leading-tight">
-          <span className="block truncate text-[12px] font-bold text-white">{label}</span>
+          <span className={`block truncate text-[12px] font-bold ${notSent ? 'text-[#F5C044]' : 'text-white'}`}>{label}</span>
           <span className="block truncate font-mono text-[10px] text-white/65">Order #{order.shortId}</span>
         </span>
 
@@ -105,7 +109,7 @@ export default function ActiveOrderBanner() {
           to={`/track/${order.id}`}
           className="group flex shrink-0 items-center gap-1 rounded-full bg-[#F5C044] px-3.5 py-2 font-editorial text-[11px] font-extrabold text-[#0E291E] transition hover:bg-[#f7cc63]"
         >
-          <span>Track</span>
+          <span>{notSent ? 'Open' : 'Track'}</span>
           <span className="transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
         </Link>
 

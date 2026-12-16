@@ -7,6 +7,7 @@ import {
   type LoyaltyState,
 } from '../services/loyaltyStore'
 import { useCart } from '../hooks/useCart'
+import { gbp } from '../utils/format'
 
 interface LoyaltyModalProps {
   isOpen: boolean
@@ -22,17 +23,40 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
     return subscribeLoyalty(setLoyalty)
   }, [])
 
+  useEffect(() => {
+    if (isOpen) setStatusMsg(null)
+  }, [isOpen])
+
   if (!isOpen) return null
 
-  const handleClaim = (rewardId: string) => {
-    const res = redeemReward(rewardId)
-    if (res.ok && res.promoCode) {
-      applyPromo(res.promoCode)
-      setStatusMsg({ text: res.message, success: true })
+  const vouchers = (loyalty.vouchers || []).filter((v) => !v.usedAt)
+
+  const handleUse = (code: string) => {
+    const res = applyPromo(code)
+    setStatusMsg({ text: res.message, success: res.ok })
+    if (res.ok) {
       setTimeout(() => {
         onClose()
         openCart()
       }, 1200)
+    }
+  }
+
+  const handleClaim = (rewardId: string) => {
+    const res = redeemReward(rewardId)
+    if (res.ok && res.promoCode) {
+      const voucher = getLoyaltyState().vouchers.find((v) => v.code === res.promoCode)
+      // The points are spent either way. Only say "on your basket" when it is.
+      if (applyPromo(res.promoCode).ok) {
+        setStatusMsg({ text: `${voucher?.title || 'Your voucher'} is on your basket.`, success: true })
+        setTimeout(() => {
+          onClose()
+          openCart()
+        }, 1200)
+      } else {
+        const when = voucher?.minOrderPence ? ` Use it when your basket is ${gbp(voucher.minOrderPence)} or more.` : ''
+        setStatusMsg({ text: `Saved to your vouchers.${when}`, success: true })
+      }
     } else {
       setStatusMsg({ text: res.message, success: false })
       setTimeout(() => setStatusMsg(null), 3000)
@@ -79,7 +103,8 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-ink/5 hover:text-ink transition"
+            aria-label="Close Spud Club"
+            className="grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-ink/5 hover:text-ink transition"
           >
             ✕
           </button>
@@ -87,8 +112,9 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
 
         {statusMsg && (
           <div
+            role="status"
             className={`px-4 py-2.5 text-center font-body text-xs font-bold ${
-              statusMsg.success ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'
+              statusMsg.success ? 'bg-emerald-700 text-white' : 'bg-rose-700 text-white'
             }`}
           >
             {statusMsg.text}
@@ -158,6 +184,32 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
             </div>
           </div>
 
+          {vouchers.length > 0 && (
+            <div className="space-y-3">
+              <h4 className="font-body text-xs font-black uppercase tracking-wider text-ink">Your vouchers</h4>
+              <ul className="grid gap-3">
+                {vouchers.map((v) => (
+                  <li key={v.code} className="flex items-center justify-between gap-3.5 rounded-2xl border border-[#F5C044] bg-[#F5C044]/10 p-3.5">
+                    <div className="min-w-0">
+                      <p className="font-body text-xs font-bold text-ink">{v.title}</p>
+                      <p className="font-body text-[11px] text-slate-600">
+                        Code <strong className="font-mono">{v.code}</strong>
+                        {v.minOrderPence ? ` · basket of ${gbp(v.minOrderPence)} or more` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleUse(v.code)}
+                      className="shrink-0 rounded-full bg-[#0E291E] px-5 py-2.5 font-body text-[11px] font-bold text-white transition hover:bg-[#163829] active:scale-95"
+                    >
+                      Use
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           {/* Claimable Rewards */}
           <div className="space-y-3">
             <h4 className="font-body text-xs font-black uppercase tracking-wider text-ink flex items-center gap-1.5">
@@ -206,7 +258,7 @@ export default function LoyaltyModal({ isOpen, onClose }: LoyaltyModalProps) {
             <ul className="list-disc pl-4 space-y-1 text-[11px]">
               <li>Earn 10 points for every £1 you spend ordering online, added once your order is collected or delivered.</li>
               <li>Every completed online order stamps your card. 6 stamps = a free spud voucher.</li>
-              <li>Claiming a reward gives you a one-off voucher code that's added to your basket.</li>
+              <li>Claiming a reward gives you a voucher you can use once. It stays under “Your vouchers” until you use it.</li>
               <li>Points and vouchers are kept on this device and browser.</li>
             </ul>
           </div>

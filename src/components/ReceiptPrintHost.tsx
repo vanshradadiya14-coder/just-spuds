@@ -25,18 +25,18 @@ export default function ReceiptPrintHost() {
 
   useEffect(() => {
     if (!job || printed.current === job.id) return
-    printed.current = job.id
-    const el = document.getElementById('print-slip-receipt-job')
-    if (el && !el.textContent) {
-      // The portal target was created this render; print on the next frame.
-      const raf = requestAnimationFrame(() => {
-        printSlip('receipt-job')
-        finishPrintJob(job.id)
-      })
-      return () => cancelAnimationFrame(raf)
+    const print = () => {
+      printed.current = job.id
+      // The next slip in the queue replaces this one only once it is done.
+      printSlip('receipt-job', () => finishPrintJob(job.id))
     }
-    printSlip('receipt-job')
-    finishPrintJob(job.id)
+    if (document.getElementById('print-slip-receipt-job')?.textContent) {
+      print()
+      return
+    }
+    // The portal target was created this render; print on the next frame.
+    const raf = requestAnimationFrame(print)
+    return () => cancelAnimationFrame(raf)
   }, [job])
 
   return <PrintSlip id="receipt-job" widthMm={job?.widthMm} marginMm={job?.marginMm}>{job ? <ReceiptPaper blocks={job.blocks} widthMm={job.widthMm} /> : null}</PrintSlip>

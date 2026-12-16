@@ -15,8 +15,9 @@
  */
 import { MEAL_DEAL } from '../data/menu'
 import { lineUnitPrice, type CartLine } from '../hooks/useCart'
-import type { Order } from './orderStore'
-import type { EndOfDayReport, ReportRow } from './endOfDayReport'
+import type { Order, ZReportData } from './orderStore'
+import type { ReportRow } from './endOfDayReport'
+import type { ReportWithDriverCash } from './driverCash'
 import { lineExtras, mealDrinkName, mealSnackName, modifierText, saladsText, saucesText } from '../utils/lineText'
 import { parseKitchenNotes } from '../utils/kitchenNotes'
 
@@ -200,7 +201,10 @@ export function customerReceiptDoc(order: Order, opts: CustomerReceiptOptions): 
   if (!isBill) {
     if (paid) {
       if (p.splitDetails && p.splitDetails.length > 0) {
-        p.splitDetails.forEach((s) => out.push({ t: 'row', left: tenderName(s.method), right: money(s.amount) }))
+        p.splitDetails.filter((s) => s.method !== 'cash').forEach((s) => out.push({ t: 'row', left: tenderName(s.method), right: money(s.amount) }))
+        // The notes handed over, not the part kept, so the lines minus the change make the total.
+        const cash = p.splitDetails.filter((s) => s.method === 'cash').reduce((n, s) => n + s.amount, 0)
+        if (cash > 0) out.push({ t: 'row', left: 'Cash', right: money(Math.max(cash, opts.cashTendered ?? 0)) })
       } else if (p.method === 'cash' && typeof opts.cashTendered === 'number' && opts.cashTendered > 0) {
         out.push({ t: 'row', left: 'Cash', right: money(opts.cashTendered) })
       } else {
@@ -246,6 +250,35 @@ export function customerReceiptDoc(order: Order, opts: CustomerReceiptOptions): 
   return out
 }
 
+/** Printed on its own to open the drawer on the Windows printer; also the paper record of why. */
+export function drawerSlipDoc(d: { reason: string; staff?: string; tillName?: string; at: string }): ReceiptBlock[] {
+  const out: ReceiptBlock[] = [
+    { t: 'big', text: 'CASH DRAWER OPENED' },
+    { t: 'center', text: d.reason, bold: true },
+    { t: 'row', left: dateOf(d.at), right: timeOf(d.at) },
+  ]
+  if (d.tillName) out.push({ t: 'row', left: 'Till', right: d.tillName })
+  if (d.staff) out.push({ t: 'row', left: 'Staff', right: d.staff })
+  return out
+}
+
+/** Items added to an order the kitchen already has: only those, so nothing is made twice. */
+export function extraItemsTicketDoc(order: Order, added: CartLine[]): ReceiptBlock[] {
+  const note = parseKitchenNotes(order.kitchenNotes).note
+  return [
+    { t: 'banner', text: 'EXTRA ITEMS' },
+    { t: 'number', text: `#${orderNumber(order.shortId)}` },
+    ...calloutBlocks(order),
+    { t: 'row', left: orderTypeLabel(order), right: `Added ${timeOf(new Date().toISOString())}` },
+    { t: 'rule', heavy: true },
+    ...(note ? [{ t: 'inverse', text: `ALLERGY / NOTE: ${note}` } as ReceiptBlock] : []),
+    ...added.flatMap((line): ReceiptBlock[] => [...lineBlocks(line, false), { t: 'gap' }]),
+    { t: 'rule', heavy: true },
+    ...(order.customer.name ? [{ t: 'text', text: order.customer.name, bold: true } as ReceiptBlock] : []),
+    { t: 'center', text: 'Goes with the order already in the kitchen', bold: true },
+  ]
+}
+
 /** Kitchen ticket: no prices, big order number, everything the cooks need. */
 export function kitchenTicketDoc(order: Order): ReceiptBlock[] {
   const out: ReceiptBlock[] = [
@@ -275,7 +308,7 @@ export function kitchenTicketDoc(order: Order): ReceiptBlock[] {
 }
 
 /** Short paper version of the end-of-day / X report. */
-export function endOfDayDoc(r: EndOfDayReport, business: ReceiptBusiness): ReceiptBlock[] {
+export function endOfDayDoc(r: ReportWithDriverCash, business: ReceiptBusiness): ReceiptBlock[] {
   const dt = (iso?: string) => (iso ? `${dateOf(iso)} ${timeOf(iso)}` : '-')
   const isZ = r.kind === 'Z'
   const d = r.drawer
@@ -296,6 +329,8 @@ export function endOfDayDoc(r: EndOfDayReport, business: ReceiptBusiness): Recei
   out.push({ t: 'rule' }, { t: 'text', text: 'CASH DRAWER', bold: true })
   out.push({ t: 'row', left: 'Opening float', right: money(d.float) })
   if (d.floatAdjust !== 0) out.push({ t: 'row', left: 'Float in / out', right: money(d.floatAdjust) })
+  const driverCash = r.driverCash || []
+  driverCash.forEach((x) => out.push({ t: 'row', left: `Cash from driver ${x.driver}`, right: money(x.amount) }))
   out.push({ t: 'row', left: 'Cash sales', right: money(d.cashSales) })
   if (d.cashRefunds > 0) out.push({ t: 'row', left: 'Cash refunds', right: money(-d.cashRefunds) })
   if (d.petty > 0) out.push({ t: 'row', left: 'Petty cash', right: money(-d.petty) })
@@ -313,8 +348,10 @@ export function endOfDayDoc(r: EndOfDayReport, business: ReceiptBusiness): Recei
   )
   out.push({ t: 'row', left: 'Till total', right: pounds(r.takings.taken), bold: true })
   if (r.deliveries && (r.deliveries.orders > 0 || r.deliveries.stillOut > 0)) {
+    if (!isZ) out.push({ t: 'text', text: 'All deliveries today (whole shop)', bold: true })
     out.push({ t: 'row', left: `Deliveries paid to driver (${r.deliveries.orders})`, right: money(r.deliveries.total) })
     out.push({ t: 'row', left: 'of which cash with drivers', right: money(r.deliveries.cash), indent: 2 })
+    if (driverCash.length > 0) out.push({ t: 'row', left: 'of that, handed in to the till', right: money(driverCash.reduce((n, x) => n + x.amount, 0)), indent: 4 })
     out.push({ t: 'row', left: "of which card on driver's machine", right: money(r.deliveries.card), indent: 2 })
     if (r.deliveries.stillOut > 0) out.push({ t: 'row', left: `Still out / unpaid (${r.deliveries.stillOut})`, right: money(r.deliveries.stillOutTotal) })
     out.push({ t: 'row', left: 'Till + deliveries', right: pounds(r.takings.taken + r.deliveries.total), bold: true })
@@ -330,6 +367,10 @@ export function endOfDayDoc(r: EndOfDayReport, business: ReceiptBusiness): Recei
   out.push({ t: 'row', left: 'Average sale', right: money(r.sales.average) })
   if (r.sales.tips > 0) out.push({ t: 'row', left: 'Tips', right: money(r.sales.tips) })
   if (r.sales.refunds > 0) out.push({ t: 'row', left: 'Refunds', right: money(-r.sales.refunds) })
+  if (r.vatRegistered && (r.sales.refundTax ?? 0) > 0) {
+    out.push({ t: 'row', left: 'VAT on refunds', right: money(-(r.sales.refundTax ?? 0)) })
+    out.push({ t: 'row', left: 'VAT after refunds', right: money(r.sales.tax - (r.sales.refundTax ?? 0)), bold: true })
+  }
 
   const rows = (title: string, list: ReportRow[]) => {
     if (list.length === 0) return
@@ -347,6 +388,12 @@ export function endOfDayDoc(r: EndOfDayReport, business: ReceiptBusiness): Recei
     out.push({ t: 'rule' }, { t: 'text', text: 'REFUNDS', bold: true })
     r.refunds.forEach((f) => out.push({ t: 'row', left: `${timeOf(f.at)} #${f.orderShortId || '-'} ${f.method}`, right: money(-f.amount) }))
   }
+  if (r.refundsAway && r.refundsAway.length > 0) {
+    out.push({ t: 'rule' }, { t: 'text', text: 'REFUNDED AWAY FROM THE TILL', bold: true }, { t: 'text', text: 'Not in the drawer figure above.' })
+    r.refundsAway.forEach((f) =>
+      out.push({ t: 'row', left: `${timeOf(f.at)} #${f.orderShortId} ${f.cash > 0 && f.card > 0 ? 'cash + card' : f.cash > 0 ? 'cash' : 'card'} (${f.staff})`, right: money(-f.amount) }),
+    )
+  }
   if (r.voids.length > 0) {
     out.push({ t: 'rule' }, { t: 'text', text: 'VOIDS', bold: true })
     r.voids.forEach((v) => out.push({ t: 'row', left: `${timeOf(v.at)} ${v.item} (${v.staff})`, right: money(v.value) }))
@@ -363,6 +410,64 @@ export function endOfDayDoc(r: EndOfDayReport, business: ReceiptBusiness): Recei
     out.push({ t: 'gap' }, { t: 'text', text: 'Counted by: ____________________' }, { t: 'gap' }, { t: 'text', text: 'Manager:    ____________________' })
   }
   out.push({ t: 'rule' }, { t: 'center', text: `*** END OF ${isZ ? 'DAY REPORT' : 'X READ'} ***`, bold: true })
+  return out
+}
+
+/** Paper version of the back office's daily report (all channels, one calendar day). */
+export function zReportDoc(r: ZReportData, business: ReceiptBusiness): ReceiptBlock[] {
+  const row = (left: string, right: string, more: { bold?: boolean; indent?: number; big?: boolean } = {}): ReceiptBlock => ({ t: 'row', left, right, ...more })
+  const heading = (text: string): ReceiptBlock[] => [{ t: 'rule' }, { t: 'text', text, bold: true }]
+  const out: ReceiptBlock[] = [
+    ...headerBlocks(business),
+    { t: 'big', text: 'DAILY REPORT' },
+    row('Date', r.date, { bold: true }),
+    row('Report', r.reportNumber),
+    row('Printed', r.generatedAt),
+  ]
+
+  out.push(...heading('ORDERS'))
+  out.push(row('Paid orders', String(r.orderCount), { bold: true }))
+  out.push(row(`Delivery (${r.deliveryCount})`, money(r.deliveryRevenue)))
+  out.push(row(`Pick-up / counter (${r.pickupCount})`, money(r.pickupRevenue)))
+  if (r.cancelledCount > 0) out.push(row('Cancelled orders', String(r.cancelledCount)))
+  if (r.awaitingPayment?.orders > 0) out.push(row(`Still to be paid (${r.awaitingPayment.orders})`, money(r.awaitingPayment.total)))
+
+  if (r.byChannel?.length > 0) {
+    out.push(...heading('WHERE ORDERS CAME FROM'))
+    r.byChannel.forEach((c) => out.push(row(`${c.label} (${c.orders})`, money(c.total))))
+  }
+
+  out.push(...heading('TAKINGS'))
+  out.push(row('Food and drink', money(r.grossFoodSubtotal)))
+  if (r.discountsTotal > 0) out.push(row('Discounts', money(-r.discountsTotal)))
+  if (r.deliveryFeesTotal > 0) out.push(row('Delivery charges', money(r.deliveryFeesTotal)))
+  if (r.serviceFeesTotal > 0) out.push(row('Packaging & service', money(r.serviceFeesTotal)))
+  if (r.tipsTotal > 0) out.push(row('Tips', money(r.tipsTotal)))
+  if (r.partRefundsTotal) out.push(row('Part refunds', money(-r.partRefundsTotal)))
+  out.push({ t: 'rule', heavy: true }, row('TAKINGS', pounds(r.grandTotal), { bold: true, big: true }), { t: 'rule', heavy: true })
+
+  out.push({ t: 'text', text: 'HOW IT WAS PAID', bold: true })
+  out.push(row('Card', money(r.cardTotal)))
+  out.push(row('Cash', money(r.cashTotal)))
+  if (r.digitalPayTotal !== 0) out.push(row('Apple / Google Pay, links', money(r.digitalPayTotal)))
+  if (r.otherTotal) out.push(row('Not recorded / no charge', money(r.otherTotal)))
+
+  if (r.refundedTotal > 0) {
+    out.push(...heading("REFUNDS ON THIS DAY'S ORDERS"))
+    r.refundedOrders?.forEach((x) => out.push(row(`#${x.shortId} ${x.amount >= x.total ? 'in full' : 'part'}`, money(-x.amount))))
+    out.push(row('Total refunded', money(-r.refundedTotal), { bold: true }))
+    out.push({ t: 'text', text: 'Already taken off the takings above.' })
+  }
+
+  out.push(...heading('VAT'))
+  if (r.vatRegistered ?? Boolean(business.vatNumber)) {
+    r.vatBands?.forEach((b) => out.push(row(`${b.rate}% on ${money(b.gross)}`, money(b.vat))))
+    out.push(row('Total VAT', money(r.vatStandardAmount), { bold: true }))
+    out.push(row('Takings without VAT', money(r.netSalesExVat)))
+  } else {
+    out.push({ t: 'text', text: 'Not VAT-registered' })
+  }
+  out.push({ t: 'rule' }, { t: 'center', text: '*** END OF DAILY REPORT ***', bold: true })
   return out
 }
 

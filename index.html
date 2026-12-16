@@ -23,11 +23,30 @@
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="apple-touch-icon" href="/assets/brand/logo.png" />
-    <link rel="manifest" href="/manifest.json" />
+    <link id="app-manifest" rel="manifest" href="/manifest.json" />
+    <script>
+      // Which app "Add to Home Screen" installs. Customers get the website; the till's,
+      // back office's and drivers' addresses get their own. Changed here, straight after
+      // the link, so the browser never reads the customer one on a staff screen.
+      (function () {
+        var path = location.pathname
+        if (path === '/login') {
+          var q = new URLSearchParams(location.search)
+          path = q.get('redirect') || (/^(staff|admin)$/.test(q.get('tab') || '') ? '/pos' : path)
+        }
+        var app = /^(pos|till|staff|admin)\./i.test(location.hostname) || /^\/(pos|till|staff|admin|cfd|customer-display)(\/|$)/.test(path)
+          ? ['/manifest-staff.json', 'Just Spuds POS']
+          : /^\/driver(\/|$)/.test(path)
+          ? ['/manifest-driver.json', 'Spuds Driver']
+          : null
+        if (!app) return
+        document.getElementById('app-manifest').href = app[0]
+        document.querySelector('meta[name="apple-mobile-web-app-title"]').content = app[1]
+      })()
+    </script>
     <title>Just Spuds (JustSpuds) Aylesbury | Fresh British Baked Potatoes</title>
     <meta name="description" content="Just Spuds (JustSpuds) Aylesbury — fresh oven-baked British jacket potatoes, toasted paninis, baguettes, wraps, rice bowls, and thick shakes in Market Square, Aylesbury HP20 1SN. Order online for pickup or delivery." />
     <meta name="keywords" content="justspuds, just spuds, justspuds.uk, just spuds aylesbury, jacket potatoes aylesbury, baked potatoes aylesbury, market square food aylesbury, food delivery aylesbury, justspuds menu" />
-    <link rel="canonical" href="https://www.justspuds.uk" />
     <meta property="og:type" content="restaurant" />
     <meta property="og:url" content="https://www.justspuds.uk" />
     <meta property="og:site_name" content="Just Spuds" />
@@ -117,7 +136,7 @@
         </style>
         <div style="position: relative; width: 68px; height: 68px; display: flex; align-items: center; justify-content: center;">
           <div style="position: absolute; inset: -4px; border-radius: 9999px; border: 2px solid transparent; border-top-color: #f59e0b; animation: spudSpin 0.9s linear infinite;"></div>
-          <img src="/assets/brand/logo.png" alt="Just Spuds" style="width: 58px; height: 58px; border-radius: 9999px; object-fit: cover; animation: spudPulse 1.6s ease-in-out infinite;" />
+          <img src="/assets/brand/logo-192.webp" alt="Just Spuds" style="width: 58px; height: 58px; border-radius: 9999px; object-fit: cover; animation: spudPulse 1.6s ease-in-out infinite;" />
         </div>
       </div>
     </div>

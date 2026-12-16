@@ -3,11 +3,14 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useCart } from '../hooks/useCart'
 import { useCssVarHeight } from '../hooks/useCssVarHeight'
 import { useIsScrolled } from '../hooks/useScrollProgress'
+import { useUnusedVouchers } from '../hooks/useUnusedVouchers'
+import { LOGO_SMALL } from '../data/webpImages'
 import { cx, gbp } from '../utils/format'
 import { getCurrentUser, subscribeAuth, hasRole, homePortalForRole, INTERNAL_ROLES, type AuthUser } from '../services/authStore'
 import CustomerAuthModal from './CustomerAuthModal'
 import ActiveOrderBanner from './ActiveOrderBanner'
 import StoreStatusBanner from './StoreStatusBanner'
+import PromoBar from './PromoBar'
 import CommandPalette from './CommandPalette'
 import AllergenMatrixModal from './AllergenMatrixModal'
 import LoyaltyModal from './LoyaltyModal'
@@ -45,6 +48,7 @@ export default function Navbar() {
   const [isLoyaltyModalOpen, setIsLoyaltyModalOpen] = useState(false)
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(getCurrentUser())
   const portal = portalLinkFor(currentUser?.role)
+  const voucherCount = useUnusedVouchers().length
   const headerRef = useCssVarHeight<HTMLElement>('--header-h')
 
   useEffect(() => { setMenuOpen(false) }, [pathname])
@@ -69,6 +73,7 @@ export default function Navbar() {
       <header ref={headerRef} className="fixed inset-x-0 top-0 z-50 pointer-events-none">
         <div className="pointer-events-auto">
           <StoreStatusBanner />
+          <PromoBar />
         </div>
 
         {/* Floating Sculptural Pill Navbar */}
@@ -83,15 +88,15 @@ export default function Navbar() {
             )}
           >
             {/* Brand */}
-            <Link to="/" className="group flex items-center gap-2.5 pl-0.5">
+            <Link to="/" className="group flex items-center gap-1.5 min-[400px]:gap-2.5 pl-0.5">
               <img
-                src="/assets/brand/logo.png"
+                src={LOGO_SMALL}
                 alt="Just Spuds"
                 className="h-9 w-9 rounded-full object-cover ring-1 ring-white/25 transition-transform duration-300 group-hover:scale-105"
               />
-              <span className="font-editorial text-[18px] sm:text-[20px] font-extrabold tracking-[-0.03em] whitespace-nowrap">
+              <span className="font-editorial text-[15px] min-[400px]:text-[18px] sm:text-[20px] font-extrabold tracking-[-0.03em] whitespace-nowrap">
                 Just{' '}
-                <span className={cx('font-serif-accent italic font-normal text-[23px] sm:text-[25px]', isHeroTransparent ? 'text-[#F5C044]' : 'text-[#0E291E]')}>
+                <span className={cx('font-serif-accent italic font-normal text-[19px] min-[400px]:text-[23px] sm:text-[25px]', isHeroTransparent ? 'text-[#F5C044]' : 'text-[#0E291E]')}>
                   Spuds
                 </span>
               </span>
@@ -290,7 +295,7 @@ export default function Navbar() {
                 onClick={() => { setMenuOpen(false); setIsLoyaltyModalOpen(true) }}
                 className="rounded-full border border-white/15 bg-white/5 px-4 py-3 font-editorial text-xs font-semibold text-[#F5C044]"
               >
-                Spud Club
+                Spud Club{voucherCount > 0 && ` · ${voucherCount} ${voucherCount === 1 ? 'voucher' : 'vouchers'}`}
               </button>
               <button
                 type="button"

@@ -7,14 +7,27 @@
  *     browser. Started with --kiosk-printing (Till settings shows how) that is
  *     silent too; without it the browser shows its print dialog once per slip.
  *
- * The <ReceiptPrintHost/> mounted at the app root renders browser jobs.
+ * The <ReceiptPrintHost/> mounted at the app root renders browser jobs, one
+ * after another: two slips sent together both come out.
  */
 import { getBusinessDetails } from './menuStore'
 import { isVatRegistered, orderVat } from './vat'
-import type { Order } from './orderStore'
+import type { CartLine } from '../hooks/useCart'
+import type { Order, ZReportData } from './orderStore'
 import type { EndOfDayReport } from './endOfDayReport'
-import { getPrinterPrefs, isDirectPrinterReady, paperWidthMm, receiptMarginMm, receiptWidthMm, restoreDirectPrinter, writeToPrinter } from './printerBridge'
-import { customerReceiptDoc, endOfDayDoc, kitchenTicketDoc, receiptEscPos, type CustomerReceiptOptions, type ReceiptBlock } from './receiptDoc'
+import { getPrinterPrefs, isDirectPrinterReady, kickCashDrawer, paperWidthMm, receiptMarginMm, receiptWidthMm, recentDrawerKick, restoreDirectPrinter, writeToPrinter } from './printerBridge'
+import {
+  customerReceiptDoc,
+  drawerSlipDoc,
+  endOfDayDoc,
+  extraItemsTicketDoc,
+  kitchenTicketDoc,
+  receiptEscPos,
+  zReportDoc,
+  type CustomerReceiptOptions,
+  type ReceiptBlock,
+} from './receiptDoc'
+import { getTillSettings } from './tillStore'
 
 export interface PrintJob {
   id: number
@@ -31,21 +44,30 @@ export interface PrintResult {
 }
 
 let jobSeq = 0
-let currentJob: PrintJob | null = null
+/** Browser jobs still to print; the first one is being printed. */
+const jobQueue: PrintJob[] = []
+let announcedId = 0
 const jobListeners = new Set<(job: PrintJob | null) => void>()
+
+function announceJob() {
+  const head = jobQueue[0]
+  if (!head || head.id === announcedId) return
+  announcedId = head.id
+  jobListeners.forEach((l) => l(head))
+}
 
 export function subscribePrintJobs(listener: (job: PrintJob | null) => void): () => void {
   jobListeners.add(listener)
-  listener(currentJob)
+  listener(jobQueue[0] ?? null)
   return () => jobListeners.delete(listener)
 }
 
-/** Called by the host once the browser has the job. */
+/** Called by the host once the browser has the job: the next one follows. */
 export function finishPrintJob(id: number) {
-  if (currentJob?.id === id) {
-    currentJob = null
-    jobListeners.forEach((l) => l(null))
-  }
+  if (jobQueue[0]?.id !== id) return
+  jobQueue.shift()
+  if (jobQueue.length === 0) jobListeners.forEach((l) => l(null))
+  else setTimeout(announceJob, 0)
 }
 
 function business() {
@@ -70,8 +92,8 @@ export async function printBlocks(blocks: ReceiptBlock[], opts: { title: string;
     }
   }
   if (typeof window === 'undefined') return { ok: false, via: 'browser', message: 'No printer here' }
-  currentJob = { id: ++jobSeq, title: opts.title, blocks, widthMm: receiptWidthMm(prefs), marginMm: receiptMarginMm(prefs) }
-  jobListeners.forEach((l) => l(currentJob))
+  jobQueue.push({ id: ++jobSeq, title: opts.title, blocks, widthMm: receiptWidthMm(prefs), marginMm: receiptMarginMm(prefs) })
+  if (jobQueue.length === 1) announceJob()
   return {
     ok: jobListeners.size > 0,
     via: 'browser',
@@ -95,6 +117,34 @@ export function printOrderReceipt(order: Order, opts: Omit<CustomerReceiptOption
 
 export function printKitchenTicket(order: Order): Promise<PrintResult> {
   return printBlocks(kitchenTicketDoc(order), { title: 'Kitchen ticket' })
+}
+
+/** Items added to an order the kitchen already has: a ticket with only those. */
+export function printExtraItemsTicket(order: Order, added: CartLine[]): Promise<PrintResult> {
+  return printBlocks(extraItemsTicketDoc(order, added), { title: 'Extra items ticket' })
+}
+
+/** The back office's daily report (Admin › Z-Report). */
+export function printZSlip(report: ZReportData): Promise<PrintResult> {
+  return printBlocks(zReportDoc(report, business()), { title: 'Daily report' })
+}
+
+/**
+ * Opens the cash drawer when nothing else prints: No sale, float, petty cash,
+ * opening the till, a cash sale or refund without a receipt. A directly
+ * connected printer gets the open signal (once: the till store has usually just
+ * sent it). On the Windows printer only a print can open the drawer, so a short
+ * slip goes out. Show `message` to the cashier.
+ */
+export async function printDrawerSlip(reason: string, staff?: string): Promise<{ success: boolean; message: string }> {
+  if (getPrinterPrefs().mode !== 'browser') {
+    const { success, message } = await (recentDrawerKick() ?? kickCashDrawer())
+    return { success, message }
+  }
+  const till = getTillSettings()
+  if (!till.kickDrawerOnCash) return { success: false, message: 'Open the drawer with the key ("Open drawer" is off in Till settings)' }
+  const res = await printBlocks(drawerSlipDoc({ reason, staff, tillName: till.tillName, at: new Date().toISOString() }), { title: 'Drawer slip' })
+  return res.ok ? { success: true, message: 'Slip sent - the drawer opens if the printer is set to' } : { success: false, message: res.message }
 }
 
 export function printEndOfDayReport(report: EndOfDayReport): Promise<PrintResult> {

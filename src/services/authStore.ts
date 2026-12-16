@@ -168,6 +168,11 @@ export function touchAdminVault(): void {
     const raw = storage.getItem(ADMIN_VAULT_KEY)
     if (!raw) return
     const parsed = JSON.parse(raw) as AdminVaultState
+    // The first tap after the computer slept must not count as "still here".
+    if (Date.now() - parsed.lastActiveAt > ADMIN_VAULT_IDLE_MS) {
+      lockAdminVault()
+      return
+    }
     parsed.lastActiveAt = Date.now()
     storage.setItem(ADMIN_VAULT_KEY, JSON.stringify(parsed))
   } catch {
@@ -501,7 +506,7 @@ export async function loginAdminConsoleVerified(
       logout()
       return { ok: false, message: '🚫 Restricted: Only the Store Admin / Owner can access the Admin Console.' }
     }
-    await syncNow().catch(() => false)
+    await briefSync(12_000)
     if (getDocSyncState('terminal.registry') === 'unknown') {
       logout()
       return { ok: false, message: "Couldn't reach the server to check this shop's security settings. Check the internet connection and try again." }
@@ -582,6 +587,16 @@ function mirrorServerLock(retryAfterSeconds: number) {
 
 const OFFLINE_HINT = 'Only people who have signed in on this device in the last 7 days can sign in while it is offline.'
 
+/** Sync before letting someone in, but never hold the PIN pad up on a dead line. */
+async function briefSync(ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const limit = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms)
+  })
+  await Promise.race([syncNow().catch(() => false), limit])
+  clearTimeout(timer)
+}
+
 /** Identify someone by PIN without opening a session (manager approval, time clock). */
 export async function verifyPinAsync(pin: string): Promise<PinCheck> {
   if (!(await usingServerSignIn())) return checkPin(pin)
@@ -647,7 +662,7 @@ export async function signInWithPin(pin: string, allowedRoles?: Role[]): Promise
     return { ok: false, message: 'That PIN does not have access to this area.' }
   }
   // Someone added since this device last synced: fetch the staff list first.
-  if (!getRoster().some((m) => m.id === user.id)) await syncNow().catch(() => false)
+  if (!getRoster().some((m) => m.id === user.id)) await briefSync(5000)
   const previous = getCurrentUser()
   if (previous?.serverToken && previous.serverToken !== user.serverToken) void serverSignOut(previous.serverToken)
   setCurrentUser(user)

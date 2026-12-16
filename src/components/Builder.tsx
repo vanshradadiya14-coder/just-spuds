@@ -9,8 +9,10 @@ import {
 } from '../data/menu'
 import { getOnlineProducts, getProductById, getSauces, isProductSoldOut, subscribeMenu } from '../services/menuStore'
 import { useCart } from '../hooks/useCart'
-import { subscribeStock } from '../services/orderStore'
+import { isOptionSoldOut, subscribeStock, type StockOptionKind } from '../services/orderStore'
 import { cx, gbp } from '../utils/format'
+import { isGlutenFreeChoice } from '../utils/allergens'
+import AllergenLine from './AllergenLine'
 
 const ease = [0.16, 1, 0.3, 1] as const
 
@@ -26,10 +28,10 @@ const BUILD_CATEGORIES = [
 export default function Builder({ embedded = false }: { embedded?: boolean } = {}) {
   const [allProducts, setAllProducts] = useState<Product[]>(() => getOnlineProducts())
   const [activeCategory, setActiveCategory] = useState<CategoryId>('SPUDS')
-  const [baseId, setBaseId] = useState(() => getOnlineProducts().filter((p) => p.category === 'SPUDS')[0]?.id || 'classic-cheddar-beans')
-  const [extras, setExtras] = useState<string[]>([])
-  const [salads, setSalads] = useState<string[]>([])
-  const [sauces, setSauces] = useState<string[]>([])
+  const [baseId, setBaseId] = useState(() => getOnlineProducts().filter((p) => p.category === 'SPUDS')[0]?.id || 'spud-great-british')
+  const [pickedExtras, setExtras] = useState<string[]>([])
+  const [pickedSalads, setSalads] = useState<string[]>([])
+  const [pickedSauces, setSauces] = useState<string[]>([])
   const [meal, setMeal] = useState(false)
   const [mealDrink, setMealDrink] = useState<string>(MEAL_DEAL.drinkOptions[0].id)
   const [mealSnack, setMealSnack] = useState<string>(MEAL_DEAL.snackOptions[0].id)
@@ -48,6 +50,12 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
 
   const [stockMap, setStockMap] = useState<Record<string, boolean>>({})
   useEffect(() => subscribeStock(setStockMap), [])
+
+  // Sold-out toppings drop off, also ones picked earlier or loaded by a preset.
+  const { extras, salads, sauces } = useMemo(() => {
+    const inStock = (kind: StockOptionKind, ids: string[]) => ids.filter((id) => !isOptionSoldOut(kind, id, stockMap))
+    return { extras: inStock('extra', pickedExtras), salads: inStock('salad', pickedSalads), sauces: inStock('sauce', pickedSauces) }
+  }, [pickedExtras, pickedSalads, pickedSauces, stockMap])
 
   const currentProducts = useMemo(
     () => allProducts.filter((p) => p.category === activeCategory),
@@ -96,14 +104,17 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
 
     const dynamicTags: string[] = []
     if (prot >= 28) dynamicTags.push('High Protein')
-    if (base.glutenFree && !extras.includes('crispy-onions')) dynamicTags.push('Gluten-Free')
-    if (base.vegetarian && !extras.some((e) => e.includes('chicken') || e.includes('tuna') || e.includes('chilli'))) {
-      dynamicTags.push('Vegetarian')
-    }
+    const chosen = [
+      ...extrasFor(base).filter((o) => extras.includes(o.id)),
+      ...FRESH_SALAD_OPTIONS.filter((o) => salads.includes(o.id)),
+      ...availableSauces.filter((o) => sauces.includes(o.id)),
+    ]
+    if (isGlutenFreeChoice(base, chosen)) dynamicTags.push('Gluten-Free')
+    if (base.vegetarian && chosen.every((o) => /^veg/i.test(o.dietary || ''))) dynamicTags.push('Vegetarian')
     if (cal < 500) dynamicTags.push('Under 500 kcal')
 
-    return { cal, prot, carb, fat, dynamicTags }
-  }, [base, extras, sauces, meal, availableSauces])
+    return { cal, prot, carb, fat, dynamicTags, chosen }
+  }, [base, extras, salads, sauces, meal, availableSauces])
 
   const markers = useMemo(
     () => extras.map((id, i) => ({ id, top: `${14 + i * 12}%` })),
@@ -341,6 +352,8 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                 </div>
               </div>
             </div>
+
+            <AllergenLine product={base} chosen={liveNutrition.chosen} />
           </div>
 
           {/* Right Customiser Panel */}
@@ -393,12 +406,13 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                 <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {availableExtras.map((t) => {
                     const already = base.baseToppings.includes(t.id)
+                    const soldOut = isOptionSoldOut('extra', t.id, stockMap)
                     const on = extras.includes(t.id)
                     return (
                       <li key={t.id}>
                         <button
                           type="button"
-                          disabled={already}
+                          disabled={already || soldOut}
                           onClick={() => toggle(extras, setExtras, t.id)}
                           aria-pressed={on}
                           className={cx(
@@ -417,7 +431,7 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                             )}
                           </div>
                           <span className={cx('font-editorial text-[12px] tabular-nums font-bold shrink-0', on ? 'text-[#0E291E]' : 'text-[#F5C044]')}>
-                            {already ? 'Included' : `+${gbp(t.price)}`}
+                            {already ? 'Included' : soldOut ? 'Sold out' : `+${gbp(t.price)}`}
                           </span>
                         </button>
                       </li>
@@ -434,7 +448,7 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setSalads(FRESH_SALAD_OPTIONS.map((s) => s.id))}
+                    onClick={() => setSalads(FRESH_SALAD_OPTIONS.filter((s) => !isOptionSoldOut('salad', s.id, stockMap)).map((s) => s.id))}
                     className="rounded-full bg-emerald-400 px-3 py-1 font-editorial text-[11px] font-bold text-[#0E291E] hover:bg-emerald-300 transition"
                   >
                     All Salad
@@ -451,19 +465,21 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
               <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {FRESH_SALAD_OPTIONS.map((s) => {
                   const on = salads.includes(s.id)
+                  const soldOut = isOptionSoldOut('salad', s.id, stockMap)
                   return (
                     <button
                       key={s.id}
                       type="button"
+                      disabled={soldOut}
                       onClick={() => toggle(salads, setSalads, s.id)}
                       className={cx(
-                        'rounded-xl border px-3 py-2 text-left font-editorial text-[11px] font-semibold transition-all truncate',
+                        'rounded-xl border px-3 py-2 text-left font-editorial text-[11px] font-semibold transition-all truncate disabled:cursor-not-allowed disabled:opacity-35',
                         on
                           ? 'border-emerald-300 bg-emerald-400 text-[#0E291E] font-bold'
                           : 'border-white/15 bg-white/5 text-white/80 hover:border-white/35',
                       )}
                     >
-                      {on ? '✓ ' : '+ '}{s.label}
+                      {soldOut ? 'Sold out: ' : on ? '✓ ' : '+ '}{s.label}
                     </button>
                   )
                 })}
@@ -476,20 +492,22 @@ export default function Builder({ embedded = false }: { embedded?: boolean } = {
               <div className="mt-4 flex flex-wrap gap-2">
                 {availableSauces.map((s) => {
                   const on = sauces.includes(s.id)
+                  const soldOut = isOptionSoldOut('sauce', s.id, stockMap)
                   return (
                     <button
                       key={s.id}
                       type="button"
+                      disabled={soldOut}
                       onClick={() => toggle(sauces, setSauces, s.id)}
                       aria-pressed={on}
                       className={cx(
-                        'rounded-full border px-4 py-2 font-editorial text-[12px] font-bold transition-all',
+                        'rounded-full border px-4 py-2 font-editorial text-[12px] font-bold transition-all disabled:cursor-not-allowed disabled:opacity-35',
                         on
                           ? 'border-[#F5C044] bg-[#F5C044] text-[#0E291E]'
                           : 'border-white/15 bg-white/5 text-white/85 hover:border-white/35',
                       )}
                     >
-                      {on ? `✓ ${s.label}` : s.label}
+                      {soldOut ? `Sold out: ${s.label}` : on ? `✓ ${s.label}` : s.label}
                     </button>
                   )
                 })}

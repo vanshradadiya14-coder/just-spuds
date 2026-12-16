@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import SmartImage from '../components/SmartImage'
+import AllergenLine from '../components/AllergenLine'
 import Reveal from '../components/Reveal'
 import FulfillmentSwitcher from '../components/FulfillmentSwitcher'
 import { MEAL_DEAL, extrasFor, optionPrice } from '../data/menu'
 import { getOnlineProductById, getOnlineProducts, getSauces, isProductSoldOut, subscribeMenu } from '../services/menuStore'
 import { useCart } from '../hooks/useCart'
 import { cx, gbp } from '../utils/format'
-import { subscribeStock } from '../services/orderStore'
+import { isOptionSoldOut, subscribeStock } from '../services/orderStore'
+import { isGlutenFreeChoice } from '../utils/allergens'
 import { useDocumentMeta } from '../hooks/useDocumentMeta'
 
 export default function ProductPage() {
@@ -22,6 +24,7 @@ export default function ProductPage() {
     description: product
       ? `Order ${product.name} from Just Spuds in Aylesbury. ${product.description} Fresh King Edward potato with custom extras.`
       : undefined,
+    noindex: !product,
   })
 
   const [availableSauces, setAvailableSauces] = useState(() => getSauces())
@@ -39,13 +42,17 @@ export default function ProductPage() {
   const isOutOfStock = product ? isProductSoldOut(product, stockMap) : false
   const { add, open, fulfilment, storeStatus, kitchenPause, isScheduled } = useCart()
 
-  const [extras, setExtras] = useState<string[]>([])
-  const [sauces, setSauces] = useState<string[]>([])
+  const [pickedExtras, setExtras] = useState<string[]>([])
+  const [pickedSauces, setSauces] = useState<string[]>([])
   const [meal, setMeal] = useState(false)
   const [mealDrink, setMealDrink] = useState<string>(MEAL_DEAL.drinkOptions[0].id)
   const [mealSnack, setMealSnack] = useState<string>(MEAL_DEAL.snackOptions[0].id)
   const [qty, setQty] = useState(1)
   const [notes, setNotes] = useState('')
+
+  // A topping that sells out while this page is open drops off the order.
+  const extras = pickedExtras.filter((x) => !isOptionSoldOut('extra', x, stockMap))
+  const sauces = pickedSauces.filter((x) => !isOptionSoldOut('sauce', x, stockMap))
 
   useEffect(() => {
     setExtras([])
@@ -74,6 +81,10 @@ export default function ProductPage() {
   }
 
   const available = extrasFor(product)
+  const chosen = [
+    ...available.filter((o) => extras.includes(o.id)),
+    ...availableSauces.filter((o) => sauces.includes(o.id)),
+  ]
   const unit =
     product.price +
     extras.reduce((n, x) => n + optionPrice(x, product.category), 0) +
@@ -115,7 +126,7 @@ export default function ProductPage() {
                     Vegetarian
                   </span>
                 )}
-                {product.glutenFree && (
+                {isGlutenFreeChoice(product, chosen) && (
                   <span className="rounded-full bg-[#F5C044]/30 px-3 py-1 font-editorial text-[11px] font-bold text-[#0E291E]">
                     Gluten-Free
                   </span>
@@ -139,6 +150,10 @@ export default function ProductPage() {
                 {gbp(product.price)}
               </p>
 
+              <div className="mt-5 max-w-lg">
+                <AllergenLine product={product} chosen={chosen} />
+              </div>
+
               {available.length > 0 && (
                 <fieldset className="mt-8 rounded-[24px] border border-[#0E291E]/[0.08] bg-white p-5">
                   <legend className="font-editorial text-[11px] font-bold uppercase tracking-[0.16em] text-[#4E5C55] px-1">
@@ -147,12 +162,13 @@ export default function ProductPage() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     {available.map((t) => {
                       const already = product.baseToppings.includes(t.id)
+                      const soldOut = isOptionSoldOut('extra', t.id, stockMap)
                       const on = extras.includes(t.id)
                       return (
                         <button
                           key={t.id}
                           type="button"
-                          disabled={already}
+                          disabled={already || soldOut}
                           aria-pressed={on}
                           onClick={() => toggle(extras, setExtras, t.id)}
                           className={cx(
@@ -164,7 +180,7 @@ export default function ProductPage() {
                         >
                           {t.label}
                           <span className={cx('ml-2 tabular-nums', on ? 'text-[#F5C044]' : 'text-[#1D5C3E]')}>
-                            {already ? 'Included' : `+${gbp(t.price)}`}
+                            {already ? 'Included' : soldOut ? 'Sold out' : `+${gbp(t.price)}`}
                           </span>
                         </button>
                       )
@@ -181,20 +197,22 @@ export default function ProductPage() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     {availableSauces.map((s) => {
                       const on = sauces.includes(s.id)
+                      const soldOut = isOptionSoldOut('sauce', s.id, stockMap)
                       return (
                         <button
                           key={s.id}
                           type="button"
+                          disabled={soldOut}
                           aria-pressed={on}
                           onClick={() => toggle(sauces, setSauces, s.id)}
                           className={cx(
-                            'rounded-full border px-4 py-2 font-editorial text-[12px] font-bold transition-all duration-300',
+                            'rounded-full border px-4 py-2 font-editorial text-[12px] font-bold transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-40',
                             on
                               ? 'border-[#0E291E] bg-[#0E291E] text-[#F5C044]'
                               : 'border-[#0E291E]/15 bg-[#FAF8F4] text-[#0E291E] hover:border-[#0E291E]/40',
                           )}
                         >
-                          {on ? `✓ ${s.label}` : s.label}
+                          {soldOut ? `Sold out: ${s.label}` : on ? `✓ ${s.label}` : s.label}
                         </button>
                       )
                     })}

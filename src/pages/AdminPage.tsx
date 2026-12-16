@@ -10,7 +10,9 @@ import {
 import {
   subscribeOrders,
   cancelOrder,
-  advanceOrderStatus,
+  getCancelRefund,
+  getStatusChangeBlocker,
+  syncStockOverrideAfterCount,
   getMenuStockOverrides,
   subscribeStock,
   toggleItemStock,
@@ -19,7 +21,11 @@ import {
   subscribeKitchenPause,
   getDetailedBusinessAnalytics,
   generateZReport,
+  isInTimeframe,
   isPaidSale,
+  netPaid,
+  refundedPence,
+  tenderTotals,
   exportOrdersCSV,
   exportCustomersCSV,
   injectSimulatedRushOrders,
@@ -35,13 +41,13 @@ import {
   deleteProduct,
   adjustProductStock,
   getLowStockProducts,
+  getProductById,
+  isProductSoldOut,
   getExtras,
-  saveExtra,
-  deleteExtra,
   getSauces,
-  saveSauce,
-  deleteSauce,
   getPromoCodes,
+  isDefaultPromo,
+  isPromoExpired,
   savePromoCode,
   deletePromoCode,
   getStoreSettings,
@@ -49,6 +55,8 @@ import {
   getCategories,
   getConfiguredHours,
   resetMenuToDefaults,
+  getMenuBackupTime,
+  restoreMenuBackup,
   batchAdjustCategoryPrices,
   subscribeMenu,
   type PromoCode,
@@ -90,11 +98,16 @@ import AdminLiveOrders from './admin/components/AdminLiveOrders'
 import TillShiftHistory from './admin/components/TillShiftHistory'
 import StaffTimecards from './admin/components/StaffTimecards'
 import StaffAccounts from './admin/components/StaffAccounts'
+import OpenTillsNow from './admin/components/OpenTillsNow'
+import OptionsEditor from './admin/components/OptionsEditor'
+import DeliveryRulesForm from './admin/components/DeliveryRulesForm'
+import { courtesyVoucher, describeHoursChanges, describeProductChanges, promoBenefit, readPromoForm } from './admin/components/adminForms'
+import { canCancel, cancelPrompt, getNextStatus, OUT_WITH_DRIVER_HINT } from './admin/components/orderLabels'
 import GoLivePanel from './admin/components/GoLivePanel'
 import SyncStatusPill from '../components/SyncStatusPill'
 import MenuPopover from '../components/MenuPopover'
 import { usingDefaultPins } from '../services/staffRoster'
-import { orderVat, ordersVat } from '../services/vat'
+import { isVatRegistered, ordersVat } from '../services/vat'
 import { validateNewPin } from '../services/staffRoster'
 import { isServerAuth } from '../services/serverAuthState'
 import { adminPeople, adminSavePerson, adminSetPin, type ServerPerson } from '../services/staffAuth'
@@ -180,17 +193,30 @@ export default function AdminPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab])
 
-  // New Topping / Sauce Form state
-  const [newToppingName, setNewToppingName] = useState('')
-  const [newToppingPrice, setNewToppingPrice] = useState('1.00')
-  const [newSauceName, setNewSauceName] = useState('')
-
   // New Promo Code Form state
   const [newPromoCode, setNewPromoCode] = useState('')
   const [newPromoDiscount, setNewPromoDiscount] = useState('10')
   const [newPromoType, setNewPromoType] = useState<'percent' | 'fixed'>('percent')
   const [newPromoMinOrder, setNewPromoMinOrder] = useState('10.00')
   const [newPromoDesc, setNewPromoDesc] = useState('')
+  const [promoError, setPromoError] = useState('')
+
+  /** When the menu was last reset on this device, while that can still be undone. */
+  const [menuBackupAt, setMenuBackupAt] = useState(() => getMenuBackupTime())
+  /** The day the daily Z report is opened for (Reports tab). Blank = today. */
+  const [zReportDay, setZReportDay] = useState('')
+
+  // Hours and banner being edited: new data must not replace them before Save.
+  const settingsDirtyRef = useRef(false)
+  const [settingsDirty, setSettingsDirtyState] = useState(false)
+  const setSettingsDirty = (dirty: boolean) => {
+    settingsDirtyRef.current = dirty
+    setSettingsDirtyState(dirty)
+  }
+  const editStoreSettings = (change: (s: StoreSettings) => StoreSettings) => {
+    setSettingsDirty(true)
+    setStoreSettingsState(change)
+  }
 
   // Current authenticated manager session
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => getCurrentUser())
@@ -235,7 +261,7 @@ export default function AdminPage() {
       setExtras(getExtras())
       setSauces(getSauces())
       setPromos(getPromoCodes())
-      setStoreSettingsState(getStoreSettings())
+      if (!settingsDirtyRef.current) setStoreSettingsState(getStoreSettings())
     })
     const stopAlertWatcher = startOnlineOrderAlertWatcher()
     const unsubAlerts = subscribeOrderAlerts(setNewOrderAlerts)
@@ -258,8 +284,13 @@ export default function AdminPage() {
     }
   }, [])
 
+  const actor = user?.name || 'Store Manager'
+
   const handleAcceptNewOrder = (orderId: string) => {
-    updateOrderStatus(orderId, 'accepted')
+    if (!updateOrderStatus(orderId, 'accepted', { actor })) {
+      alert('This order could not be accepted. Open it under Live Orders to see why.')
+      return
+    }
     dismissOrderAlert(orderId)
   }
 
@@ -283,49 +314,25 @@ export default function AdminPage() {
   }, [orders, timeframe])
 
   // Filter orders by timeframe for the Reports tab
-  const timeframeOrders = useMemo(() => {
-    const now = Date.now()
-    return orders.filter((o) => {
-      if (o.isTest) return false
-      const t = new Date(o.createdAt).getTime()
-      if (timeframe === 'today') {
-        const startOfDay = new Date()
-        startOfDay.setHours(0, 0, 0, 0)
-        return t >= startOfDay.getTime()
-      }
-      if (timeframe === 'yesterday') {
-        const start = new Date()
-        start.setDate(start.getDate() - 1)
-        start.setHours(0, 0, 0, 0)
-        const end = new Date()
-        end.setHours(0, 0, 0, 0)
-        return t >= start.getTime() && t < end.getTime()
-      }
-      if (timeframe === '7days') {
-        return now - t <= 7 * 24 * 60 * 60 * 1000
-      }
-      if (timeframe === '30days') {
-        return now - t <= 30 * 24 * 60 * 60 * 1000
-      }
-      return true
-    })
-  }, [orders, timeframe])
+  const timeframeOrders = useMemo(() => orders.filter((o) => !o.isTest && isInTimeframe(o, timeframe)), [orders, timeframe])
+  const vatRegistered = isVatRegistered()
 
   // Comprehensive multi-dimensional report metrics
   const reportMetrics = useMemo(() => {
     // Takings are what was paid for — an unpaid web order is not revenue yet.
     const validOrders = timeframeOrders.filter(isPaidSale)
-    const cancelledOrders = timeframeOrders.filter((o) => o.status === 'cancelled')
+    // Same rule as the Z report: nothing was paid for a complimentary order, so it has no refund.
+    const refundedOrders = timeframeOrders.filter(
+      (o) => (o.payment.status === 'paid' || o.payment.status === 'refunded') && o.payment.method !== 'complimentary' && refundedPence(o) > 0,
+    )
 
-    const grossRevenuePence = validOrders.reduce((acc, o) => acc + (o.payment?.total || 0), 0)
+    // What the shop kept: refunds are already taken off here and in every split below.
+    const grossRevenuePence = validOrders.reduce((acc, o) => acc + netPaid(o), 0)
     // From each product's VAT rate; tips are outside the scope of VAT.
-    const vatPence = ordersVat(validOrders).vat
+    const vatPence = vatRegistered ? ordersVat(validOrders, refundedPence).vat : 0
     const netRevenuePence = grossRevenuePence - vatPence
     const totalDiscountsPence = validOrders.reduce((acc, o) => acc + (o.payment?.discount || 0), 0)
-    const totalRefundsPence = cancelledOrders.reduce(
-      (acc, o) => acc + (o.cancellation?.refundAmount || o.payment?.total || 0),
-      0
-    )
+    const totalRefundsPence = refundedOrders.reduce((acc, o) => acc + refundedPence(o), 0)
 
     // Sales by Source Channel
     const sourceStats = {
@@ -338,32 +345,21 @@ export default function AdminPage() {
       const src = o.source
       if (sourceStats[src]) {
         sourceStats[src].count++
-        sourceStats[src].revenue += o.payment?.total || 0
+        sourceStats[src].revenue += netPaid(o)
       } else {
         sourceStats.WEBSITE.count++
-        sourceStats.WEBSITE.revenue += o.payment?.total || 0
+        sourceStats.WEBSITE.revenue += netPaid(o)
       }
     })
 
     // Sales by Payment Tender
+    const tenders = tenderTotals(validOrders)
     const tenderStats = {
-      card: { label: '💳 Card & Digital Wallets', count: 0, revenue: 0 },
-      cash: { label: '💵 Cash In Hand', count: 0, revenue: 0 },
-      split: { label: '🔀 Split Tender', count: 0, revenue: 0 },
+      card: { label: '💳 Card', ...tenders.card },
+      cash: { label: '💵 Cash', ...tenders.cash },
+      digital: { label: '📱 Apple / Google Pay & links', ...tenders.digital },
+      ...(tenders.other.count > 0 ? { other: { label: '❔ Not recorded / no charge', ...tenders.other } } : {}),
     }
-    validOrders.forEach((o) => {
-      const meth = o.payment?.method
-      if (meth === 'cash' || meth === 'driver_device') {
-        tenderStats.cash.count++
-        tenderStats.cash.revenue += o.payment?.total || 0
-      } else if (meth === 'split') {
-        tenderStats.split.count++
-        tenderStats.split.revenue += o.payment?.total || 0
-      } else {
-        tenderStats.card.count++
-        tenderStats.card.revenue += o.payment?.total || 0
-      }
-    })
 
     // Product Sales Breakdown & Margins
     const productSalesMap: Record<string, { name: string; qty: number; revenue: number; cost: number }> = {}
@@ -404,7 +400,7 @@ export default function AdminPage() {
         staffSalesMap[cashier] = { count: 0, total: 0 }
       }
       staffSalesMap[cashier].count++
-      staffSalesMap[cashier].total += o.payment?.total || 0
+      staffSalesMap[cashier].total += netPaid(o)
     })
     const staffPerformanceList = Object.entries(staffSalesMap)
       .map(([name, data]) => ({
@@ -424,9 +420,9 @@ export default function AdminPage() {
       productProfitabilityList,
       staffPerformanceList,
       validOrdersCount: validOrders.length,
-      refundedOrders: cancelledOrders,
+      refundedOrders,
     }
-  }, [timeframeOrders, products])
+  }, [timeframeOrders, products, vatRegistered])
 
   // 1-Click Comprehensive Financial & Channel CSV Exporter
   const handleExportComprehensiveReportCSV = () => {
@@ -437,8 +433,10 @@ export default function AdminPage() {
       'Customer',
       'Fulfilment',
       'Payment Tender',
-      'Gross Total (£)',
-      'VAT 20% (£)',
+      'Payment Status',
+      'Total (£)',
+      'Refunded (£)',
+      ...(vatRegistered ? ['VAT (£)'] : []),
       'Discount (£)',
       'Status',
       'Items',
@@ -447,7 +445,7 @@ export default function AdminPage() {
     const rows = timeframeOrders.map((o) => {
       const src = o.source
       const totalGbp = ((o.payment?.total || 0) / 100).toFixed(2)
-      const vatGbp = (orderVat(o).vat / 100).toFixed(2)
+      const vatGbp = ((isPaidSale(o) ? ordersVat([o], refundedPence).vat : 0) / 100).toFixed(2)
       const discGbp = ((o.payment?.discount || 0) / 100).toFixed(2)
       const itemsSummary = o.lines.map((l) => `${l.qty}x ${l.name}`).join('; ')
 
@@ -458,8 +456,10 @@ export default function AdminPage() {
         `"${o.customer.name.replace(/"/g, '""')}"`,
         `"${o.fulfilment}"`,
         `"${o.payment?.method || 'card'}"`,
+        `"${o.payment?.status || ''}"`,
         totalGbp,
-        vatGbp,
+        (refundedPence(o) / 100).toFixed(2),
+        ...(vatRegistered ? [vatGbp] : []),
         discGbp,
         `"${o.status}"`,
         `"${itemsSummary.replace(/"/g, '""')}"`,
@@ -469,11 +469,16 @@ export default function AdminPage() {
     const summarySection = [
       `"JUST SPUDS - EXECUTIVE REPORT (${timeframe.toUpperCase()})"`,
       `"Generated: ${new Date().toLocaleString()}"`,
-      `"Gross Sales: £${(reportMetrics.grossRevenuePence / 100).toFixed(2)}"`,
-      `"Net Sales (ex VAT): £${(reportMetrics.netRevenuePence / 100).toFixed(2)}"`,
-      `"VAT (product rates): £${(reportMetrics.vatPence / 100).toFixed(2)}"`,
+      `"Takings after refunds: £${(reportMetrics.grossRevenuePence / 100).toFixed(2)}"`,
+      ...Object.values(reportMetrics.tenderStats).map((s) => `"  ${s.label.replace(/^\S+ /, '')}: £${(s.amount / 100).toFixed(2)}"`),
+      ...(vatRegistered
+        ? [
+            `"Takings without VAT: £${(reportMetrics.netRevenuePence / 100).toFixed(2)}"`,
+            `"VAT (product rates): £${(reportMetrics.vatPence / 100).toFixed(2)}"`,
+          ]
+        : [`"Not VAT-registered"`]),
       `"Total Discounts: £${(reportMetrics.totalDiscountsPence / 100).toFixed(2)}"`,
-      `"Total Refunds: £${(reportMetrics.totalRefundsPence / 100).toFixed(2)}"`,
+      `"Refunds (already taken off): £${(reportMetrics.totalRefundsPence / 100).toFixed(2)}"`,
       '',
     ].join('\n')
 
@@ -486,17 +491,19 @@ export default function AdminPage() {
     document.body.removeChild(link)
   }
 
+  /** The count is back up, but somebody marked the item sold out by hand. */
+  const offerBackOnSale = (prod: Product) => {
+    if (window.confirm(`${prod.name} has stock again but is marked sold out. Put it back on sale?`)) toggleItemStock(prod.id, true)
+  }
+
   const handleQuickAdjustStock = (productId: string, delta: number) => {
     const prod = products.find((p) => p.id === productId)
     if (!prod) return
     const current = typeof prod.stockQuantity === 'number' ? prod.stockQuantity : 45
     const next = Math.max(0, current + delta)
-    adjustProductStock(
-      productId,
-      next,
-      user?.name || 'Store Manager',
-      `Manual quick adjust (${delta > 0 ? '+' : ''}${delta})`
-    )
+    if (!adjustProductStock(productId, next, actor, `Manual quick adjust (${delta > 0 ? '+' : ''}${delta})`)) return
+    const stillOff = syncStockOverrideAfterCount(productId, next) === 'still_off'
+    if (stillOff && current <= 0) offerBackOnSale(prod)
     setProducts(getProducts())
   }
 
@@ -561,43 +568,111 @@ export default function AdminPage() {
     )
   }, [analytics.crmCustomers, crmSearchQuery])
 
-  const handleOpenZReport = () => {
-    const report = generateZReport(orders)
+  const handleOpenZReport = (day = new Date()) => {
+    const report = generateZReport(orders, day)
     setZReportData(report)
     setIsZReportOpen(true)
   }
 
   const handleRefundCancel = (orderId: string) => {
     const target = orders.find((o) => o.id === orderId)
-    const paid = target?.payment.status === 'paid'
-    const reason = window.prompt(
-      paid
-        ? `Cancel #${target?.shortId} and refund ${gbp(target?.payment.total || 0)}? Enter the reason (shown to the customer, logged to the audit trail):`
-        : `Cancel #${target?.shortId ?? ''}? Nothing was charged. Enter the reason (shown to the customer, logged to the audit trail):`,
-      'Customer requested cancellation',
-    )
-    if (reason) {
-      cancelOrder(orderId, reason)
+    if (!target) return
+    if (!canCancel(target)) {
+      alert(target.status === 'out_for_delivery' ? OUT_WITH_DRIVER_HINT : 'This order is already finished.')
+      return
     }
+    const ask = cancelPrompt(target.shortId, getCancelRefund(target))
+    if (!ask.ok) {
+      alert(ask.text)
+      return
+    }
+    const reason = window.prompt(ask.text, 'Customer requested cancellation')
+    if (reason === null) return
+    if (!reason.trim()) {
+      alert('Not cancelled: type a reason first.')
+      return
+    }
+    const res = cancelOrder(orderId, reason.trim(), { actor })
+    // The message says what to give back, and whether a till recorded it.
+    if (!res.ok || res.refund) alert(res.message)
   }
 
   const handleAdvanceStatus = (orderId: string) => {
-    advanceOrderStatus(orderId)
+    const target = orders.find((o) => o.id === orderId)
+    const next = target && getNextStatus(target)
+    if (!target || !next) return
+    const blocker = getStatusChangeBlocker(target, next)
+    if (blocker) {
+      alert(blocker)
+      return
+    }
+    let paidBy: 'cash' | 'driver_device' | undefined
+    if (next === 'delivered' && target.payment.status.startsWith('pending') && target.payment.method !== 'complimentary') {
+      const answer = window.prompt(
+        `How did the customer pay the driver ${gbp(target.payment.total)} for #${target.shortId}? Type "cash" or "card".`,
+        target.payment.method === 'cash' ? 'cash' : 'card',
+      )
+      if (answer === null) return
+      const how = answer.trim().toLowerCase()
+      if (how !== 'cash' && how !== 'card') {
+        alert('Not changed: type "cash" or "card".')
+        return
+      }
+      paidBy = how === 'cash' ? 'cash' : 'driver_device'
+    }
+    if (!updateOrderStatus(orderId, next, { actor, paidBy })) alert('Not saved. Refresh this page and try again.')
   }
 
-  const handleStockToggle = (productId: string, current: boolean) => {
-    toggleItemStock(productId, !current)
-    setStockOverrides((prev) => ({ ...prev, [productId]: !current }))
+  const handleStockToggle = (product: Product) => {
+    if (!isProductSoldOut(product, stockOverrides)) {
+      toggleItemStock(product.id, false)
+      logAuditEvent(actor, 'menu.sold_out', product.name, 'marked sold out')
+      return
+    }
+    if ((product.stockQuantity ?? 0) <= 0) {
+      // "On sale" with nothing left would never sell out again, so ask for the new count.
+      const answer = window.prompt(`${product.name}: the stock count is 0. How many do you have now?`, '')
+      if (answer === null) return
+      const qty = Number(answer.trim())
+      if (!answer.trim() || !Number.isInteger(qty) || qty < 1) {
+        alert('Not changed: type a whole number, 1 or more.')
+        return
+      }
+      if (!adjustProductStock(product.id, qty, actor, 'Back on sale')) {
+        alert('Not saved. This device may be out of storage.')
+        return
+      }
+      setProducts(getProducts())
+      syncStockOverrideAfterCount(product.id, qty)
+    } else if (product.available === false) {
+      // Put the item itself back on sale: a forced "on" would keep selling it after the count reaches 0.
+      saveProduct({ ...(getProductById(product.id) ?? product), available: true })
+      setProducts(getProducts())
+    }
+    toggleItemStock(product.id, true)
+    logAuditEvent(actor, 'menu.sold_out', product.name, 'back on sale')
   }
 
-  const handleSaveProduct = (prod: Product) => {
-    saveProduct(prod)
+  const handleSaveProduct = (prod: Product): boolean => {
+    const before = getProductById(prod.id)
+    if (!saveProduct(prod)) return false
     setProducts(getProducts())
+    const after = getProductById(prod.id) ?? prod
+    if (!before) {
+      logAuditEvent(actor, 'menu.product_added', after.name, `price ${gbp(after.price)}, allergens: ${after.allergens?.join(', ') || 'not set'}`)
+      return true
+    }
+    const changes = describeProductChanges(before, after)
+    if (changes.length > 0) logAuditEvent(actor, 'menu.product_changed', after.name, changes.join(', '))
+    const count = after.stockQuantity ?? 0
+    if (count !== (before.stockQuantity ?? 0) && syncStockOverrideAfterCount(after.id, count) === 'still_off') offerBackOnSale(after)
+    return true
   }
 
   const handleDeleteProduct = (productId: string, productName: string) => {
     if (window.confirm(`Are you sure you want to permanently delete "${productName}" from the menu?`)) {
       deleteProduct(productId)
+      logAuditEvent(actor, 'menu.product_deleted', productName)
       setProducts(getProducts())
     }
   }
@@ -607,14 +682,15 @@ export default function AdminPage() {
     if (window.confirm(`Adjust prices by ${label} across category "${productCategoryFilter}"?`)) {
       const count = batchAdjustCategoryPrices(productCategoryFilter, deltaPence)
       setProducts(getProducts())
-      alert(`✓ Updated prices on ${count} products!`)
+      if (count > 0) logAuditEvent(actor, 'menu.prices_changed', productCategoryFilter === 'ALL' ? 'All categories' : productCategoryFilter, `${label} on ${count} items`)
+      alert(count > 0 ? `✓ Updated prices on ${count} products!` : 'No prices were changed.')
     }
   }
 
   const handleSimulateRush = () => {
     if (
       !window.confirm(
-        'This creates 2 TEST orders (1 delivery, 1 collection). They ring the alarm on every staff screen and count in today\'s figures until declined. Continue?',
+        'This creates 2 TEST orders (1 delivery, 1 collection). They ring the alarm on every staff screen until accepted or declined. They do not count in the sales figures. Continue?',
       )
     )
       return
@@ -622,24 +698,13 @@ export default function AdminPage() {
   }
 
   const handleIssueCustomerVoucher = (custName: string) => {
-    const code = `VIP-${custName.split(' ')[0].toUpperCase()}-5`
-    const promo: PromoCode = {
-      code,
-      discountPence: 500,
-      minOrderPence: 1000,
-      description: `£5.00 VIP Courtesy Voucher for ${custName}`,
-      active: true,
-    }
+    const promo = courtesyVoucher(custName)
     savePromoCode(promo)
     setPromos(getPromoCodes())
-    navigator.clipboard.writeText(code)
-    alert(`🎉 Issued £5 voucher code "${code}"! Copied to clipboard.`)
-  }
-
-  const handleSaveDeliverySettingsSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    saveDeliverySettings(deliverySettings)
-    alert(`✅ Store delivery charge updated to £${(deliverySettings.deliveryFeePence / 100).toFixed(2)}! Couriers will earn £${(deliverySettings.deliveryFeePence / 100).toFixed(2)} per delivery.`)
+    logAuditEvent(actor, 'promo.added', promo.code, `${promoBenefit(promo)} for ${custName}`)
+    void navigator.clipboard?.writeText(promo.code).catch(() => undefined)
+    // prompt() so the code can be copied even where the clipboard is blocked.
+    window.prompt(`£5 voucher for ${custName}, for orders over £10. It stops working after 30 days. It can be used more than once, so pause it under Promo Vouchers when it has been used.`, promo.code)
   }
 
   const onlineDriversCount = useMemo(() => drivers.filter((d) => d.isOnline).length, [drivers])
@@ -672,6 +737,20 @@ export default function AdminPage() {
     setIsDriverModalOpen(true)
   }
 
+  /** Which details changed, never the phone number or PIN itself. */
+  const logDriverChange = (pinChanged: boolean) => {
+    if (!editingDriver) return
+    const changes = [
+      driverFormName.trim() !== editingDriver.name && `name ${editingDriver.name} -> ${driverFormName.trim()}`,
+      driverFormPhone.trim() !== editingDriver.phone && 'phone changed',
+      driverFormEmail.trim() !== editingDriver.email && 'email changed',
+      driverFormVehicle !== editingDriver.vehicleType && `vehicle ${editingDriver.vehicleType} -> ${driverFormVehicle}`,
+      driverFormReg.trim().toUpperCase() !== editingDriver.vehicleReg && 'registration changed',
+      pinChanged && 'PIN changed',
+    ].filter(Boolean)
+    if (changes.length > 0) logAuditEvent(actor, 'driver.changed', driverFormName.trim(), changes.join(', '))
+  }
+
   const handleSaveDriverSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!driverFormName.trim() || !driverFormPhone.trim()) return
@@ -699,6 +778,7 @@ export default function AdminPage() {
         vehicleReg: driverFormReg.trim().toUpperCase(),
       })
       if (pin) setDriverPin(editingDriver.id, pin)
+      logDriverChange(Boolean(pin))
     } else {
       createDriver({
         name: driverFormName.trim(),
@@ -711,6 +791,7 @@ export default function AdminPage() {
         isOnline: false,
         pin,
       })
+      logAuditEvent(actor, 'driver.added', driverFormName.trim())
     }
     setDrivers(getDrivers())
     setIsDriverModalOpen(false)
@@ -756,6 +837,7 @@ export default function AdminPage() {
     }
     if (editingDriver) {
       updateDriverProfile({ id, ...profile, vehicleReg: driverFormReg.trim().toUpperCase() })
+      logDriverChange(Boolean(pin))
     } else {
       createDriver({
         ...profile,
@@ -766,6 +848,7 @@ export default function AdminPage() {
         isOnline: false,
         pin: '',
       })
+      logAuditEvent(actor, 'driver.added', driverFormName.trim())
     }
     setDrivers(getDrivers())
     void refreshServerPeople()
@@ -783,89 +866,131 @@ export default function AdminPage() {
       }
     }
     updateDriverProfile({ id: driverId, status: nextStatus })
+    logAuditEvent(actor, 'driver.status', drivers.find((d) => d.id === driverId)?.name || driverId, nextStatus === 'ACTIVE' ? 'active again' : 'suspended')
     setDrivers(getDrivers())
-  }
-
-  const handleAddExtra = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newToppingName.trim()) return
-    const id = newToppingName.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-    const price = Math.round(parseFloat(newToppingPrice || '1.00') * 100)
-    saveExtra({ id, label: newToppingName.trim(), price })
-    setNewToppingName('')
-    setNewToppingPrice('1.00')
-    setExtras(getExtras())
-  }
-
-  const handleDeleteExtra = (id: string, label: string) => {
-    if (window.confirm(`Delete extra topping "${label}"?`)) {
-      deleteExtra(id)
-      setExtras(getExtras())
-    }
-  }
-
-  const handleAddSauce = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newSauceName.trim()) return
-    const id = newSauceName.toLowerCase().replace(/[^a-z0-9]+/g, '-')
-    saveSauce({ id, label: newSauceName.trim(), price: 0 })
-    setNewSauceName('')
-    setSauces(getSauces())
-  }
-
-  const handleDeleteSauce = (id: string, label: string) => {
-    if (window.confirm(`Delete sauce "${label}"?`)) {
-      deleteSauce(id)
-      setSauces(getSauces())
-    }
   }
 
   const handleAddPromo = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newPromoCode.trim()) return
-    const code = newPromoCode.trim().toUpperCase()
-    const isPercent = newPromoType === 'percent'
-    const discountVal = parseFloat(newPromoDiscount || '10')
-    const minOrderPence = Math.round(parseFloat(newPromoMinOrder || '10') * 100)
-
-    const promo: PromoCode = {
-      code,
-      discountPercent: isPercent ? discountVal : undefined,
-      discountPence: !isPercent ? Math.round(discountVal * 100) : undefined,
-      minOrderPence,
-      description: newPromoDesc.trim() || `${code} discount voucher`,
-      active: true,
-    }
+    const result = readPromoForm({ code: newPromoCode, type: newPromoType, discount: newPromoDiscount, minOrder: newPromoMinOrder, description: newPromoDesc })
+    if (!result.ok) return setPromoError(result.message)
+    setPromoError('')
+    const { promo } = result
+    const existing = promos.find((p) => p.code.toUpperCase() === promo.code)
+    if (existing && !window.confirm(`${promo.code} already exists (${promoBenefit(existing)}). Replace it with ${promoBenefit(promo)}?`)) return
 
     savePromoCode(promo)
+    logAuditEvent(actor, existing ? 'promo.changed' : 'promo.added', promo.code, `${existing ? `${promoBenefit(existing)} -> ` : ''}${promoBenefit(promo)}, minimum order ${gbp(promo.minOrderPence || 0)}`)
     setNewPromoCode('')
     setNewPromoDesc('')
+    setPromos(getPromoCodes())
+  }
+
+  const handleTogglePromo = (promo: PromoCode) => {
+    savePromoCode({ ...promo, active: !promo.active })
+    logAuditEvent(actor, promo.active ? 'promo.paused' : 'promo.resumed', promo.code)
     setPromos(getPromoCodes())
   }
 
   const handleDeletePromo = (code: string) => {
     if (window.confirm(`Delete voucher code "${code}"?`)) {
       deletePromoCode(code)
+      logAuditEvent(actor, 'promo.deleted', code)
       setPromos(getPromoCodes())
     }
   }
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault()
-    saveStoreSettings(storeSettings)
-    alert('✓ Store Operating Settings Saved Successfully!')
+    const { weeklyHours, announcementBanner } = storeSettings
+    const badDay = Object.entries(weeklyHours || {}).find(([, d]) => !d.isClosed && (!d.openTime || !d.closeTime))
+    if (badDay) {
+      alert(`${badDay[0]}: fill in both the opening and the closing time, or tick Closed.`)
+      return
+    }
+    // Only what this form edits. The rest (phone, VAT number, categories) may have changed elsewhere since.
+    const saved = getStoreSettings()
+    const banner = { ...saved.announcementBanner, text: announcementBanner.text.trim(), enabled: announcementBanner.enabled }
+    const changes = [
+      ...describeHoursChanges(saved.weeklyHours, weeklyHours),
+      ...(banner.text !== saved.announcementBanner.text ? [`banner text "${banner.text}"`] : []),
+      ...(banner.enabled !== saved.announcementBanner.enabled ? [`banner switched ${banner.enabled ? 'on' : 'off'}`] : []),
+    ]
+    // Cleared first, so the saved settings fill the form again.
+    setSettingsDirty(false)
+    saveStoreSettings({ ...saved, weeklyHours, announcementBanner: banner })
+    setStoreSettingsState(getStoreSettings())
+    if (changes.length > 0) logAuditEvent(actor, 'store.hours_and_banner', 'Website and till', changes.join(', '))
+    alert(changes.length > 0 ? '✓ Saved.' : 'Nothing changed.')
+  }
+
+  const handleDiscardSettings = () => {
+    setSettingsDirty(false)
+    setStoreSettingsState(getStoreSettings())
+  }
+
+  const refreshMenu = () => {
+    setProducts(getProducts())
+    setExtras(getExtras())
+    setSauces(getSauces())
+    setMenuBackupAt(getMenuBackupTime())
   }
 
   const handleResetAllMenu = () => {
-    if (window.confirm('⚠️ Reset all products, extra toppings, and sauces back to default in-store menu?')) {
-      resetMenuToDefaults()
-      setProducts(getProducts())
-      setExtras(getExtras())
-      setSauces(getSauces())
-      setPromos(getPromoCodes())
-      setStoreSettingsState(getStoreSettings())
+    const typed = window.prompt(
+      'This deletes products, toppings and sauces you added, and puts all prices, photos and allergens back to the original list, on the website and every till.\n\nStock counts, vouchers, opening hours and shop details stay.\n\nType RESET to continue:',
+      '',
+    )
+    if (typed === null) return
+    if (typed.trim().toUpperCase() !== 'RESET') {
+      alert('Nothing was changed.')
+      return
     }
+    const replaced = resetMenuToDefaults()
+    refreshMenu()
+    if (replaced === null) {
+      alert('The menu could not be reset. This device may be out of storage.')
+      return
+    }
+    logAuditEvent(actor, 'menu.reset', 'Whole menu', `${replaced} products replaced by the original list`)
   }
+
+  const handleUndoReset = () => {
+    if (!window.confirm('Bring back the menu as it was before the reset? Menu changes made since then are lost.')) return
+    const ok = restoreMenuBackup()
+    refreshMenu()
+    if (ok) logAuditEvent(actor, 'menu.reset_undone', 'Whole menu')
+    else alert('The old menu could not be brought back.')
+  }
+
+  const longRangeNote = (timeframe === '30days' || timeframe === 'all') && (
+    <p className="font-body text-xs text-white/60">
+      These figures cover the orders kept on this device. A busy device clears its oldest finished orders; the closed tills under Reports are always kept.
+    </p>
+  )
+
+  /** One list for the phone picker and the button row, so no section can be missing from either. */
+  const tabs: { id: AdminTab; icon: string; label: string; badge?: string; tone?: string }[] = [
+    { id: 'golive', icon: '🚀', label: 'Go-Live' },
+    { id: 'overview', icon: '📊', label: 'Overview' },
+    { id: 'reports', icon: '📈', label: 'Reports & Sales' },
+    { id: 'inventory', icon: '📦', label: 'Stock & Inventory', badge: lowStockProducts.length ? `${lowStockProducts.length} low` : '', tone: 'bg-rose-500 text-white' },
+    {
+      id: 'orders',
+      icon: '📋',
+      label: 'Live Orders',
+      badge: newOrderAlerts.length ? `${newOrderAlerts.length} new` : analytics.activeCount ? String(analytics.activeCount) : '',
+      tone: newOrderAlerts.length ? 'bg-rose-500 text-white animate-pulse' : 'bg-[#D9A430] text-ink',
+    },
+    { id: 'products', icon: '🥔', label: 'Product Studio', badge: String(products.length), tone: 'bg-black/30 text-white' },
+    { id: 'toppings', icon: '🧀', label: 'Toppings & Sauces' },
+    { id: 'promos', icon: '🎟️', label: 'Promo Vouchers' },
+    { id: 'crm', icon: '👥', label: 'Customer CRM' },
+    { id: 'delivery', icon: '⚙️', label: 'Store & Delivery Ops' },
+    { id: 'drivers', icon: '🚚', label: 'Drivers & Fleet', badge: onlineDriversCount ? `${onlineDriversCount} online` : '', tone: 'bg-emerald-500 text-ink' },
+    { id: 'staff', icon: '👨‍🍳', label: 'Staff Accounts' },
+    { id: 'audit', icon: '🛡️', label: 'Audit Trail' },
+  ]
 
   if (!isAuthorized) {
     return (
@@ -1064,7 +1189,7 @@ export default function AdminPage() {
 
             <button
               type="button"
-              onClick={handleOpenZReport}
+              onClick={() => handleOpenZReport()}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5C044] px-3 py-1.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow hover:bg-[#F7CC63] transition"
             >
               <span>🧾</span>
@@ -1239,190 +1364,29 @@ export default function AdminPage() {
               onChange={(e) => setActiveTab(e.target.value as AdminTab)}
               className="w-full rounded-xl border border-[#F5C044]/40 bg-[#0E291E] px-3 py-2.5 font-body text-sm font-bold text-white focus:border-[#F5C044] focus:outline-none"
             >
-              {(
-                [
-                  ['golive', '🚀 Go-Live'],
-                  ['overview', '📊 Overview'],
-                  ['reports', '📈 Reports & Sales'],
-                  ['inventory', `📦 Stock & Inventory${lowStockProducts.length ? ` (${lowStockProducts.length} low)` : ''}`],
-                  ['orders', `📋 Live Orders${newOrderAlerts.length ? ` (${newOrderAlerts.length} new)` : analytics.activeCount ? ` (${analytics.activeCount})` : ''}`],
-                  ['products', `🥔 Product Studio (${products.length})`],
-                  ['toppings', '🧀 Toppings & Sauces'],
-                  ['promos', '🎟️ Promo Vouchers'],
-                  ['crm', '👥 Customer CRM'],
-                  ['delivery', '⚙️ Store Ops'],
-                  ['drivers', `🚚 Drivers & Fleet${onlineDriversCount ? ` (${onlineDriversCount} online)` : ''}`],
-                  ['staff', '👨‍🍳 Staff Accounts'],
-                  ['audit', '🛡️ Audit Trail'],
-                ] as [AdminTab, string][]
-              ).map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
+              {tabs.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {`${t.icon} ${t.label}${t.badge ? ` (${t.badge})` : ''}`}
                 </option>
               ))}
             </select>
           </label>
           <div className="hidden md:flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('golive')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'golive' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>🚀</span>
-              <span>Go-Live</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('overview')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'overview' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>📊</span>
-              <span>Overview</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('reports')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'reports' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>📈</span>
-              <span>Reports &amp; Sales</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('inventory')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'inventory' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>📦</span>
-              <span>Stock &amp; Inventory</span>
-              {lowStockProducts.length > 0 && (
-                <span className="rounded-full bg-rose-500 px-1.5 py-0.2 text-[10px] font-black text-white animate-pulse">
-                  {lowStockProducts.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('orders')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'orders' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>📋</span>
-              <span>Live Orders</span>
-              {newOrderAlerts.length > 0 ? (
-                <span className="rounded-full bg-rose-500 px-1.5 py-0.2 text-[10px] font-black text-white animate-pulse" title="New online orders waiting for acceptance">
-                  {newOrderAlerts.length} new
-                </span>
-              ) : analytics.activeCount > 0 ? (
-                <span className="rounded-full bg-[#D9A430] px-1.5 py-0.2 text-[10px] font-black text-ink">
-                  {analytics.activeCount}
-                </span>
-              ) : null}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('products')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'products' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>🥔</span>
-              <span>Product Studio</span>
-              <span className="rounded-full bg-white/10 px-1.5 py-0.2 text-[10px] text-white">
-                {products.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('toppings')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'toppings' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>🧀</span>
-              <span>Toppings &amp; Sauces</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('promos')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'promos' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>🎟️</span>
-              <span>Promo Vouchers</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('crm')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'crm' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>👥</span>
-              <span>Customer CRM</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('delivery')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'delivery' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>⚙️</span>
-              <span>Store &amp; Delivery Ops</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('staff')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'staff' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>👨‍🍳</span>
-              <span>Staff Accounts</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('audit')}
-              className={cx(
-                'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
-                activeTab === 'audit' ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
-              )}
-            >
-              <span>🛡️</span>
-              <span>Audit Trail</span>
-            </button>
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={cx(
+                  'rounded-xl px-4 py-2 font-body text-xs font-bold transition flex items-center gap-1.5',
+                  activeTab === t.id ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'text-white/70 hover:text-white bg-white/5'
+                )}
+              >
+                <span>{t.icon}</span>
+                <span>{t.label}</span>
+                {t.badge && <span className={cx('rounded-full px-1.5 text-[10px] font-black', t.tone)}>{t.badge}</span>}
+              </button>
+            ))}
           </div>
 
           {(activeTab === 'overview' || activeTab === 'reports') && (
@@ -1463,6 +1427,8 @@ export default function AdminPage() {
         {/* ============================================================== */}
         {activeTab === 'overview' && (
           <div className="space-y-8">
+            <OpenTillsNow onOpenReports={() => setActiveTab('reports')} />
+            {longRangeNote}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
               <div className="rounded-3xl border border-[#F5C044]/30 bg-gradient-to-br from-[#0A1F17]/20 via-[#0E291E] to-[#0E291E] p-5 shadow-lg">
                 <span className="font-body text-[10px] font-bold uppercase tracking-wider text-[#F7CC63]/80">
@@ -1660,11 +1626,27 @@ export default function AdminPage() {
                   </h2>
                 </div>
                 <p className="font-body text-xs text-white/60 mt-1">
-                  Reconciled revenue across Website, Physical Till, Phone, and Counter. VAT from each product’s rate, payment tenders, and product profitability.
+                  Paid orders from the website, till and phone, after refunds.{vatRegistered ? ' VAT is worked out from each product’s rate.' : ''}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-2 font-body text-xs font-bold text-white/70">
+                  Z report for
+                  <input
+                    type="date"
+                    value={zReportDay}
+                    onChange={(e) => setZReportDay(e.target.value)}
+                    className="rounded-xl border border-white/20 bg-[#163829] px-3 py-2.5 font-mono text-xs text-white [color-scheme:dark] focus:border-[#F5C044] focus:outline-none"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => handleOpenZReport(zReportDay ? new Date(`${zReportDay}T12:00:00`) : new Date())}
+                  className="rounded-xl border border-[#F5C044]/50 bg-[#F5C044]/10 px-4 py-2.5 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044]/25"
+                >
+                  🧾 {zReportDay ? 'Open' : 'Open today'}
+                </button>
                 <button
                   type="button"
                   onClick={handleExportComprehensiveReportCSV}
@@ -1676,14 +1658,18 @@ export default function AdminPage() {
               </div>
             </div>
 
+            {longRangeNote}
+
             {/* Financial Overview KPI Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className={cx('grid grid-cols-2 gap-3', vatRegistered ? 'md:grid-cols-3 lg:grid-cols-6' : 'lg:grid-cols-4')}>
               <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
-                <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Gross Revenue</div>
+                <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Takings</div>
                 <div className="font-mono text-2xl font-black text-white mt-1">{gbp(reportMetrics.grossRevenuePence)}</div>
-                <div className="font-body text-[10px] text-white/40 mt-0.5">{reportMetrics.validOrdersCount} Paid Orders</div>
+                <div className="font-body text-[10px] text-white/40 mt-0.5">{reportMetrics.validOrdersCount} paid orders, after refunds{vatRegistered ? '' : '. Not VAT-registered'}</div>
               </div>
 
+              {vatRegistered && (
+              <>
               <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Net Sales (Ex VAT)</div>
                 <div className="font-mono text-2xl font-black text-[#F5C044] mt-1">{gbp(reportMetrics.netRevenuePence)}</div>
@@ -1693,8 +1679,10 @@ export default function AdminPage() {
               <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">VAT (product rates)</div>
                 <div className="font-mono text-2xl font-black text-teal-400 mt-1">{gbp(reportMetrics.vatPence)}</div>
-                <div className="font-body text-[10px] text-white/40 mt-0.5">Standard UK Rate</div>
+                <div className="font-body text-[10px] text-white/40 mt-0.5">From each product’s rate</div>
               </div>
+              </>
+              )}
 
               <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Discounts &amp; Promos</div>
@@ -1705,7 +1693,7 @@ export default function AdminPage() {
               <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
                 <div className="font-body text-[11px] font-bold uppercase tracking-wider text-white/50">Total Refunds</div>
                 <div className="font-mono text-2xl font-black text-rose-400 mt-1">{gbp(reportMetrics.totalRefundsPence)}</div>
-                <div className="font-body text-[10px] text-white/40 mt-0.5">{reportMetrics.refundedOrders.length} Voided / Returned</div>
+                <div className="font-body text-[10px] text-white/40 mt-0.5">{reportMetrics.refundedOrders.length} refunded, already taken off</div>
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-[#0E291E]/80 p-4">
@@ -1752,7 +1740,7 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* Payment Tender Distribution */}
+              {/* How it was paid: the lines add up to the takings */}
               <div className="rounded-3xl border border-white/10 bg-[#0E291E]/70 p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-body text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
@@ -1763,14 +1751,14 @@ export default function AdminPage() {
 
                 <div className="space-y-3">
                   {Object.entries(reportMetrics.tenderStats).map(([tenderKey, data]) => {
-                    const pct = reportMetrics.grossRevenuePence > 0 ? Math.round((data.revenue / reportMetrics.grossRevenuePence) * 100) : 0
+                    const pct = reportMetrics.grossRevenuePence > 0 ? Math.round((data.amount / reportMetrics.grossRevenuePence) * 100) : 0
                     return (
                       <div key={tenderKey} className="p-3.5 rounded-2xl bg-white/5 border border-white/5 space-y-2">
                         <div className="flex items-center justify-between">
                           <span className="font-body text-xs font-bold text-white">{data.label}</span>
                           <div className="text-right">
-                            <span className="font-mono text-sm font-black text-emerald-400">{gbp(data.revenue)}</span>
-                            <span className="font-body text-[11px] text-white/50 ml-2">({data.count} txns • {pct}%)</span>
+                            <span className="font-mono text-sm font-black text-emerald-400">{gbp(data.amount)}</span>
+                            <span className="font-body text-[11px] text-white/50 ml-2">({data.count} orders • {pct}%)</span>
                           </div>
                         </div>
                         <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden">
@@ -1877,11 +1865,11 @@ export default function AdminPage() {
               {/* Refund & Void Audit Trail */}
               <div className="rounded-3xl border border-white/10 bg-[#0E291E]/70 p-5 space-y-4">
                 <h3 className="font-body text-sm font-black text-white uppercase tracking-wider flex items-center gap-2">
-                  <span>🛡️</span> Refund &amp; Void Exceptions Log
+                  <span>🛡️</span> Refunds
                 </h3>
                 {reportMetrics.refundedOrders.length === 0 ? (
                   <div className="text-center py-8 font-body text-xs text-white/50 bg-white/5 rounded-2xl border border-white/5">
-                    Zero refunds or cancelled orders for this timeframe. Clean audit record!
+                    No refunds in this period.
                   </div>
                 ) : (
                   <div className="overflow-x-auto rounded-2xl border border-white/10 max-h-60 overflow-y-auto">
@@ -1891,7 +1879,7 @@ export default function AdminPage() {
                           <th className="p-2.5">Order ID</th>
                           <th className="p-2.5">Customer</th>
                           <th className="p-2.5">Refunded</th>
-                          <th className="p-2.5">Reason / Authorization</th>
+                          <th className="p-2.5">Reason</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5 text-white/90">
@@ -1899,8 +1887,8 @@ export default function AdminPage() {
                           <tr key={o.id} className="hover:bg-white/5 transition">
                             <td className="p-2.5 font-mono font-bold text-rose-400">{o.shortId}</td>
                             <td className="p-2.5 font-bold text-white">{o.customer.name}</td>
-                            <td className="p-2.5 font-mono font-black text-rose-400">{gbp(o.cancellation?.refundAmount || o.payment?.total || 0)}</td>
-                            <td className="p-2.5 text-[11px] text-white/60">{o.cancellation?.reason || 'Manager Override'}</td>
+                            <td className="p-2.5 font-mono font-black text-rose-400">{gbp(refundedPence(o))}{refundedPence(o) < o.payment.total && <span className="font-normal text-white/50"> of {gbp(o.payment.total)}</span>}</td>
+                            <td className="p-2.5 text-[11px] text-white/60">{o.payment.refunds?.map((r) => `${r.reason} (${r.staff}${r.tillShiftId ? '' : ', not on a till'})`).join('; ') || o.cancellation?.reason || o.payment.manualAdjustment?.reason || '—'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -2033,7 +2021,7 @@ export default function AdminPage() {
                       <th className="p-3 text-center">Channel Visibility</th>
                       <th className="p-3 text-center">Live Stock Qty</th>
                       <th className="p-3 text-center">Threshold</th>
-                      <th className="p-3 text-center">In-Store</th>
+                      <th className="p-3 text-center">On sale</th>
                       <th className="p-3 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -2056,6 +2044,7 @@ export default function AdminPage() {
                         const isLow = stock <= threshold && stock > 0
                         const isOos = stock <= 0
                         const channel = p.channelVisibility || 'all'
+                        const soldOut = isProductSoldOut(p, stockOverrides)
 
                         return (
                           <tr key={p.id} className="hover:bg-white/5 transition">
@@ -2147,15 +2136,13 @@ export default function AdminPage() {
                             <td className="p-3 text-center">
                               <button
                                 type="button"
-                                onClick={() => handleStockToggle(p.id, stockOverrides[p.id] ?? true)}
+                                onClick={() => handleStockToggle(p)}
                                 className={cx(
                                   'px-2 py-0.5 rounded-full text-[10px] font-black transition',
-                                  (stockOverrides[p.id] ?? true)
-                                    ? 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30'
-                                    : 'bg-rose-500/20 text-rose-400 hover:bg-rose-500/30'
+                                  soldOut ? 'bg-rose-500/20 text-rose-400 hover:bg-rose-500/30' : 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30'
                                 )}
                               >
-                                {(stockOverrides[p.id] ?? true) ? 'Active' : '86ed'}
+                                {soldOut ? 'Sold out' : 'On sale'}
                               </button>
                             </td>
                             <td className="p-3 text-right">
@@ -2221,8 +2208,17 @@ export default function AdminPage() {
                   onClick={handleResetAllMenu}
                   className="rounded-xl border border-white/20 bg-white/5 px-3 py-2 font-body text-xs font-bold text-white hover:bg-white/10"
                 >
-                  🔄 Reset Defaults
+                  🔄 Reset to original menu
                 </button>
+                {menuBackupAt && (
+                  <button
+                    type="button"
+                    onClick={handleUndoReset}
+                    className="rounded-xl border border-[#F5C044]/50 bg-[#F5C044]/10 px-3 py-2 font-body text-xs font-bold text-[#F7CC63] hover:bg-[#F5C044]/25"
+                  >
+                    ↩ Undo reset of {new Date(menuBackupAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -2328,7 +2324,7 @@ export default function AdminPage() {
             {/* Products Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {filteredProducts.map((product) => {
-                const isOutOfStock = stockOverrides[product.id] === false
+                const isOutOfStock = isProductSoldOut(product, stockOverrides)
                 return (
                   <div
                     key={product.id}
@@ -2372,7 +2368,7 @@ export default function AdminPage() {
                       {/* Stock 86'ing Button */}
                       <button
                         type="button"
-                        onClick={() => handleStockToggle(product.id, !isOutOfStock)}
+                        onClick={() => handleStockToggle(product)}
                         className={cx(
                           'w-full rounded-xl py-2 font-body text-[11px] font-black uppercase tracking-wider transition shadow',
                           isOutOfStock ? 'bg-red-500 text-white' : 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500 hover:text-slate-950'
@@ -2412,121 +2408,7 @@ export default function AdminPage() {
         {/* ============================================================== */}
         {/* TAB 4: EXTRA TOPPINGS & SAUCES STUDIO                          */}
         {/* ============================================================== */}
-        {activeTab === 'toppings' && (
-          <div className="space-y-8">
-            <div>
-              <h2 className="display text-xl text-white font-bold">
-                Extra Toppings &amp; Sauces Studio
-              </h2>
-              <p className="font-body text-xs text-white/60">
-                Add, remove, and adjust prices for custom jacket potato toppings and sauces. Changes instantly update the custom potato builder.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              {/* Extra Toppings Section */}
-              <div className="rounded-3xl border border-white/10 bg-white/5 p-4 sm:p-6 space-y-4">
-                <h3 className="display text-lg text-white font-bold">
-                  🧀 Extra Toppings &amp; Cheeses
-                </h3>
-
-                {/* Add Extra Form */}
-                <form onSubmit={handleAddExtra} className="flex gap-2">
-                  <input
-                    type="text"
-                    required
-                    value={newToppingName}
-                    onChange={(e) => setNewToppingName(e.target.value)}
-                    placeholder="New Topping (e.g. Crispy Chorizo)"
-                    className="flex-1 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
-                  />
-                  <div className="w-20 shrink-0 relative sm:w-24">
-                    <span className="absolute left-2.5 top-2 text-xs font-bold text-[#F5C044]">£</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      required
-                      value={newToppingPrice}
-                      onChange={(e) => setNewToppingPrice(e.target.value)}
-                      placeholder="1.00"
-                      className="w-full rounded-xl border border-white/20 bg-white/10 pl-6 pr-2 py-2 font-mono text-xs text-white focus:border-[#F5C044] focus:outline-none font-bold"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="shrink-0 rounded-xl bg-[#F5C044] px-3 py-2 font-body text-xs font-black uppercase text-ink hover:bg-[#F7CC63] transition sm:px-4"
-                  >
-                    + Add
-                  </button>
-                </form>
-
-                {/* Extras List */}
-                <div className="divide-y divide-white/10">
-                  {extras.map((extra) => (
-                    <div key={extra.id} className="py-3 flex items-center justify-between">
-                      <div>
-                        <p className="font-body text-xs font-bold text-white">{extra.label}</p>
-                        <p className="font-mono text-[11px] text-[#F5C044]">+{gbp(extra.price)}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteExtra(extra.id, extra.label)}
-                        className="rounded-lg border border-red-500/30 bg-red-950/20 px-2.5 py-1 text-xs text-red-400 hover:bg-red-900/40"
-                      >
-                        Delete ✕
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Sauces Section */}
-              <div className="rounded-3xl border border-white/10 bg-white/5 p-4 sm:p-6 space-y-4">
-                <h3 className="display text-lg text-white font-bold">
-                  🍯 Complimentary Sauces &amp; Dressings
-                </h3>
-
-                {/* Add Sauce Form */}
-                <form onSubmit={handleAddSauce} className="flex gap-2">
-                  <input
-                    type="text"
-                    required
-                    value={newSauceName}
-                    onChange={(e) => setNewSauceName(e.target.value)}
-                    placeholder="New Sauce (e.g. Smoky Sriracha Mayo)"
-                    className="flex-1 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 font-body text-xs text-white placeholder:text-white/40 focus:border-[#F5C044] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="shrink-0 rounded-xl bg-[#F5C044] px-3 py-2 font-body text-xs font-black uppercase text-ink hover:bg-[#F7CC63] transition sm:px-4"
-                  >
-                    + Add Sauce
-                  </button>
-                </form>
-
-                {/* Sauces List */}
-                <div className="divide-y divide-white/10">
-                  {sauces.map((sauce) => (
-                    <div key={sauce.id} className="py-3 flex items-center justify-between">
-                      <div>
-                        <p className="font-body text-xs font-bold text-white">{sauce.label}</p>
-                        <span className="text-[10px] text-emerald-400 font-bold">Included Free</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSauce(sauce.id, sauce.label)}
-                        className="rounded-lg border border-red-500/30 bg-red-950/20 px-2.5 py-1 text-xs text-red-400 hover:bg-red-900/40"
-                      >
-                        Delete ✕
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        {activeTab === 'toppings' && <OptionsEditor extras={extras} sauces={sauces} actor={actor} />}
 
         {/* ============================================================== */}
         {/* TAB 5: PROMO CODES & DISCOUNTS MANAGER                         */}
@@ -2538,7 +2420,7 @@ export default function AdminPage() {
                 Promotional Vouchers &amp; Discount Code Manager
               </h2>
               <p className="font-body text-xs text-white/60">
-                Create coupon codes for customer marketing, configure percentage or fixed discounts, and track usage.
+                Create voucher codes with a percentage or a fixed amount off. Pause a code to stop it working.
               </p>
             </div>
 
@@ -2575,8 +2457,8 @@ export default function AdminPage() {
                     {newPromoType === 'percent' ? 'Discount %' : 'Discount £'}
                   </label>
                   <input
-                    type="number"
-                    step="0.5"
+                    type="text"
+                    inputMode="decimal"
                     required
                     value={newPromoDiscount}
                     onChange={(e) => setNewPromoDiscount(e.target.value)}
@@ -2588,8 +2470,8 @@ export default function AdminPage() {
                 <div>
                   <label className="block text-[10px] uppercase font-bold text-white/60 mb-1">Min Order (£)</label>
                   <input
-                    type="number"
-                    step="1"
+                    type="text"
+                    inputMode="decimal"
                     value={newPromoMinOrder}
                     onChange={(e) => setNewPromoMinOrder(e.target.value)}
                     placeholder="10.00"
@@ -2606,33 +2488,67 @@ export default function AdminPage() {
                   </button>
                 </div>
               </form>
+              {promoError && (
+                <p role="alert" className="mt-3 font-body text-xs font-bold text-red-300">
+                  {promoError}
+                </p>
+              )}
             </div>
 
             {/* Active Promo Codes List */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {promos.map((p) => (
-                <div key={p.code} className="rounded-3xl border border-[#F5C044]/30 bg-white/5 p-5 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="rounded-xl bg-[#F5C044] px-3 py-1 font-mono text-xs font-black text-ink shadow">
-                      {p.code}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleDeletePromo(p.code)}
-                      className="text-xs text-red-400 hover:text-red-300"
-                    >
-                      Delete ✕
-                    </button>
-                  </div>
+              {promos.map((p) => {
+                const expired = isPromoExpired(p)
+                const live = p.active && !expired
+                const builtIn = isDefaultPromo(p.code)
+                return (
+                  <div key={p.code} className={cx('rounded-3xl border p-5 space-y-3', live ? 'border-[#F5C044]/30 bg-white/5' : 'border-white/10 bg-black/20')}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className={cx('rounded-xl px-3 py-1 font-mono text-xs font-black shadow', live ? 'bg-[#F5C044] text-ink' : 'bg-white/10 text-white/60')}>{p.code}</span>
+                      <span
+                        className={cx(
+                          'rounded-full border px-2.5 py-0.5 text-[10px] font-black uppercase',
+                          live ? 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300' : 'border-white/20 bg-white/5 text-white/60',
+                        )}
+                      >
+                        {expired ? 'Expired' : p.active ? 'Active' : builtIn ? 'Ended' : 'Paused'}
+                      </span>
+                    </div>
 
-                  <p className="font-body text-xs text-white font-bold">{p.description}</p>
+                    <p className="font-body text-xs text-white font-bold">{p.description}</p>
 
-                  <div className="text-[11px] text-white/60 space-y-1">
-                    <p>Benefit: <strong className="text-emerald-400">{p.discountPercent ? `${p.discountPercent}% Off` : `£${((p.discountPence || 0) / 100).toFixed(2)} Off`}</strong></p>
-                    <p>Minimum Basket: £{((p.minOrderPence || 0) / 100).toFixed(2)}</p>
+                    <div className="text-[11px] text-white/60 space-y-1">
+                      <p>Benefit: <strong className="text-emerald-400">{promoBenefit(p)}</strong></p>
+                      <p>Minimum order: {gbp(p.minOrderPence || 0)}</p>
+                      {p.expiresAt && (
+                        <p>{expired ? 'Stopped working on' : 'Works until'} {new Date(p.expiresAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                      )}
+                    </div>
+
+                    <div className="flex gap-2 pt-1">
+                      {!expired && (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePromo(p)}
+                          className="flex-1 rounded-xl border border-white/20 bg-white/5 py-2.5 font-body text-xs font-bold text-white hover:bg-white/15"
+                        >
+                          {builtIn ? (p.active ? 'End this offer' : 'Bring back') : p.active ? 'Pause' : 'Resume'}
+                        </button>
+                      )}
+                      {/* A built-in voucher is ended, not deleted: it would be added back. */}
+                      {!builtIn && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePromo(p.code)}
+                          className="flex-1 rounded-xl border border-red-500/30 bg-red-950/20 py-2.5 font-body text-xs font-bold text-red-400 hover:bg-red-900/40"
+                        >
+                          Delete ✕
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         )}
@@ -2845,7 +2761,7 @@ export default function AdminPage() {
                 <span>Store Operating Parameters &amp; Delivery Settings</span>
               </h2>
               <p className="font-body text-xs text-white/60">
-                Configure opening hours, emergency announcement banners, customer delivery fees, and courier payout rates.
+                Opening hours, the announcement banner and delivery charges.
               </p>
             </div>
 
@@ -2860,7 +2776,7 @@ export default function AdminPage() {
                     <h3 className="display text-lg text-white font-bold">Delivery Charge &amp; Courier Earnings Control</h3>
                   </div>
                   <p className="font-body text-xs text-white/60 mt-1">
-                    Set the base delivery charge for online food orders and configure driver earnings per delivery.
+                    Delivery charge, free delivery, minimum order, distance, and the words customers see while ordering is off.
                   </p>
                 </div>
                 <span className="rounded-full bg-emerald-500/20 border border-emerald-500/40 px-3.5 py-1 text-xs font-black uppercase tracking-wider text-emerald-400 self-start sm:self-auto">
@@ -2868,159 +2784,7 @@ export default function AdminPage() {
                 </span>
               </div>
 
-              <form onSubmit={handleSaveDeliverySettingsSubmit} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  
-                  {/* 1. Customer Delivery Charge (£) */}
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-3.5">
-                    <label className="block font-body text-xs font-bold uppercase tracking-wider text-[#F7CC63]">
-                      💰 Customer Delivery Charge (£)
-                    </label>
-                    
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-2xl font-black text-[#F5C044]">£</span>
-                      <input
-                        type="number"
-                        step="0.10"
-                        min="0"
-                        max="20"
-                        value={(deliverySettings.deliveryFeePence / 100).toFixed(2)}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value) || 0
-                          setDeliverySettingsState((s) => ({ ...s, deliveryFeePence: Math.round(val * 100) }))
-                        }}
-                        className="w-full rounded-xl border border-[#F5C044]/40 bg-black/50 px-4 py-3 font-mono text-2xl font-bold text-white focus:border-[#F5C044] focus:outline-none"
-                      />
-                    </div>
-
-                    {/* Quick Presets */}
-                    <div className="space-y-1.5 pt-1">
-                      <span className="text-[10px] font-bold text-white/50 uppercase tracking-wider">Quick Presets:</span>
-                      <div className="flex flex-wrap gap-2">
-                        {[300, 350, 400, 450, 500].map((feePence) => (
-                          <button
-                            key={feePence}
-                            type="button"
-                            onClick={() => setDeliverySettingsState((s) => ({ ...s, deliveryFeePence: feePence }))}
-                            className={cx(
-                              'rounded-xl px-3 py-1.5 font-mono text-xs font-bold transition-all',
-                              deliverySettings.deliveryFeePence === feePence
-                                ? 'bg-[#F5C044] text-ink font-black shadow-glow scale-[1.03]'
-                                : 'bg-white/10 text-white/80 hover:bg-white/20'
-                            )}
-                          >
-                            £{(feePence / 100).toFixed(2)}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 2. Free Delivery Threshold (£) */}
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-3.5">
-                    <label className="block font-body text-xs font-bold uppercase tracking-wider text-[#F7CC63]">
-                      🎁 Free Delivery Minimum Subtotal (£)
-                    </label>
-
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-2xl font-black text-[#F5C044]">£</span>
-                      <input
-                        type="number"
-                        step="1"
-                        min="0"
-                        max="1000"
-                        value={(deliverySettings.freeDeliveryThresholdPence / 100).toFixed(2)}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value) || 0
-                          setDeliverySettingsState((s) => ({ ...s, freeDeliveryThresholdPence: Math.round(val * 100) }))
-                        }}
-                        className="w-full rounded-xl border border-[#F5C044]/40 bg-black/50 px-4 py-3 font-mono text-2xl font-bold text-white focus:border-[#F5C044] focus:outline-none"
-                      />
-                    </div>
-
-                    {/* Quick Presets */}
-                    <div className="space-y-1.5 pt-1">
-                      <span className="text-[10px] font-bold text-white/50 uppercase tracking-wider">Quick Presets:</span>
-                      <div className="flex flex-wrap gap-2">
-                        {[1500, 2000, 2500, 3000, 99900].map((threshPence) => (
-                          <button
-                            key={threshPence}
-                            type="button"
-                            onClick={() => setDeliverySettingsState((s) => ({ ...s, freeDeliveryThresholdPence: threshPence }))}
-                            className={cx(
-                              'rounded-xl px-3 py-1.5 font-mono text-xs font-bold transition-all',
-                              deliverySettings.freeDeliveryThresholdPence === threshPence
-                                ? 'bg-[#F5C044] text-ink font-black shadow-glow scale-[1.03]'
-                                : 'bg-white/10 text-white/80 hover:bg-white/20'
-                            )}
-                          >
-                            {threshPence >= 99000 ? 'No Free Delivery' : `£${(threshPence / 100).toFixed(0)}`}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-
-                {/* DELIVERY RADIUS — how far from Market Square the drivers go */}
-                <div className="rounded-2xl border border-white/10 bg-black/30 p-4 space-y-2">
-                  <label className="block font-body text-xs font-bold uppercase tracking-wider text-white/70">
-                    📍 Delivery radius from the shop (km)
-                  </label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="number"
-                      step="0.5"
-                      min="0.5"
-                      max="30"
-                      value={(deliverySettings.deliveryRadiusMetres / 1000).toFixed(1)}
-                      onChange={(e) => {
-                        const kmVal = parseFloat(e.target.value) || 0
-                        setDeliverySettingsState((s) => ({ ...s, deliveryRadiusMetres: Math.max(500, Math.round(kmVal * 1000)) }))
-                      }}
-                      aria-label="Delivery radius in kilometres"
-                      className="w-32 rounded-xl border border-[#F5C044]/40 bg-black/50 px-4 py-3 font-mono text-2xl font-bold text-white focus:border-[#F5C044] focus:outline-none"
-                    />
-                    {[3000, 5000, 8000, 12000].map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setDeliverySettingsState((s) => ({ ...s, deliveryRadiusMetres: m }))}
-                        className={cx(
-                          'rounded-xl px-3 py-1.5 font-mono text-xs font-bold transition-all',
-                          deliverySettings.deliveryRadiusMetres === m ? 'bg-[#F5C044] text-ink font-black shadow-glow' : 'bg-white/10 text-white/80 hover:bg-white/20',
-                        )}
-                      >
-                        {m / 1000} km
-                      </button>
-                    ))}
-                  </div>
-                  <p className="font-body text-[11px] text-white/50">
-                    Straight-line distance from Market Square to the customer's postcode (checked against Royal Mail data at checkout).
-                    5 km covers Aylesbury town; the villages in HP17, HP18 and HP22 are 8–20 km out.
-                  </p>
-                </div>
-
-                {/* LIVE COURIER PAYOUT PREVIEW BANNER */}
-                <div className="rounded-2xl border border-emerald-500/40 bg-emerald-950/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-body text-emerald-200">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">💸</span>
-                    <div>
-                      <p className="font-bold text-white text-sm">Live Courier Earnings Allocation</p>
-                      <p className="text-emerald-300/80">
-                        Couriers will automatically earn <strong className="text-white underline">£{(deliverySettings.deliveryFeePence / 100).toFixed(2)}</strong> for every completed food delivery order.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-[#F5C044] px-5 py-2.5 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition shrink-0 self-start sm:self-auto"
-                  >
-                    ✓ Save &amp; Apply Delivery Fee
-                  </button>
-                </div>
-              </form>
+              <DeliveryRulesForm settings={deliverySettings} actor={actor} />
             </div>
 
             <form onSubmit={handleSaveSettings} className="space-y-6">
@@ -3038,7 +2802,7 @@ export default function AdminPage() {
                             <input
                               type="checkbox"
                               checked={daily.isClosed}
-                              onChange={(e) => setStoreSettingsState(s => ({
+                              onChange={(e) => editStoreSettings(s => ({
                                 ...s,
                                 weeklyHours: {
                                   ...s.weeklyHours,
@@ -3054,7 +2818,7 @@ export default function AdminPage() {
                               <input
                                 type="time"
                                 value={daily.openTime}
-                                onChange={(e) => setStoreSettingsState(s => ({
+                                onChange={(e) => editStoreSettings(s => ({
                                   ...s,
                                   weeklyHours: {
                                     ...s.weeklyHours,
@@ -3067,7 +2831,7 @@ export default function AdminPage() {
                               <input
                                 type="time"
                                 value={daily.closeTime}
-                                onChange={(e) => setStoreSettingsState(s => ({
+                                onChange={(e) => editStoreSettings(s => ({
                                   ...s,
                                   weeklyHours: {
                                     ...s.weeklyHours,
@@ -3095,29 +2859,62 @@ export default function AdminPage() {
                 {/* Announcement Banner */}
                 <div className="rounded-3xl border border-white/10 bg-white/5 p-4 sm:p-6 space-y-4">
                   <h3 className="display text-lg text-white font-bold">📢 Top Announcement Banner</h3>
-                  <div>
-                    <label className="block text-[10px] uppercase font-bold text-white/60 mb-1">Banner Text</label>
+                  <label className="flex min-h-[40px] cursor-pointer items-center gap-3">
                     <input
+                      type="checkbox"
+                      checked={storeSettings.announcementBanner.enabled}
+                      onChange={(e) =>
+                        editStoreSettings((s) => ({
+                          ...s,
+                          announcementBanner: { ...s.announcementBanner, enabled: e.target.checked },
+                        }))
+                      }
+                      className="h-5 w-5 cursor-pointer rounded border-white/20 bg-white/10 text-[#D9A430] focus:ring-[#D9A430]/50"
+                    />
+                    <span className="font-body text-xs font-bold text-white">Show the banner to customers</span>
+                  </label>
+                  <div>
+                    <label htmlFor="banner-text" className="block text-[10px] uppercase font-bold text-white/60 mb-1">Banner Text</label>
+                    <input
+                      id="banner-text"
+                      maxLength={120}
                       type="text"
                       value={storeSettings.announcementBanner.text}
                       onChange={(e) =>
-                        setStoreSettingsState((s) => ({
+                        editStoreSettings((s) => ({
                           ...s,
                           announcementBanner: { ...s.announcementBanner, text: e.target.value },
                         }))
                       }
                       className="w-full rounded-xl border border-white/20 bg-white/10 px-3 py-2 font-body text-xs text-white"
                     />
+                    <p className="mt-1.5 text-[11px] text-white/50">
+                      {/aggregator markup/i.test(storeSettings.announcementBanner.text)
+                        ? 'This is the old built-in text. Its savings claim was never checked, so the website does not show it. Write your own.'
+                        : 'Shown at the top of the website, on phones too. Keep it short.'}
+                    </p>
                   </div>
                 </div>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                {settingsDirty && (
+                  <>
+                    <span className="font-body text-xs font-bold text-[#F7CC63]">Unsaved changes</span>
+                    <button
+                      type="button"
+                      onClick={handleDiscardSettings}
+                      className="rounded-2xl border border-white/20 bg-white/5 px-5 py-3 font-body text-xs font-bold text-white hover:bg-white/15"
+                    >
+                      Discard
+                    </button>
+                  </>
+                )}
                 <button
                   type="submit"
                   className="rounded-2xl bg-[#F5C044] px-6 py-3 font-body text-xs font-black uppercase tracking-wider text-ink shadow-glow hover:bg-[#F7CC63] transition"
                 >
-                  ✓ Save Store Parameters
+                  ✓ Save hours and banner
                 </button>
               </div>
             </form>
@@ -3244,7 +3041,7 @@ export default function AdminPage() {
                           </span>
                         </td>
                         <td className="p-3.5 font-mono font-bold text-[#F7CC63]">
-                          {ord.deliveryDetails?.deliveryPin || '4821'}
+                          {ord.deliveryDetails?.deliveryPin || '—'}
                         </td>
                         <td className="p-3.5 text-right font-bold text-white">
                           {gbp(ord.payment.total)}
@@ -3296,9 +3093,6 @@ export default function AdminPage() {
                           />
                           <div>
                             <p className="font-bold text-white">{drv.name}</p>
-                            <span className="text-[10px] text-[#F7CC63] font-mono">
-                              ★ {drv.rating} Rating
-                            </span>
                           </div>
                         </td>
 
@@ -3399,9 +3193,9 @@ export default function AdminPage() {
           <div className="rounded-3xl border border-white/10 bg-white/5 p-4 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="display text-xl text-white font-bold">Real-Time Operational Audit Trail</h2>
+                <h2 className="display text-xl text-white font-bold">Audit Trail</h2>
                 <p className="font-body text-xs text-white/60">
-                  Every manual status override, payment adjustment, PIN bypass, driver reassignment, and blacklist event is permanently recorded.
+                  Who changed what: prices, products, stock, vouchers, hours, delivery charges, drivers, refunds, cancellations, manual fixes and blocked numbers. The newest 500 entries are kept.
                 </p>
               </div>
               <span className="rounded-full bg-emerald-500/20 border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-300 whitespace-nowrap self-start sm:self-auto">
@@ -3417,13 +3211,13 @@ export default function AdminPage() {
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[#F5C044] font-bold">
-                      [{new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}]
+                      [{new Date(log.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })}]
                     </span>
                     <strong className="text-white bg-white/10 px-2 py-0.5 rounded text-[11px]">{log.actor}</strong>
                     <span className="text-emerald-400 font-bold">➔ {log.action}</span>
                     <span className="text-[#F7CC63] font-bold font-mono">({log.target})</span>
                     {log.details && (
-                      <span className="text-white/60 text-[11px] truncate max-w-md">— {log.details}</span>
+                      <span className="text-white/60 text-[11px] break-words min-w-0">— {log.details}</span>
                     )}
                   </div>
                   <span className="text-[10px] text-white/40 font-mono">{log.ip}</span>
@@ -3604,9 +3398,6 @@ export default function AdminPage() {
         isOpen={isCreateManualOrderOpen}
         onClose={() => setIsCreateManualOrderOpen(false)}
         currentActorName={user?.name || 'Super Admin'}
-        onOrderCreated={(newOrder) => {
-          setOrders((prev) => [newOrder, ...prev])
-        }}
       />
     </div>
   )

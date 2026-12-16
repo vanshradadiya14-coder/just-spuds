@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { resolve } from '../data/images'
+import { webpCopy } from '../data/webpImages'
 import { cx } from '../utils/format'
 
 interface Props {
@@ -12,25 +13,29 @@ interface Props {
   cover?: boolean
 }
 
+/** Everywhere a photo can come from, best first: the small copy, the original, the CDN. */
+function sourcesFor(src: string): string[] {
+  const { src: original, fallback } = resolve(src)
+  return [webpCopy(original), original, fallback].filter((s): s is string => Boolean(s))
+}
+
 /**
  * Resolves a path to the best available source, then walks down to the
- * fallback if that fails. Immediately renders cached images with zero flicker.
+ * fallbacks if that fails. Immediately renders cached images with zero flicker.
  */
 export default function SmartImage({
   src, alt, className, imgClassName, fallbackLabel, eager = false, cover = false,
 }: Props) {
-  const resolved = resolve(src)
-  const [current, setCurrent] = useState(resolved.src)
-  const [triedFallback, setTriedFallback] = useState(false)
+  const sources = sourcesFor(src)
+  const [step, setStep] = useState(0)
+  const current = sources[step]
   const [status, setStatus] = useState<'loaded' | 'error'>('loaded')
   const [visible, setVisible] = useState(eager)
   const holder = useRef<HTMLDivElement | null>(null)
   const imgRef = useRef<HTMLImageElement | null>(null)
 
   useEffect(() => {
-    const r = resolve(src)
-    setCurrent(r.src)
-    setTriedFallback(false)
+    setStep(0)
     setStatus('loaded')
   }, [src])
 
@@ -54,9 +59,8 @@ export default function SmartImage({
   }, [eager, visible])
 
   const onError = () => {
-    if (!triedFallback && resolved.fallback) {
-      setTriedFallback(true)
-      setCurrent(resolved.fallback)
+    if (step < sources.length - 1) {
+      setStep(step + 1)
       return
     }
     setStatus('error')

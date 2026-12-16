@@ -5,10 +5,12 @@ import SmartImage from './SmartImage'
 import CheckoutModal from './CheckoutModal'
 import OnlineOrderingPausedModal from './OnlineOrderingPausedModal'
 import { useCart, lineUnitPrice } from '../hooks/useCart'
-import { optionLabel, getProduct, MEAL_DEAL } from '../data/menu'
+import { useUnusedVouchers } from '../hooks/useUnusedVouchers'
+import { optionLabel, MEAL_DEAL } from '../data/menu'
 import { gbp, cx } from '../utils/format'
 import { getScheduleDates, getScheduleTimes } from '../utils/scheduling'
-import { getBusinessDetails } from '../services/menuStore'
+import { getBusinessDetails, getProducts, getRedeemablePromo, isListedOnline, isProductSoldOut } from '../services/menuStore'
+import { getMenuStockOverrides } from '../services/orderStore'
 import {
   validateStreetAddress,
   verifyPostcodeOnline,
@@ -18,10 +20,10 @@ import {
 const ease = [0.16, 1, 0.3, 1] as const
 
 const QUICK_PAIRINGS = [
-  { id: 'cold-coca-cola', name: 'Coca Cola Can', price: 150, icon: '🥤' },
-  { id: 'hot-latte', name: 'Barista Latte', price: 275, icon: '☕' },
-  { id: 'snack-ready-salted', name: 'Ready Salted Crisps', price: 150, icon: '🥔' },
-  { id: 'snack-dairy-milk', name: 'Cadbury Dairy Milk', price: 140, icon: '🍫' },
+  { id: 'cold-coca-cola', name: 'Coca Cola Can', icon: '🥤' },
+  { id: 'hot-latte', name: 'Barista Latte', icon: '☕' },
+  { id: 'snack-ready-salted', name: 'Ready Salted Crisps', icon: '🥔' },
+  { id: 'snack-dairy-milk', name: 'Cadbury Dairy Milk', icon: '🍫' },
 ]
 
 export default function CartDrawer() {
@@ -69,6 +71,7 @@ export default function CartDrawer() {
     fulfilment === 'delivery' &&
     (!deliveryAddress.postcode.trim() || Boolean(postcodeValidation.isIncomplete) || postcodeNotFound)
   const outsideArea = fulfilment === 'delivery' && Boolean(postcodeValidation.isOutsideArea)
+  const tooFar = fulfilment === 'delivery' && livePostcode?.status === 'too_far'
   const needsStreet = fulfilment === 'delivery' && !needsPostcode && !outsideArea && !streetValidation.valid
   const navigate = useNavigate()
   const postcodeRef = useRef<HTMLInputElement>(null)
@@ -85,29 +88,37 @@ export default function CartDrawer() {
   const [isCheckoutOpen, setCheckoutOpen] = useState(false)
   const [isPausedModalOpen, setPausedModalOpen] = useState(false)
 
-  // Perk Progress calculation (£12 perk target)
-  const perkTarget = 1200
-  const perkProgress = Math.min(100, Math.round((rawSubtotal / perkTarget) * 100))
-  const perkRemaining = Math.max(0, perkTarget - rawSubtotal)
+  const vouchers = useUnusedVouchers()
+  // A voucher stays on the basket when items come out again, but below its minimum it does nothing.
+  const voucherShort = promoCode ? Math.max(0, (getRedeemablePromo(promoCode)?.minOrderPence || 0) - rawSubtotal) : 0
+  const products = isOpen ? new Map(getProducts().map((p) => [p.id, p])) : null
+  const stock = getMenuStockOverrides()
 
-  // Free delivery progress calculation (£15 threshold)
+  // Free delivery progress
   const freeDeliveryRemaining = Math.max(0, freeDeliveryThreshold - rawSubtotal)
   const freeDeliveryProgress = Math.min(100, Math.round((rawSubtotal / freeDeliveryThreshold) * 100))
 
   useEffect(() => {
     if (!isOpen) return
     document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      document.body.style.overflow = ''
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [isOpen, close])
+    return () => { document.body.style.overflow = '' }
+  }, [isOpen])
 
-  const handleApplyPromo = () => {
-    if (!inputCode.trim()) return
-    const res = applyPromo(inputCode)
+  useEffect(() => {
+    // Escape closes only the top window; checkout closes itself.
+    if (!isOpen || isCheckoutOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (isPausedModalOpen) setPausedModalOpen(false)
+      else close()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isOpen, isCheckoutOpen, isPausedModalOpen, close])
+
+  const handleApplyPromo = (code = inputCode) => {
+    if (!code.trim()) return
+    const res = applyPromo(code)
     if (!res.ok) {
       setPromoError(res.message)
     } else {
@@ -125,9 +136,10 @@ export default function CartDrawer() {
   }
 
   return (
+    <>
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label="Your order">
+        <div key="drawer" className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label="Your order">
           <motion.button
             type="button" aria-label="Close order"
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -269,39 +281,24 @@ export default function CartDrawer() {
               )}
             </div>
 
-            {/* Loyalty & Delivery Perks Tracker */}
-            {lines.length > 0 && (
-              <div className="border-b border-ink/10 bg-[#FAF8F4]/70 px-6 py-2.5 space-y-1.5">
-                {fulfilment === 'delivery' && (
-                  <div>
-                    <div className="flex items-center justify-between text-[11px] font-body font-bold text-ink">
-                      <span>
-                        {freeDeliveryRemaining > 0 ? (
-                          <>🛵 Add <strong className="text-[#1D5C3E]">{gbp(freeDeliveryRemaining)}</strong> for <strong>FREE Home Delivery</strong></>
-                        ) : (
-                          <span className="text-emerald-700">🎉 FREE Home Delivery Unlocked!</span>
-                        )}
-                      </span>
-                      <span className="tabular-nums font-black text-[#1D5C3E]">{freeDeliveryProgress}%</span>
-                    </div>
-                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#E2DDD2]/60">
-                      <div
-                        className="h-full bg-gradient-to-r from-[#F5C044] to-[#1D5C3E] transition-all duration-500"
-                        style={{ width: `${freeDeliveryProgress}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between text-[10px] font-body text-slate-600">
+            {/* Free delivery tracker */}
+            {lines.length > 0 && fulfilment === 'delivery' && (
+              <div className="border-b border-ink/10 bg-[#FAF8F4]/70 px-6 py-2.5">
+                <div className="flex items-center justify-between text-[11px] font-body font-bold text-ink">
                   <span>
-                    {perkRemaining > 0 ? (
-                      <>🎁 Add <strong className="text-[#1D5C3E]">{gbp(perkRemaining)}</strong> for a <strong>Free Dip / Drink Perk</strong></>
+                    {freeDeliveryRemaining > 0 ? (
+                      <>🛵 Add <strong className="text-[#1D5C3E]">{gbp(freeDeliveryRemaining)}</strong> for <strong>FREE Home Delivery</strong></>
                     ) : (
-                      <span className="text-emerald-700 font-bold">✓ Free VIP Perk Unlocked</span>
+                      <span className="text-emerald-700">🎉 FREE Home Delivery Unlocked!</span>
                     )}
                   </span>
-                  <span className="tabular-nums font-bold text-[#1D5C3E]">{perkProgress}%</span>
+                  <span className="tabular-nums font-black text-[#1D5C3E]">{freeDeliveryProgress}%</span>
+                </div>
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#E2DDD2]/60">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#F5C044] to-[#1D5C3E] transition-all duration-500"
+                    style={{ width: `${freeDeliveryProgress}%` }}
+                  />
                 </div>
               </div>
             )}
@@ -333,7 +330,7 @@ export default function CartDrawer() {
                   {/* Items List */}
                   <ul className="divide-y divide-ink/10">
                     {lines.map((l) => {
-                      const isMealEligible = l.category === 'SPUDS' || l.category === 'BAGUETTES' || l.category === 'PANINIS' || l.category === 'SALADS'
+                      const isMealEligible = l.meal || Boolean(products?.get(l.productId)?.mealEligible)
                       return (
                         <li key={l.lineId} className="py-4 space-y-3">
                           <div className="flex gap-4">
@@ -536,10 +533,11 @@ export default function CartDrawer() {
                       <div className="space-y-2">
                         {/* Postcode first so we can verify zone & suggest street */}
                         <div>
-                          <label className="block font-body text-[10px] font-bold uppercase text-slate-600 mb-1">
+                          <label htmlFor="bag-postcode" className="block font-body text-[10px] font-bold uppercase text-slate-600 mb-1">
                             1. Aylesbury Postcode *
                           </label>
                           <input
+                            id="bag-postcode"
                             type="text"
                             ref={postcodeRef}
                             value={deliveryAddress.postcode}
@@ -601,15 +599,16 @@ export default function CartDrawer() {
 
                         {/* Street & Door Number Input */}
                         <div>
-                          <label className="block font-body text-[10px] font-bold uppercase text-slate-600 mb-1">
-                            2. House / Flat No. &amp; Street Name *
+                          <label htmlFor="bag-street" className="block font-body text-[10px] font-bold uppercase text-slate-600 mb-1">
+                            2. House No. or Name &amp; Street *
                           </label>
                           <input
+                            id="bag-street"
                             type="text"
                             ref={streetRef}
                             value={deliveryAddress.street}
                             onChange={(e) => setDeliveryAddress((prev) => ({ ...prev, street: e.target.value }))}
-                            placeholder="e.g. 14 Oxford Road, or Flat 2B, 8 High St"
+                            placeholder="e.g. 14 Oxford Road, or Rose Dene, Church Lane"
                             autoComplete="street-address"
                             className={cx(
                               'w-full rounded-xl border bg-white px-3 py-2 font-body text-xs text-ink placeholder:text-steel focus:outline-none',
@@ -639,6 +638,7 @@ export default function CartDrawer() {
                             type="text"
                             value={deliveryAddress.instructions || ''}
                             onChange={(e) => setDeliveryAddress((prev) => ({ ...prev, instructions: e.target.value }))}
+                            aria-label="Note for the driver"
                             placeholder="Delivery notes (e.g. Ring buzzer 4B, leave in safe place)"
                             className="w-full rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs text-ink placeholder:text-steel focus:border-[#D9A430] focus:outline-none"
                           />
@@ -692,8 +692,8 @@ export default function CartDrawer() {
                     </span>
                     <div className="mt-3 grid grid-cols-2 gap-2">
                       {QUICK_PAIRINGS.map((item) => {
-                        const prod = getProduct(item.id)
-                        if (!prod) return null
+                        const prod = products?.get(item.id)
+                        if (!prod || !isListedOnline(prod) || isProductSoldOut(prod, stock)) return null
                         return (
                           <button
                             key={item.id}
@@ -703,7 +703,7 @@ export default function CartDrawer() {
                           >
                             <div className="min-w-0 pr-1">
                               <p className="font-body text-[11px] font-bold text-ink truncate">{item.icon} {item.name}</p>
-                              <p className="font-body text-[10px] text-[#1D5C3E] font-bold">{gbp(item.price)}</p>
+                              <p className="font-body text-[10px] text-[#1D5C3E] font-bold">{gbp(prod.price)}</p>
                             </div>
                             <span className="grid h-6 w-6 place-items-center rounded-full bg-[#F5C044] text-xs font-black text-ink shrink-0">
                               +
@@ -717,12 +717,14 @@ export default function CartDrawer() {
                   {/* Promo Code Input */}
                   <div className="rounded-2xl border border-ink/10 bg-[#FAF8F4]/60 p-4">
                     <span className="block font-body text-[11px] font-bold uppercase tracking-wider text-ink">
-                      🎁 First-Time Voucher Code
+                      🎁 Voucher Code
                     </span>
                     {promoCode ? (
-                      <div className="mt-2 flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-300 p-2.5">
-                        <span className="font-body text-xs font-bold text-emerald-800">
-                          ✓ Code &quot;{promoCode}&quot; Applied (-{gbp(discount)})
+                      <div className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-emerald-50 border border-emerald-300 p-2.5">
+                        <span className="min-w-0 font-body text-xs font-bold text-emerald-800">
+                          {voucherShort > 0
+                            ? `Add ${gbp(voucherShort)} more to use “${promoCode}”, or remove it`
+                            : `✓ Code “${promoCode}” applied (-${gbp(discount)})`}
                         </span>
                         <button
                           type="button"
@@ -738,20 +740,42 @@ export default function CartDrawer() {
                           type="text"
                           value={inputCode}
                           onChange={(e) => { setInputCode(e.target.value); setPromoError(null) }}
+                          aria-label="Voucher code"
                           placeholder="e.g. FIRSTSPUD"
                           className="flex-1 rounded-xl border border-ink/15 bg-white px-3 py-2 font-body text-xs uppercase text-ink placeholder:normal-case focus:border-[#D9A430] focus:outline-none"
                         />
                         <button
                           type="button"
-                          onClick={handleApplyPromo}
+                          onClick={() => handleApplyPromo()}
                           className="rounded-xl bg-ink px-4 py-2 font-body text-xs font-bold uppercase tracking-wider text-white hover:bg-[#1D4433]"
                         >
                           Apply
                         </button>
                       </div>
                     )}
+                    {!promoCode && vouchers.length > 0 && (
+                      <div className="mt-2.5 space-y-1.5">
+                        <p className="font-body text-[11px] font-semibold text-slate-600">Your Spud Club vouchers</p>
+                        {vouchers.map((v) => (
+                          <button
+                            key={v.code}
+                            type="button"
+                            onClick={() => handleApplyPromo(v.code)}
+                            className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#F5C044] bg-white px-3 py-2.5 text-left font-body text-xs font-bold text-ink hover:bg-[#F5C044]/10"
+                          >
+                            <span className="min-w-0">
+                              <span className="block truncate">{v.title}</span>
+                              {v.minOrderPence > 0 && (
+                                <span className="block text-[10px] font-medium text-slate-500">Basket of {gbp(v.minOrderPence)} or more</span>
+                              )}
+                            </span>
+                            <span className="shrink-0 text-[#1D5C3E]">Use</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {promoError && (
-                      <p className="mt-1.5 font-body text-[10px] text-red-500">{promoError}</p>
+                      <p role="alert" className="mt-1.5 font-body text-[11px] text-red-600">{promoError}</p>
                     )}
                   </div>
 
@@ -788,7 +812,7 @@ export default function CartDrawer() {
 
                     {discount > 0 && (
                       <div className="flex justify-between text-emerald-600 font-bold">
-                        <span>First Visit Discount</span>
+                        <span>Voucher{promoCode ? ` ${promoCode}` : ''}</span>
                         <span>-{gbp(discount)}</span>
                       </div>
                     )}
@@ -820,13 +844,6 @@ export default function CartDrawer() {
                     </div>
                   </div>
 
-                  {/* Direct Ordering Savings Callout */}
-                  <div className="mt-3 rounded-2xl border border-emerald-500/20 bg-emerald-50/70 p-2.5 text-center">
-                    <p className="font-body text-[10px] text-emerald-900 font-medium">
-                      🏷️ <strong className="font-bold text-emerald-950">Direct Savings:</strong> Save up to £2.50 vs Deliveroo/Uber Eats with 0% aggregator markup!
-                    </p>
-                  </div>
-
                   {/* Delivery Boundary / Minimum Order Warnings */}
                   {fulfilment === 'delivery' && !isMinOrderMet && (
                     <div className="mt-2.5 rounded-xl border border-[#F5C044] bg-[#FAF8F4] p-2.5 text-[#0E291E] text-xs font-body">
@@ -837,7 +854,14 @@ export default function CartDrawer() {
                     </div>
                   )}
 
-                  {needsPostcode && (
+                  {tooFar && (
+                    <div className="mt-2.5 rounded-xl border border-[#F5C044] bg-[#FAF8F4] p-2.5 text-[#0E291E] text-xs font-body">
+                      <p className="font-bold">📍 Too far to deliver</p>
+                      <p className="text-[11px] mt-0.5 text-[#1D5C3E]">{livePostcode?.message}</p>
+                    </div>
+                  )}
+
+                  {needsPostcode && !tooFar && (
                     <div className="mt-2.5 rounded-xl border border-[#F5C044] bg-[#FAF8F4] p-2.5 text-[#0E291E] text-xs font-body">
                       <p className="font-bold">📍 Where are we delivering?</p>
                       <p className="text-[10px] mt-0.5 text-[#1D5C3E]">Tap the button below to add your postcode, so we can check we deliver to you.</p>
@@ -917,7 +941,7 @@ export default function CartDrawer() {
                       }
                       // The button says "Switch to Store Pick Up" here, so do exactly that
                       // (it used to be greyed out and did nothing).
-                      if (outsideArea) {
+                      if (outsideArea || tooFar) {
                         setFulfilment('pickup')
                         return
                       }
@@ -946,14 +970,14 @@ export default function CartDrawer() {
                   >
                     {!isOnlineOrderingEnabled
                       ? 'Online Ordering Launching Soon →'
-                      : outsideArea
+                      : outsideArea || tooFar
                       ? 'Switch to Store Pick Up'
                       : postcodeNotFound
-                      ? (livePostcode?.status === 'too_far' ? 'Too Far — Switch to Pick Up' : 'Enter a Valid UK Postcode')
+                      ? 'Enter a Valid UK Postcode'
                       : needsPostcode
                       ? 'Enter Full Postcode to Deliver'
                       : needsStreet
-                      ? 'Enter Door No. & Street Name'
+                      ? 'Enter House & Street Name'
                       : fulfilment === 'delivery' && !isMinOrderMet
                       ? `Add ${gbp(minOrderPence - rawSubtotal)} to Deliver`
                       : (storeStatus.isKitchenPaused || kitchenPause.isPaused) && !isScheduled
@@ -968,6 +992,8 @@ export default function CartDrawer() {
           </motion.aside>
         </div>
       )}
+    </AnimatePresence>
+      {/* Outside AnimatePresence: inside it, a closed checkout kept an invisible sheet over the page. */}
       <CheckoutModal isOpen={isCheckoutOpen} onClose={() => setCheckoutOpen(false)} />
       <OnlineOrderingPausedModal
         isOpen={isPausedModalOpen}
@@ -975,7 +1001,7 @@ export default function CartDrawer() {
         title={orderingPausedTitle}
         message={orderingPausedMessage}
       />
-    </AnimatePresence>
+    </>
   )
 }
 

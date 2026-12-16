@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { recordCashFloatAdjustment, type CashMovementKind } from '../../services/tillStore'
 import { playPOSTouchTone } from '../../services/printerBridge'
+import { printDrawerSlip } from '../../services/receiptPrinter'
 import { gbp } from '../../utils/format'
 
 /**
@@ -50,7 +51,9 @@ export default function CashMovementModal({ kind, staffName, onClose, onDone }: 
   const submit = () => {
     if (!valid) return
     recordCashFloatAdjustment(direction, pence, reason.trim(), staffName, kind)
-    onDone?.(`${copy.title}: ${direction === 'pay_in' ? '+' : '−'}${gbp(pence)} — ${reason.trim()}`)
+    const done = `${copy.title}: ${direction === 'pay_in' ? '+' : '−'}${gbp(pence)} — ${reason.trim()}`
+    onDone?.(done)
+    void printDrawerSlip(done, staffName).then((r) => onDone?.(`${done}. ${r.message}`))
     onClose()
   }
 

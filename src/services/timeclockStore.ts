@@ -6,7 +6,9 @@
  * Timecards are kept in localStorage and mirrored across tabs.
  */
 import { logAuditEvent } from './auditStore'
-import { markRecordChanged, registerEpochHandler, registerRecords } from './cloudSync'
+import { markRecordChanged, registerEpochHandler, registerRecords, registerUnpairedHandler } from './cloudSync'
+import { isoMs, stampAfter } from './sync/stamp'
+import { setItemMakingRoom } from './sync/storageSpace'
 import type { AuthUser } from './authStore'
 
 export interface TimeclockBreak {
@@ -54,11 +56,10 @@ function load() {
 function persist(changedId?: string) {
   if (typeof window === 'undefined') return
   if (changedId) {
-    entries = entries.map((e) => (e.id === changedId ? { ...e, updatedAt: new Date().toISOString() } : e))
+    entries = entries.map((e) => (e.id === changedId ? { ...e, updatedAt: stampAfter(e.updatedAt) } : e))
     markRecordChanged('timeclock', changedId)
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(0, 2000)))
-  channel?.postMessage({ type: 'TIMECLOCK_UPDATED' })
+  if (setItemMakingRoom(STORAGE_KEY, JSON.stringify(entries.slice(0, 2000)))) channel?.postMessage({ type: 'TIMECLOCK_UPDATED' })
   notify()
 }
 
@@ -79,10 +80,27 @@ export function getTimeclockEntries(): TimeclockEntry[] {
   return entries.map((e) => ({ ...e, breaks: [...e.breaks] }))
 }
 
-/** The open (not clocked out) entry for a member of staff, if any. */
+/** Where a person's newest open entry is. An older one can exist: a clock-out they forgot. */
+function openIndex(staffId: string): number {
+  let found = -1
+  entries.forEach((e, i) => {
+    if (e.staffId === staffId && !e.clockOut && (found < 0 || isoMs(e.clockIn) > isoMs(entries[found].clockIn))) found = i
+  })
+  return found
+}
+
+/** The newest open (not clocked out) entry for a member of staff, if any. */
 export function getActiveTimeclockEntry(staffId: string): TimeclockEntry | undefined {
-  const e = entries.find((x) => x.staffId === staffId && !x.clockOut)
+  const e = entries[openIndex(staffId)]
   return e ? { ...e, breaks: [...e.breaks] } : undefined
+}
+
+/** Nobody works this long: an entry still open after it is a forgotten clock-out. */
+export const FORGOTTEN_CLOCK_OUT_MS = 14 * 60 * 60 * 1000
+
+/** The person forgot to clock out: a manager has to enter the real finish time. Leave it out of hours totals. */
+export function needsFinishTime(entry: Pick<TimeclockEntry, 'clockIn' | 'clockOut'>, now = Date.now()): boolean {
+  return !entry.clockOut && now - isoMs(entry.clockIn) > FORGOTTEN_CLOCK_OUT_MS
 }
 
 export function isOnBreak(entry: TimeclockEntry | undefined): boolean {
@@ -90,8 +108,8 @@ export function isOnBreak(entry: TimeclockEntry | undefined): boolean {
 }
 
 export function clockIn(user: AuthUser): TimeclockEntry {
-  const existing = entries.find((x) => x.staffId === user.id && !x.clockOut)
-  if (existing) return { ...existing }
+  const existing = entries[openIndex(user.id)]
+  if (existing && !needsFinishTime(existing)) return { ...existing }
   const entry: TimeclockEntry = {
     id: `tc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     staffId: user.id,
@@ -107,7 +125,7 @@ export function clockIn(user: AuthUser): TimeclockEntry {
 }
 
 export function clockOut(staffId: string, actor?: string): TimeclockEntry | undefined {
-  const idx = entries.findIndex((x) => x.staffId === staffId && !x.clockOut)
+  const idx = openIndex(staffId)
   if (idx < 0) return undefined
   const now = new Date().toISOString()
   const entry = entries[idx]
@@ -119,8 +137,42 @@ export function clockOut(staffId: string, actor?: string): TimeclockEntry | unde
   return { ...updated }
 }
 
+/**
+ * A manager enters or corrects when someone finished. By entry, not by person:
+ * somebody who forgot to clock out may already be clocked in again.
+ */
+export function closeTimecard(entryId: string, atIso: string, actor: string): { ok: boolean; entry?: TimeclockEntry; message: string } {
+  const entry = entries.find((e) => e.id === entryId)
+  if (!entry) return { ok: false, message: 'This timecard is no longer there.' }
+  const at = isoMs(atIso)
+  if (!at) return { ok: false, message: 'Enter the date and time they finished.' }
+  const started = isoMs(entry.clockIn)
+  if (at <= started) return { ok: false, message: 'The finish time must be after they clocked in.' }
+  if (at > Date.now()) return { ok: false, message: 'The finish time cannot be in the future.' }
+  if (entries.some((e) => e.staffId === entry.staffId && e.id !== entry.id && isoMs(e.clockIn) > started && isoMs(e.clockIn) < at)) {
+    return { ok: false, message: `${entry.staffName} clocked in again before that time.` }
+  }
+  const finish = new Date(at).toISOString()
+  const updated: TimeclockEntry = {
+    ...entry,
+    clockOut: finish,
+    // A break cannot run past the end of the shift.
+    breaks: entry.breaks.filter((b) => isoMs(b.start) < at).map((b) => (b.end && isoMs(b.end) <= at ? b : { ...b, end: finish })),
+  }
+  entries = entries.map((e) => (e.id === entry.id ? updated : e))
+  persist(entry.id)
+  const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  logAuditEvent(
+    actor,
+    'timeclock.corrected',
+    entry.staffName,
+    `Finish time ${entry.clockOut ? `changed from ${when(entry.clockOut)} to` : 'set to'} ${when(finish)}. ${formatDuration(workedMs(updated))} worked`,
+  )
+  return { ok: true, entry: { ...updated }, message: `Saved: ${entry.staffName} finished ${when(finish)}.` }
+}
+
 export function startBreak(staffId: string): TimeclockEntry | undefined {
-  const idx = entries.findIndex((x) => x.staffId === staffId && !x.clockOut)
+  const idx = openIndex(staffId)
   if (idx < 0 || entries[idx].breaks.some((b) => !b.end)) return undefined
   const updated = { ...entries[idx], breaks: [...entries[idx].breaks, { start: new Date().toISOString() }] }
   entries = entries.map((e, i) => (i === idx ? updated : e))
@@ -130,7 +182,7 @@ export function startBreak(staffId: string): TimeclockEntry | undefined {
 }
 
 export function endBreak(staffId: string): TimeclockEntry | undefined {
-  const idx = entries.findIndex((x) => x.staffId === staffId && !x.clockOut)
+  const idx = openIndex(staffId)
   if (idx < 0) return undefined
   const now = new Date().toISOString()
   const updated = { ...entries[idx], breaks: entries[idx].breaks.map((b) => (b.end ? b : { ...b, end: now })) }
@@ -164,6 +216,11 @@ export function getTimecardsSince(since: Date): TimeclockEntry[] {
   return getTimeclockEntries().filter((e) => new Date(e.clockIn).getTime() >= t)
 }
 
+/** Entries that started from `from` up to (not including) `to`, e.g. last week or last month. Newest first. */
+export function getTimecardsBetween(from: Date, to: Date): TimeclockEntry[] {
+  return getTimecardsSince(from).filter((e) => isoMs(e.clockIn) < to.getTime())
+}
+
 if (typeof window !== 'undefined') {
   registerRecords({
     collection: 'timeclock',
@@ -175,21 +232,25 @@ if (typeof window !== 'undefined') {
       ;(items as TimeclockEntry[]).forEach((e) => {
         if (!e || !e.id) return
         const prev = byId.get(e.id)
-        if (!prev || (e.updatedAt || '') > (prev.updatedAt || '')) {
+        if (!prev || isoMs(e.updatedAt) > isoMs(prev.updatedAt)) {
           byId.set(e.id, e)
           changed = true
         }
       })
       if (!changed) return
       entries = [...byId.values()].sort((a, b) => b.clockIn.localeCompare(a.clockIn))
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(0, 2000)))
-      channel?.postMessage({ type: 'TIMECLOCK_UPDATED' })
+      if (setItemMakingRoom(STORAGE_KEY, JSON.stringify(entries.slice(0, 2000)))) channel?.postMessage({ type: 'TIMECLOCK_UPDATED' })
       notify()
     },
   })
   registerEpochHandler((at) => {
     entries = entries.filter((e) => e.clockIn >= at)
     localStorage.setItem(STORAGE_KEY, JSON.stringify(entries))
+    notify()
+  })
+  registerUnpairedHandler(() => {
+    entries = []
+    localStorage.removeItem(STORAGE_KEY)
     notify()
   })
 }

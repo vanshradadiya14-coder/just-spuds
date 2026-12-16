@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { FRESH_SALAD_OPTIONS, MEAL_DEAL, OFFER_CATEGORY, OFFER_TOPPING_PENCE, extrasFor, isSpudLike, optionLabel, sellPrice, type Product } from '../../data/menu'
 import { getSauces } from '../../services/menuStore'
+import { getMenuStockOverrides, isOptionSoldOut, subscribeStock, type StockOptionKind } from '../../services/orderStore'
 import { playPOSTouchTone } from '../../services/printerBridge'
 import type { CartLine, CartLineModifier } from '../../hooks/useCart'
 import { gbp } from '../../utils/format'
 import { stationForLine } from '../../utils/lineText'
+import { otherDialogOpen } from './dialogGuard'
 
 /**
  * EPOS-style item pop-up: Complimentary → Toppings → Fresh Salad → Sauces → Make It A Meal,
@@ -86,6 +88,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
 
   // Rebuild the choices from a line being edited.
   const initialMods = initial?.conversationalModifiers || []
+  const ref = useRef<HTMLDivElement>(null)
   const initialButter: Butter = initialMods.some((m) => m.name === 'Butter' && m.type === 'no')
     ? 'none'
     : initialMods.some((m) => m.name === 'Garlic Butter')
@@ -97,7 +100,8 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
 
   const [butter, setButter] = useState<Butter>(initialButter)
   const [leaveOff, setLeaveOff] = useState<string[]>(() =>
-    initialMods.filter((m) => m.type === 'no' && m.name !== 'Butter').map((m) => m.name),
+    // On a spud "no butter" is the butter choice above; on a baguette or panini it is an ordinary leave-off.
+    initialMods.filter((m) => m.type === 'no' && !(isSpud && m.name === 'Butter')).map((m) => m.name),
   )
   const [requests, setRequests] = useState<string[]>(() => initialNoteParts.filter((p) => requestChoices.includes(p)))
   const [note, setNote] = useState(() => initialNoteParts.filter((p) => !requestChoices.includes(p) && p !== '🔥 RUSH ORDER').join(', '))
@@ -116,6 +120,12 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
       return false
     }
   })
+
+  // Sold out: it cannot be added, but one already chosen can still be taken off.
+  const [stock, setStock] = useState(() => getMenuStockOverrides())
+  useEffect(() => subscribeStock(setStock), [])
+  const soldOut = (kind: StockOptionKind, id: string) => isOptionSoldOut(kind, id, stock)
+  const SoldOutTag = () => <span className="mt-0.5 block text-[11px] font-black uppercase text-rose-300">Sold out</span>
 
   const toggleExpressMode = (next: boolean) => {
     setExpressMode(next)
@@ -184,14 +194,16 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'TEXTAREA'
+      // A new-order alert can open on top of this: its Enter is not ours.
+      if (e.defaultPrevented || otherDialogOpen(ref.current)) return
       if (e.key === 'Escape') onClose()
-      else if (e.key === 'Enter' && !typing) {
+      else if (e.key === 'Enter' && !typing && !e.repeat) {
         e.preventDefault()
         confirm()
       }
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   })
 
   const chip = (active: boolean, tone: 'amber' | 'rose' | 'emerald' = 'amber') =>
@@ -206,7 +218,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
     }`
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-label={`${product.name} options`}>
+    <div ref={ref} className="fixed inset-0 z-50 flex items-center [align-items:safe_center] justify-center overflow-y-auto bg-black/85 p-3 backdrop-blur-md" role="dialog" aria-modal="true" aria-label={`${product.name} options`}>
       {/* One fixed size on tablets and up, so Next / Add never jump between tabs. */}
       <div className="flex w-full max-w-3xl max-h-[calc(100vh-1.5rem)] supports-[height:100dvh]:max-h-[calc(100dvh-1.5rem)] sm:h-[42rem] flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#0E291E] text-white shadow-2xl font-body">
         {/* Header: item, base price, quantity */}
@@ -351,6 +363,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
               <div className="grid auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-3">
                 {extras.map((e) => {
                   const n = countOf(e.id)
+                  const off = soldOut('extra', e.id)
                   return (
                     <div
                       key={e.id}
@@ -358,14 +371,19 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
                     >
                       <button
                         type="button"
+                        disabled={off}
                         onClick={() => {
                           playPOSTouchTone('tap')
                           setToppings((prev) => [...prev, e.id])
                         }}
-                        className="flex min-w-0 flex-1 flex-col justify-center px-3 py-2.5 text-left active:scale-[0.97]"
+                        className="flex disabled:opacity-60 min-w-0 flex-1 flex-col justify-center px-3 py-2.5 text-left active:scale-[0.97]"
                       >
                         <span className="line-clamp-2 text-sm font-black leading-tight">{e.label}</span>
-                        <span className={`mt-0.5 font-mono text-xs ${n > 0 ? 'text-ink/70' : 'text-[#F7CC63]'}`}>+{gbp(e.price)}</span>
+                        {off ? (
+                          <span className={`mt-0.5 text-[11px] font-black uppercase ${n > 0 ? 'text-rose-800' : 'text-rose-300'}`}>Sold out</span>
+                        ) : (
+                          <span className={`mt-0.5 font-mono text-xs ${n > 0 ? 'text-ink/70' : 'text-[#F7CC63]'}`}>+{gbp(e.price)}</span>
+                        )}
                       </button>
                       {n > 0 && (
                         <div className="flex w-12 shrink-0 flex-col items-center justify-center gap-1 border-l border-ink/15 bg-[#F7CC63]/60">
@@ -398,7 +416,7 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setChosenSalads(FRESH_SALAD_OPTIONS.map((s) => s.id))}
+                    onClick={() => setChosenSalads(FRESH_SALAD_OPTIONS.map((s) => s.id).filter((id) => !soldOut('salad', id)))}
                     className="rounded-lg bg-emerald-500 px-2.5 py-1 text-[11px] font-black text-ink hover:bg-emerald-400 transition"
                   >
                     All Salads 🥗
@@ -417,10 +435,12 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
                   <button
                     key={s.id}
                     type="button"
+                    disabled={soldOut('salad', s.id) && !chosenSalads.includes(s.id)}
                     onClick={() => setChosenSalads((prev) => toggle(prev, s.id))}
-                    className={chip(chosenSalads.includes(s.id), 'emerald')}
+                    className={`${chip(chosenSalads.includes(s.id), 'emerald')} disabled:opacity-60`}
                   >
                     {chosenSalads.includes(s.id) ? `✓ ${s.label}` : s.label}
+                    {soldOut('salad', s.id) && <SoldOutTag />}
                   </button>
                 ))}
               </div>
@@ -433,8 +453,15 @@ export default function ItemOptionsWizard({ product, initial, onClose, onConfirm
               <p className="text-[11px] text-white/50">Sauces are free.</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {sauces.map((s) => (
-                  <button key={s.id} type="button" onClick={() => setChosenSauces((prev) => toggle(prev, s.id))} className={chip(chosenSauces.includes(s.id))}>
+                  <button
+                    key={s.id}
+                    type="button"
+                    disabled={soldOut('sauce', s.id) && !chosenSauces.includes(s.id)}
+                    onClick={() => setChosenSauces((prev) => toggle(prev, s.id))}
+                    className={`${chip(chosenSauces.includes(s.id))} disabled:opacity-60`}
+                  >
                     {s.label}
+                    {soldOut('sauce', s.id) && <SoldOutTag />}
                   </button>
                 ))}
               </div>

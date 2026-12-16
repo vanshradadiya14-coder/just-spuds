@@ -7,7 +7,10 @@
  * every till tab on it) until recalled or deleted. They are not sent to the
  * kitchen and take no money — an order that should cook now is "Sent" instead.
  */
-import type { CartLine } from '../hooks/useCart'
+import { lineUnitPrice, type CartLine } from '../hooks/useCart'
+import type { PersistentTillTicket } from './tillStore'
+import { setItemMakingRoom } from './sync/storageSpace'
+import { ticketDiscount } from './tillTicket'
 
 export interface HeldTicket {
   id: string
@@ -21,6 +24,18 @@ export interface HeldTicket {
   table?: string
   discountPercent?: number
   discountFixedPence?: number
+  // Optional: tickets held by an older version do not have these.
+  discountReason?: string
+  tipPence?: number
+  attachedCustomer?: PersistentTillTicket['attachedCustomer']
+  /** When a phone order will be collected (ISO). Empty = as soon as possible. */
+  collectAt?: string
+}
+
+/** What the customer will pay for it: discount off, tip on. */
+export function heldTicketTotal(t: HeldTicket): number {
+  const subtotal = t.lines.reduce((n, l) => n + lineUnitPrice(l) * l.qty, 0)
+  return subtotal - ticketDiscount(subtotal, t.discountPercent, t.discountFixedPence) + (t.tipPence || 0)
 }
 
 const STORAGE_KEY = 'just_spuds_till_held_tickets_v1'
@@ -47,13 +62,13 @@ function read(): HeldTicket[] {
   }
 }
 
-function write(tickets: HeldTicket[]) {
-  if (typeof window === 'undefined') return
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets))
-  } catch {}
+/** False = this device could not store it, and nothing changed. */
+function write(tickets: HeldTicket[]): boolean {
+  if (typeof window === 'undefined') return false
+  if (!setItemMakingRoom(STORAGE_KEY, JSON.stringify(tickets))) return false
   channel?.postMessage({ type: 'HELD_UPDATED' })
   notify()
+  return true
 }
 
 function notify() {
@@ -65,10 +80,10 @@ export function getHeldTickets(): HeldTicket[] {
   return read()
 }
 
-export function holdTicket(ticket: Omit<HeldTicket, 'id' | 'heldAt'>): HeldTicket {
+/** Null = not stored: keep the ticket on screen. */
+export function holdTicket(ticket: Omit<HeldTicket, 'id' | 'heldAt'>): HeldTicket | null {
   const held: HeldTicket = { ...ticket, id: `held-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, heldAt: new Date().toISOString() }
-  write([held, ...read()])
-  return held
+  return write([held, ...read()]) ? held : null
 }
 
 /** Takes a ticket off hold (recall or delete). Returns it, or undefined if another tab already did. */

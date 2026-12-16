@@ -129,6 +129,31 @@ const NAMED_BUILDING_KEYWORDS = /\b(house|cottage|lodge|manor|hall|court|farm|re
 
 const STREET_FILLER_WORDS = new Set(['the', 'and', 'of', 'at', 'in', 'on', 'to', 'no', 'st', 'rd', 'ave', 'ln', 'cl'])
 
+/** Words that only end a street's name. (House names do end in View, Hill, Green, Rise…) */
+const STREET_ONLY_ENDINGS = ['road', 'rd', 'street', 'st', 'lane', 'ln', 'close', 'cl', 'avenue', 'ave', 'way', 'drive', 'dr', 'crescent', 'cres', 'gardens', 'grove', 'square', 'terrace', 'walk']
+const STREET_ENDINGS = new Set([...STREET_ONLY_ENDINGS, 'court', 'place', 'green', 'hill', 'rise', 'row', 'end', 'mead', 'view', 'park', 'mews', 'parade', 'path', 'croft', 'field', 'fields', 'meadow', 'meadows', 'wharf'])
+
+/** Towns and villages round here: not a house name in "Aylesbury, Oxford Road". */
+const PLACE_NAMES = new Set([
+  'aylesbury', 'stone', 'bierton', 'weston turville', 'wendover', 'stoke mandeville', 'aston clinton', 'bedgrove', 'fairford leys',
+  'berryfields', 'haddenham', 'waddesdon', 'whitchurch', 'wingrave', 'broughton', 'watermead', 'buckingham park', 'kingsbrook', 'walton',
+  'elmhurst', 'quarrendon', 'southcourt', 'hartwell', 'bishopstone', 'ellesborough', 'halton', 'buckland', 'tring', 'thame', 'bucks', 'buckinghamshire', 'england', 'uk',
+])
+
+/**
+ * "Rose Dene, Church Lane": many village houses have a name and no number. The
+ * comma tells the two apart, so "Oxford Road, Aylesbury" is still refused.
+ */
+function isNamedHouseOnStreet(address: string): boolean {
+  const [house, ...rest] = address.split(',').map((part) => part.toLowerCase().replace(/[^\p{L}\s]/gu, '').replace(/\s+/g, ' ').trim())
+  if (house.replace(/\s/g, '').length < 3 || FAKE_STREET_WORDS.has(house) || STREET_FILLER_WORDS.has(house) || PLACE_NAMES.has(house)) return false
+  if (STREET_ONLY_ENDINGS.includes(house.split(' ').pop() || '')) return false
+  return rest.some((part) => {
+    const words = part.split(' ')
+    return words.length >= 2 && STREET_ENDINGS.has(words[words.length - 1])
+  })
+}
+
 const FAKE_STREET_WORDS = new Set([
   'test',
   'testing',
@@ -401,7 +426,8 @@ export function validateCustomerEmail(rawEmail: string): EmailValidationResult {
 /**
  * 4. Validate Delivery Street Address
  * Requires BOTH:
- *  - A house/flat/door number (e.g. "14", "2B", "Flat 3") OR a named building ("Rose Cottage", "Manor Farm")
+ *  - A house/flat/door number (e.g. "14", "2B", "Flat 3") OR a named building ("Rose Cottage", "Manor Farm",
+ *    or any house name before a comma: "Rose Dene, Church Lane")
  *  - A street/road name with at least 3 letters (e.g. "Oxford Road", "High St", "Market Square")
  */
 export function validateStreetAddress(rawStreet: string, postcode?: string): StreetValidationResult {
@@ -454,7 +480,7 @@ export function validateStreetAddress(rawStreet: string, postcode?: string): Str
   // Check for door/building number or named building
   const hasNumber = /\b\d+[a-zA-Z]?\b/.test(clean)
   const hasNamedBuilding = NAMED_BUILDING_KEYWORDS.test(clean)
-  const hasDoorIdentifier = hasNumber || hasNamedBuilding
+  const hasDoorIdentifier = hasNumber || hasNamedBuilding || isNamedHouseOnStreet(clean)
 
   // The street name is whatever is left once door numbers, building words
   // ("Flat", "Unit", "Cottage") and filler ("the", "and") are taken out — so
@@ -484,7 +510,7 @@ export function validateStreetAddress(rawStreet: string, postcode?: string): Str
       formatted: clean,
       hasDoorIdentifier: false,
       hasStreetName: true,
-      message: `Please include your house or flat number on ${clean} so our driver can find your door.`,
+      message: 'Add your house number, or your house name then a comma (e.g. Rose Dene, Church Lane).',
     }
   }
 
@@ -511,13 +537,6 @@ export function validateStreetAddress(rawStreet: string, postcode?: string): Str
  * 5. Live UK Postcode & Street Verification via Official Postcodes.io + OpenStreetMap
  */
 const livePostcodeCache = new Map<string, LivePostcodeLookupResult>()
-
-export function getCachedPostcodeLookup(rawPostcode: string): LivePostcodeLookupResult | null {
-  const syncCheck = validateDeliveryPostcode(rawPostcode)
-  if (!syncCheck.formatted) return null
-  const cached = livePostcodeCache.get(syncCheck.formatted)
-  return cached ? withinDeliveryRadius(cached, syncCheck.zone?.name) : null
-}
 
 export async function verifyPostcodeOnline(rawPostcode: string): Promise<LivePostcodeLookupResult> {
   const syncCheck: PostcodeValidationResult = validateDeliveryPostcode(rawPostcode)
