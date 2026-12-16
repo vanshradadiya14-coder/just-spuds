@@ -3763,6 +3763,13 @@ await test('receipts: no emoji, and a long dish name wraps under itself', () => 
   assert.match(rows[1], /^ {4}\S/)
 })
 
+await test('the new version pop-up is for the till only', async () => {
+  const { isTillAddress } = await load('/src/services/appUpdate.ts')
+  const at = (url) => isTillAddress(new URL(url))
+  for (const u of ['https://pos.justspuds.uk/', 'https://www.justspuds.uk/pos', 'https://pos.justspuds.uk/till']) assert.equal(at(u), true, u)
+  for (const u of ['https://pos.justspuds.uk/staff', 'https://pos.justspuds.uk/cfd', 'https://pos.justspuds.uk/admin', 'https://admin.justspuds.uk/', 'https://www.justspuds.uk/', 'https://www.justspuds.uk/driver']) assert.equal(at(u), false, u)
+})
+
 await test('the Windows till setup file starts silent printing on the till\'s own address', async () => {
   const w = await load('/src/services/windowsLauncher.ts')
   const bat = w.windowsLauncher({ url: w.tillUrl('https://pos.justspuds.uk'), browser: 'chrome' })

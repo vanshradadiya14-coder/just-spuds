@@ -37,6 +37,11 @@ export function isScreenBusy(): boolean {
   return false
 }
 
+/** The till itself: its own address, or /pos (/till) on any address. Not the kitchen, back office or driver. */
+export function isTillAddress(loc: { hostname: string; pathname: string } = window.location): boolean {
+  return /^\/(pos|till)(\/|$)/.test(loc.pathname) || (loc.pathname === '/' && /^(pos|till)\./i.test(loc.hostname))
+}
+
 /** Till, kitchen, back office, driver or customer screen (not the public website). */
 export function isStaffAddress(): boolean {
   if (typeof window === 'undefined' || !window.location) return false
